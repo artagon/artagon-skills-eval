@@ -1,0 +1,24 @@
+id: gate-no-pragma-no-cover-in-domain
+valid:
+  - |
+    # Coverage exclusions for assert_never live in pyproject.toml exclude_also.
+    def classify(mode: Mode) -> str:
+        match mode:
+            case Mode.FAST:
+                return "fast"
+        assert_never(mode)
+  - |
+    marker = "# pragma: no cover inside a string literal is not a comment"
+  - |
+    # Explain why the invariant holds without skipping branch coverage
+    total = subtotal + tax
+invalid:
+  - |
+    if amount < 0:  # pragma: no cover
+        raise ValueError("negative")
+  - |
+    if amount == 0:  # pragma: no branch
+        return 0
+  - |
+    if amount > limit:  # pragma: no mutate
+        return limit

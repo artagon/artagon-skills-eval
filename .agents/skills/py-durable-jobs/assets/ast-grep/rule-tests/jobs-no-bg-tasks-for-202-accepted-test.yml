@@ -1,0 +1,29 @@
+id: jobs-no-bg-tasks-for-202-accepted
+valid:
+  - |
+    @router.post("/exports", status_code=status.HTTP_202_ACCEPTED)
+    async def enqueue_export(cmd: ExportReportCmd, outbox: OutboxPort) -> JobAcceptedDTO:
+        job_id = await outbox.enqueue(cmd)
+        return JobAcceptedDTO(job_id=job_id, status_url=f"/jobs/{job_id}")
+  - |
+    @router.post("/telemetry-ping", status_code=status.HTTP_204_NO_CONTENT)
+    async def record_ephemeral_ping(bg: BackgroundTasks) -> None:
+        bg.add_task(flush_local_counter)
+  - |
+    async def create_order_sync(cmd: CreateOrderCmd) -> JSONResponse:
+        return JSONResponse({"order_id": cmd.order_id}, status_code=201)
+invalid:
+  - |
+    @router.post("/exports", status_code=202)
+    async def bad_export_202(cmd: ExportReportCmd, bg: BackgroundTasks) -> dict[str, str]:
+        bg.add_task(run_long_export, cmd)
+        return {"status": "queued"}
+  - |
+    @app.post("/invoices", status_code=status.HTTP_202_ACCEPTED)
+    async def bad_invoice_202(bg: fastapi.BackgroundTasks, invoice_id: str) -> dict[str, str]:
+        bg.add_task(deliver_invoice_smtp, invoice_id)
+        return {"status": "accepted"}
+  - |
+    async def bad_json_response_202(bg: BackgroundTasks, job_id: str) -> JSONResponse:
+        bg.add_task(process_heavy_report, job_id)
+        return JSONResponse({"job_id": job_id}, status_code=202)

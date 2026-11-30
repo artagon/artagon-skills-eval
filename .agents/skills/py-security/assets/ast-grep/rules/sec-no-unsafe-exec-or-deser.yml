@@ -1,0 +1,61 @@
+id: sec-no-unsafe-exec-or-deser
+language: Python
+severity: error
+message: "Forbidden command-shell or untrusted-code execution primitive (shell=True, os.system, eval/exec, pickle/marshal/shelve, or yaml.load without SafeLoader)."
+note: "Use subprocess.run(argv, shell=False) with '--' and stdin credentials, yaml.safe_load() or Loader=yaml.SafeLoader, and TypeAdapter/BaseModel JSON validation."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - any:
+        - pattern: os.system($$$ARGS)
+        - pattern: os.popen($$$ARGS)
+        - pattern: asyncio.create_subprocess_shell($$$ARGS)
+        - pattern: eval($$$ARGS)
+        - pattern: exec($$$ARGS)
+    - any:
+        - pattern: pickle.loads($$$ARGS)
+        - pattern: pickle.load($$$ARGS)
+        - pattern: marshal.loads($$$ARGS)
+        - pattern: marshal.load($$$ARGS)
+        - pattern: shelve.open($$$ARGS)
+    - all:
+        - any:
+            - pattern: subprocess.$FN($$$ARGS)
+            - pattern: Popen($$$ARGS)
+        - has:
+            field: arguments
+            has:
+              kind: keyword_argument
+              stopBy: neighbor
+              all:
+                - has:
+                    field: name
+                    regex: '^shell$'
+                - has:
+                    field: value
+                    regex: '^True$'
+    - all:
+        - pattern: yaml.load($$$ARGS)
+        - not:
+            has:
+              field: arguments
+              any:
+                - has:
+                    kind: keyword_argument
+                    stopBy: neighbor
+                    all:
+                      - has:
+                          field: name
+                          regex: '^Loader$'
+                      - has:
+                          field: value
+                          regex: '^(?:yaml\.)?C?SafeLoader$'
+                - has:
+                    nthChild: 2
+                    regex: '^(?:yaml\.)?C?SafeLoader$'

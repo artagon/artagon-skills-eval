@@ -1,0 +1,71 @@
+id: jobs-no-bg-tasks-for-202-accepted
+language: Python
+severity: error
+message: "Do not back HTTP 202 Accepted endpoints with in-process FastAPI BackgroundTasks; enqueue via a durable outbox or task broker."
+note: "HTTP 202 Accepted promises durable asynchronous execution to callers, whereas FastAPI/Starlette BackgroundTasks run in-memory inside the web worker and vanish on pod restart, OOM, or deploy drain. Persist an outbox/job record and dispatch to Taskiq, ARQ, Temporal, or Celery."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-202-status-kwarg:
+    kind: keyword_argument
+    all:
+      - has:
+          field: name
+          regex: '^status_code$'
+      - has:
+          field: value
+          regex: '(^202$|HTTP_202_ACCEPTED$)'
+  has-background-tasks-param:
+    has:
+      field: parameters
+      has:
+        kind: identifier
+        regex: '^BackgroundTasks$'
+        stopBy: end
+rule:
+  any:
+    - kind: decorated_definition
+      all:
+        - has:
+            kind: decorator
+            stopBy: neighbor
+            has:
+              matches: is-202-status-kwarg
+              stopBy: end
+        - has:
+            field: definition
+            kind: function_definition
+            matches: has-background-tasks-param
+    - kind: function_definition
+      all:
+        - not:
+            inside:
+              kind: decorated_definition
+              stopBy: neighbor
+              has:
+                kind: decorator
+                stopBy: neighbor
+                has:
+                  matches: is-202-status-kwarg
+                  stopBy: end
+        - matches: has-background-tasks-param
+        - has:
+            field: body
+            has:
+              kind: call
+              stopBy:
+                kind: function_definition
+              all:
+                - has:
+                    field: function
+                    regex: '(^|\.)(JSONResponse|Response)$'
+                - has:
+                    field: arguments
+                    has:
+                      matches: is-202-status-kwarg
+                      stopBy: neighbor

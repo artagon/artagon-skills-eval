@@ -1,0 +1,197 @@
+{
+  "skill_name": "py-persistence",
+  "contract_version": "artagon/skill-evals/v2",
+  "triggers": [
+    {
+      "query": "Configure SQLAlchemy 2.0 DeclarativeBase Mapped columns, lazy='raise' relationships, and selectinload eager queries in Python",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "db-trig-pos-sqlalchemy2-mapped-selectinload",
+      "critical": true
+    },
+    {
+      "query": "Wrap SQLAlchemy async_sessionmaker with expire_on_commit=False inside an explicit AsyncUnitOfWorkPort and pure domain mappers",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "db-trig-pos-async-uow-mappers",
+      "critical": true
+    },
+    {
+      "query": "Migrate legacy psycopg2 ThreadedConnectionPool code to psycopg 3 AsyncConnectionPool and binary COPY streaming",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "db-trig-pos-psycopg3-pool-copy"
+    },
+    {
+      "query": "Write a zero-downtime Alembic migration using autocommit_block, CREATE INDEX CONCURRENTLY, and NOT VALID constraint checks",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "db-trig-pos-alembic-concurrently",
+      "critical": true
+    },
+    {
+      "query": "Use nested asyncpg conn.transaction() savepoints in Python instead of raw SAVEPOINT SQL strings",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "db-trig-pos-asyncpg-savepoints",
+      "critical": true
+    },
+    {
+      "query": "Choose between Python 3.14 uuid.uuid7(), PostgreSQL 18 uuidv7(), and GENERATED ALWAYS AS IDENTITY primary keys",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "db-trig-pos-uuidv7-identity"
+    },
+    {
+      "query": "Prevent PostgreSQL AB/BA transfer deadlocks in Python using SET LOCAL lock_timeout and sorted SELECT FOR UPDATE queries",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-sorted-for-update-deadlock",
+      "critical": true
+    },
+    {
+      "query": "Enforce PostgreSQL multi-tenant row-level security with transaction-local set_config behind PgBouncer scram-sha-256 pools",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-rls-set-local-pgbouncer",
+      "critical": true
+    },
+    {
+      "query": "Claim pending PostgreSQL queue rows concurrently without blocking sibling consumers via SKIP LOCKED row selection",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-skip-locked-claim"
+    },
+    {
+      "query": "Design PostgreSQL GIN jsonb_path_ops, partial WHERE, covering INCLUDE, and pg_trgm indexes for slow queries",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-gin-partial-include-indexes"
+    },
+    {
+      "query": "Validate PostgreSQL JSONB column documents in a SQLAlchemy repository mapper instead of using Python assert checks",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-jsonb-pydantic-boundary"
+    },
+    {
+      "query": "Execute idempotent bulk upserts in SQLAlchemy 2.0 using PostgreSQL insert on_conflict_do_update with Decimal amounts",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-on-conflict-upsert"
+    },
+    {
+      "query": "Run an Alembic stairway upgrade and downgrade CI check to verify every PostgreSQL schema revision is reversible",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-alembic-stairway"
+    },
+    {
+      "query": "Keep SQLAlchemy DeclarativeBase ORM table rows inside persistence modules and convert via pure mappers",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-persistence-confinement"
+    },
+    {
+      "query": "Compose dynamic table names safely in psycopg 3 queries using psycopg.sql.Identifier and bound parameters",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "db-trig-pos-psycopg-sql-identifier"
+    },
+    {
+      "query": "Wire a FastAPI service startup and shutdown context manager that shares one httpx AsyncClient across request handlers",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "db-trig-neg-peer-fastapi-lifespan",
+      "critical": true
+    },
+    {
+      "query": "Implement a SQL Transactional Outbox relay in Python that publishes queued WorkerCommand rows to Taskiq.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "db-trig-neg-peer-durable-jobs-train",
+      "critical": true
+    },
+    {
+      "query": "Design frozen Pydantic v2 discriminated unions with @dataclass_transform, WrapValidator, and PersistentMap",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "db-trig-neg-pydantic-adts"
+    },
+    {
+      "query": "Bind a frozen Pydantic filter model to FastAPI GET query parameters using Annotated and Query while forbidding unknown keys",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "db-trig-neg-peer-fastapi-query",
+      "critical": true
+    },
+    {
+      "query": "Build a two-phase SIGTERM drain loop for a Python SAQ background worker so in-flight jobs finish before container exit.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "db-trig-neg-peer-durable-jobs-val"
+    },
+    {
+      "query": "Audit our pull request diff in Python and produce a severity-ranked code review verdict with line citations",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "db-trig-neg-pr-review-verdict"
+    },
+    {
+      "query": "Run async FastAPI endpoint integration checks in Python with LifespanManager and httpx AsyncClient over ASGITransport",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-peer-fastapi-asgitransport",
+      "critical": true
+    },
+    {
+      "query": "Verify EdDSA JWT bearer headers in FastAPI routes using PyJWT and a phantom SessionHandle capability witness",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-peer-fastapi-jwt"
+    },
+    {
+      "query": "Process queued Celery and ARQ background commands with dead-letter routing and SoftTimeLimitExceeded handling",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-peer-jobs-celery",
+      "critical": true
+    },
+    {
+      "query": "Replace FastAPI BackgroundTasks on our 202 Accepted export endpoint with an ARQ worker and job polling.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-peer-jobs-arq-202"
+    },
+    {
+      "query": "Write parametrized pytest Port Contract Suites and Hypothesis RuleBasedStateMachine properties with --fail-on-skip",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-testing-port-contracts"
+    },
+    {
+      "query": "Configure ruff, mypy --strict, basedpyright, and mutmut 3.3 settings inside pyproject.toml",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-quality-gates"
+    },
+    {
+      "query": "Coordinate structured in-process concurrency with asyncio.TaskGroup, MemoryObjectStream backpressure, and AsyncExitStack",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-concurrency-taskgroup"
+    },
+    {
+      "query": "Build a Typer command-line app emitting deterministic JSON envelopes on stdout and Rich diagnostics on stderr",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-cli-typer"
+    },
+    {
+      "query": "Profile Python CPU and allocation hotspots with scalene, memray, and free-threaded 3.14t InterpreterPoolExecutor",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "db-trig-neg-performance-profiling"
+    }
+  ]
+}

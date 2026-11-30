@@ -1,0 +1,18 @@
+[
+  {"query": "design a class-based dspy.Signature with Pydantic BaseModel, Literal enums, and OutputField ge/le bounds", "should_trigger": true},
+  {"query": "migrate legacy OutputField prefix, format, and parser arguments to DSPy 3.5 typed Signatures", "should_trigger": true},
+  {"query": "add dspy.Image multimodal InputField and min_length / max_length constraints to a DSPy Signature", "should_trigger": true},
+  {"query": "when should I use an inline string signature vs a dspy.Signature subclass?", "should_trigger": true},
+  {"query": "update a DSPy Signature instruction immutably at runtime using with_instructions and with_updated_fields", "should_trigger": true},
+  {"query": "can I set a default value on dspy.OutputField or only on dspy.InputField in DSPy 3.5?", "should_trigger": true},
+  {"query": "model nested JSON extraction schemas cleanly in DSPy using Pydantic V2 models on OutputField", "should_trigger": true},
+  {"query": "tighten ambiguous field names and desc metadata on our DSPy classification Signature", "should_trigger": true},
+  {"query": "retry invalid predictor outputs at runtime using dspy.Refine and BestOfN", "should_trigger": false},
+  {"query": "tune MIPROv2 num_candidates and num_trials across 200 training examples", "should_trigger": false},
+  {"query": "finetune local Llama LoRA weights with BootstrapFinetune", "should_trigger": false},
+  {"query": "build a ColBERTv2 MultiHopRAG module with passage deduplication", "should_trigger": false},
+  {"query": "enable mlflow.dspy.autolog for a DSPy application", "should_trigger": false},
+  {"query": "configure pydantic-settings BaseSettings for environment variables in a FastAPI app", "should_trigger": false},
+  {"query": "write TypeScript branded types and mapped conditional types", "should_trigger": false},
+  {"query": "explore a 300k-token log file inside a Deno sandbox with dspy.RLM", "should_trigger": false}
+]

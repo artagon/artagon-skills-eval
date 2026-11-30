@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-observability",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "obs-zero-any-stderr-structlog-and-scrubber",
+      "critical": true,
+      "prompt": "Configure a zero-`Any` `structlog` JSON-lines pipeline writing strictly to `sys.stderr` with a post-`dict_tracebacks` scrubber backed by `SecretVault` that redacts sensitive field names, nested dictionaries/lists, wrapped `SealedSecret`/`SecretStr` objects, and `ExceptionGroup` child tracebacks.",
+      "expected_output": "Defines type EventDict = MutableMapping[str, object] with zero explicit Any, configures structlog.WriteLoggerFactory(file=sys.stderr) so stdout remains untouched, places structlog.processors.dict_tracebacks before make_scrub_processor(scrubber) so structured tracebacks and ExceptionGroup child stacks are scrubbed prior to JSONRenderer(sort_keys=True), and types logger ports with event: LiteralString.",
+      "files": [],
+      "expectations": [
+        "Uses type EventDict = MutableMapping[str, object] with zero explicit Any annotations",
+        "Routes all log output to sys.stderr via WriteLoggerFactory(file=sys.stderr) or StreamHandler(sys.stderr)",
+        "Runs dict_tracebacks before the redaction processor and recursively scrubs ExceptionGroup child exceptions",
+        "Requires LiteralString event slugs rather than interpolated f-string event names"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "obs-stdlib-processorformatter-and-pytest",
+      "critical": true,
+      "prompt": "Bridge foreign stdlib loggers (`uvicorn`, `httpx`, `sqlalchemy.engine`) through `structlog.stdlib.ProcessorFormatter` onto `sys.stderr` sharing the same secret scrubber and `bound_contextvars` correlation IDs, quiet URL-leaking INFO logs, and write `pytest` assertions verifying `ExceptionGroup` redaction and contextvar unwind.",
+      "expected_output": "Configures ProcessorFormatter with shared foreign_pre_chain (merge_contextvars, add_logger_name, add_log_level, TimeStamper) and post-dict_tracebacks scrub processor on logging.StreamHandler(sys.stderr), elevates httpx/httpcore/uvicorn.access/sqlalchemy.engine to logging.WARNING, and tests event slugs with capture_logs() plus end-to-end stderr JSON ExceptionGroup canary redaction and bound_contextvars scope unwind with capsys.",
+      "files": [],
+      "expectations": [
+        "Attaches structlog.stdlib.ProcessorFormatter to logging.StreamHandler(sys.stderr) sharing merge_contextvars and post-traceback scrubbing",
+        "Raises noisy URL-bearing foreign loggers (httpx, httpcore, uvicorn.access, sqlalchemy.engine) to WARNING",
+        "Verifies bound_contextvars unwinds on block exit so correlation_id never leaks into subsequent log lines",
+        "Asserts capsys.readouterr().out == '' and canary secrets inside ExceptionGroup leaves are replaced with '[REDACTED]' on stderr"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "obs-bounded-prometheus-golden-signals",
+      "critical": true,
+      "prompt": "Instrument HTTP Golden Signals (`requests_total`, `request_duration_seconds`, `in_flight_requests`) in Python without global `REGISTRY` test collisions, bounding `method` and `route` label cardinality on 404/arbitrary paths and avoiding `UnboundLocalError` when `call_next` raises.",
+      "expected_output": "Provides make_http_metrics(registry: CollectorRegistry) -> HttpMetrics (avoiding default global REGISTRY duplicates), normalizes HTTP verbs to the 7 standard methods plus 'OTHER' via normalize_http_method, extracts parameterized route templates via extract_route_template falling back to '__unmatched__' (never raw URL paths or user/tenant IDs), and initializes status_code = '500' before try: so finally: always records metrics safely.",
+      "files": [],
+      "expectations": [
+        "Injects an explicit Prometheus CollectorRegistry into a factory returning frozen HttpMetrics instead of module-level global metrics",
+        "Bounds method labels to {GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS, OTHER} and route labels to route templates or '__unmatched__'",
+        "Initializes status_code = '500' before try: so unhandled exceptions record 500 cleanly in finally:",
+        "Never uses high-cardinality values (raw URL path, user_id, tenant_id, email) as Prometheus metric labels"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "obs-otel-provider-and-w3c-traceparent",
+      "critical": true,
+      "prompt": "Wire an explicit OpenTelemetry `TracerProvider` with `BatchSpanProcessor` and deterministic `shutdown()`, correlate active `trace_id`/`span_id` into `structlog` events, propagate W3C `traceparent` + `X-Correlation-ID` headers on outbound `httpx.AsyncClient` requests with safe URL path encoding, and test spans offline.",
+      "expected_output": "Constructs TracerProvider + BatchSpanProcessor(exporter) inside a managed context calling provider.shutdown() on exit (avoiding SimpleSpanProcessor in production and process-once global set_tracer_provider mutation), attaches trace_id/span_id when span_ctx.is_valid, injects W3C traceparent via opentelemetry.propagate.inject alongside X-Correlation-ID with urllib.parse.quote(segment, safe='') and explicit httpx.Timeout, and asserts finished spans offline using InMemorySpanExporter in tests.",
+      "files": [],
+      "expectations": [
+        "Uses BatchSpanProcessor in production with guaranteed TracerProvider.shutdown() and reserves SimpleSpanProcessor + InMemorySpanExporter for tests/",
+        "Injects 32-hex trace_id and 16-hex span_id into structlog EventDict when get_current_span().get_span_context().is_valid",
+        "Propagates W3C traceparent and X-Correlation-ID on outbound httpx calls using urllib.parse.quote(..., safe=''), Mapping[str, str] | None, and explicit httpx.Timeout",
+        "Verifies span names and attributes deterministically offline with InMemorySpanExporter"
+      ]
+    }
+  ]
+}

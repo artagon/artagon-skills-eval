@@ -1,0 +1,18 @@
+id: db-no-psycopg2-legacy-driver
+valid:
+  - |
+    import psycopg
+    from psycopg import sql
+  - |
+    from psycopg_pool import AsyncConnectionPool
+  - |
+    engine = create_async_engine("postgresql+psycopg://app@localhost:5432/ledger")
+  - |
+    engine = create_async_engine("postgresql+asyncpg://app@localhost:5432/ledger")
+invalid:
+  - |
+    import psycopg2.pool
+  - |
+    from psycopg2.extras import RealDictCursor
+  - |
+    engine = create_engine("postgresql+psycopg2://app@localhost:5432/ledger")

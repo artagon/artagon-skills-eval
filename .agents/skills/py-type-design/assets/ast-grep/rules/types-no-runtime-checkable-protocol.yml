@@ -1,0 +1,20 @@
+id: types-no-runtime-checkable-protocol
+language: Python
+severity: warning
+message: "Avoid @runtime_checkable on Protocols; isinstance() checks hasattr() presence only and misses signatures and sync/async mismatches."
+note: "Keep Protocol interfaces static-only for structural DI/ports, and validate runtime inputs with PEP 742 TypeIs or Pydantic TypeAdapter."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: decorated_definition
+  all:
+    - has:
+        kind: decorator
+        stopBy: neighbor
+        regex: '^@(?:(?:typing|typing_extensions)\.)?runtime_checkable$'
+    - has:
+        field: definition
+        kind: class_definition

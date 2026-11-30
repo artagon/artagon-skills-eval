@@ -1,0 +1,157 @@
+id: perf-no-quadratic-str-concat-in-loop
+snapshots:
+  "def append_concat_literal(out: str, rows: list[Row]) -> str:\n    for _ in rows:\n        out += \"row\" \"\\n\"\n    return out\n":
+    labels:
+    - source: out += "row" "\n"
+      style: primary
+      start: 88
+      end: 105
+    - source: "\"row\" \"\\n\""
+      style: secondary
+      start: 95
+      end: 105
+    - source: |-
+        for _ in rows:
+                out += "row" "\n"
+      style: secondary
+      start: 65
+      end: 105
+  "def append_decoded(out: str, chunks: list[bytes]) -> str:\n    for chunk in chunks:\n        out += chunk.decode(\"utf-8\")\n    return out\n":
+    labels:
+    - source: out += chunk.decode("utf-8")
+      style: primary
+      start: 91
+      end: 119
+    - source: chunk.decode("utf-8")
+      style: secondary
+      start: 98
+      end: 119
+    - source: |-
+        for chunk in chunks:
+                out += chunk.decode("utf-8")
+      style: secondary
+      start: 62
+      end: 119
+  "def append_encoded(buf: bytes, lines: list[str]) -> bytes:\n    for line in lines:\n        buf += line.encode(\"utf-8\")\n    return buf\n":
+    labels:
+    - source: buf += line.encode("utf-8")
+      style: primary
+      start: 90
+      end: 117
+    - source: line.encode("utf-8")
+      style: secondary
+      start: 97
+      end: 117
+    - source: |-
+        for line in lines:
+                buf += line.encode("utf-8")
+      style: secondary
+      start: 63
+      end: 117
+  "def append_str_cast(out: str, ids: list[int]) -> str:\n    for item in ids:\n        out += str(item)\n    return out\n":
+    labels:
+    - source: out += str(item)
+      style: primary
+      start: 83
+      end: 99
+    - source: str(item)
+      style: secondary
+      start: 90
+      end: 99
+    - source: |-
+        for item in ids:
+                out += str(item)
+      style: secondary
+      start: 58
+      end: 99
+  "def build_csv(rows: Iterable[Row]) -> str:\n    csv_text = \"\"\n    for row in rows:\n        csv_text += f\"{row.id},{row.name}\\n\"\n    return csv_text\n":
+    labels:
+    - source: csv_text += f"{row.id},{row.name}\n"
+      style: primary
+      start: 90
+      end: 126
+    - source: f"{row.id},{row.name}\n"
+      style: secondary
+      start: 102
+      end: 126
+    - source: |-
+        for row in rows:
+                csv_text += f"{row.id},{row.name}\n"
+      style: secondary
+      start: 65
+      end: 126
+  "def collect_bytes(frames: list[bytes]) -> bytes:\n    payload = b\"\"\n    idx = 0\n    while idx < len(frames):\n        payload += frames[idx]\n        idx += 1\n    return payload\n":
+    labels:
+    - source: payload += frames[idx]
+      style: primary
+      start: 116
+      end: 138
+    - source: payload
+      style: secondary
+      start: 53
+      end: 60
+    - source: b""
+      style: secondary
+      start: 63
+      end: 66
+    - source: payload = b""
+      style: secondary
+      start: 53
+      end: 66
+    - source: payload = b""
+      style: secondary
+      start: 53
+      end: 66
+    - source: |-
+        payload = b""
+            idx = 0
+            while idx < len(frames):
+                payload += frames[idx]
+                idx += 1
+            return payload
+      style: secondary
+      start: 53
+      end: 174
+    - source: |-
+        while idx < len(frames):
+                payload += frames[idx]
+                idx += 1
+      style: secondary
+      start: 83
+      end: 155
+  "def collect_stream(chunks: Iterable[str]) -> str:\n    content: str = \"\"\n    for chunk in chunks:\n        content += chunk\n    return content\n":
+    labels:
+    - source: content += chunk
+      style: primary
+      start: 105
+      end: 121
+    - source: content
+      style: secondary
+      start: 54
+      end: 61
+    - source: "\"\""
+      style: secondary
+      start: 69
+      end: 71
+    - source: "content: str = \"\""
+      style: secondary
+      start: 54
+      end: 71
+    - source: "content: str = \"\""
+      style: secondary
+      start: 54
+      end: 71
+    - source: |-
+        content: str = ""
+            for chunk in chunks:
+                content += chunk
+            return content
+      style: secondary
+      start: 54
+      end: 140
+    - source: |-
+        for chunk in chunks:
+                content += chunk
+      style: secondary
+      start: 76
+      end: 121

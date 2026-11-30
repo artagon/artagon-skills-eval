@@ -1,0 +1,72 @@
+id: pkg-no-import-time-side-effects
+snapshots:
+  "ADAPTERS = entry_points(group=\"my_pkg.adapters\")\n":
+    labels:
+    - source: entry_points(group="my_pkg.adapters")
+      style: primary
+      start: 11
+      end: 48
+  "ASYNC_ENGINE = create_async_engine(\"postgresql+asyncpg://localhost/app\")\n":
+    labels:
+    - source: create_async_engine("postgresql+asyncpg://localhost/app")
+      style: primary
+      start: 15
+      end: 72
+  "ASYNC_HTTP = httpx.AsyncClient(timeout=5.0)\n":
+    labels:
+    - source: httpx.AsyncClient(timeout=5.0)
+      style: primary
+      start: 13
+      end: 43
+  "HTTP_CLIENT = httpx.Client(timeout=5.0)\n":
+    labels:
+    - source: httpx.Client(timeout=5.0)
+      style: primary
+      start: 14
+      end: 39
+  "PLUGINS = importlib.metadata.entry_points(group=\"my_pkg.plugins\")\n":
+    labels:
+    - source: importlib.metadata.entry_points(group="my_pkg.plugins")
+      style: primary
+      start: 10
+      end: 65
+  "SA_ENGINE = sqlalchemy.create_engine(\"sqlite:///:memory:\")\n":
+    labels:
+    - source: sqlalchemy.create_engine("sqlite:///:memory:")
+      style: primary
+      start: 12
+      end: 58
+  "SETTINGS = AppSettings()\n":
+    labels:
+    - source: AppSettings()
+      style: primary
+      start: 11
+      end: 24
+    - source: AppSettings
+      style: secondary
+      start: 11
+      end: 22
+  "SYNC_ENGINE = create_engine(\"sqlite:///:memory:\")\n":
+    labels:
+    - source: create_engine("sqlite:///:memory:")
+      style: primary
+      start: 14
+      end: 49
+  "dotenv.load_dotenv(\".env\")\n":
+    labels:
+    - source: dotenv.load_dotenv(".env")
+      style: primary
+      start: 0
+      end: 26
+  "load_dotenv()\n":
+    labels:
+    - source: load_dotenv()
+      style: primary
+      start: 0
+      end: 13
+  "logging.basicConfig(level=logging.INFO)\n":
+    labels:
+    - source: logging.basicConfig(level=logging.INFO)
+      style: primary
+      start: 0
+      end: 39

@@ -1,0 +1,63 @@
+id: db-no-orm-models-outside-persistence
+snapshots:
+  "class ApiInlineBase(DeclarativeBase):\n    pass\n":
+    labels:
+    - source: |-
+        class ApiInlineBase(DeclarativeBase):
+            pass
+      style: primary
+      start: 0
+      end: 46
+    - source: DeclarativeBase
+      style: secondary
+      start: 20
+      end: 35
+    - source: DeclarativeBase
+      style: secondary
+      start: 20
+      end: 35
+  "class LeakedOrderRow(Base):\n    __tablename__ = \"orders\"\n    id: Mapped[UUID] = mapped_column(primary_key=True)\n":
+    labels:
+    - source: |-
+        class LeakedOrderRow(Base):
+            __tablename__ = "orders"
+            id: Mapped[UUID] = mapped_column(primary_key=True)
+      style: primary
+      start: 0
+      end: 111
+    - source: __tablename__
+      style: secondary
+      start: 32
+      end: 45
+    - source: __tablename__ = "orders"
+      style: secondary
+      start: 32
+      end: 56
+    - source: __tablename__ = "orders"
+      style: secondary
+      start: 32
+      end: 56
+    - source: __tablename__ = "orders"
+      style: secondary
+      start: 32
+      end: 56
+  "class TimestampMixin:\n    created_at: Mapped[datetime] = mapped_column(nullable=False)\n":
+    labels:
+    - source: |-
+        class TimestampMixin:
+            created_at: Mapped[datetime] = mapped_column(nullable=False)
+      style: primary
+      start: 0
+      end: 86
+    - source: mapped_column
+      style: secondary
+      start: 57
+      end: 70
+    - source: mapped_column(nullable=False)
+      style: secondary
+      start: 57
+      end: 86
+    - source: mapped_column(nullable=False)
+      style: secondary
+      start: 57
+      end: 86

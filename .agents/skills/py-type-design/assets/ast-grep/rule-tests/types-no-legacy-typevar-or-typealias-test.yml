@@ -1,0 +1,21 @@
+id: types-no-legacy-typevar-or-typealias
+valid:
+  - |
+    type HeaderMap = Mapping[str, str]
+  - |
+    class Store[EntityT: Identifiable, KeyT](Protocol):
+        def get(self, key: KeyT) -> EntityT | None: ...
+  - |
+    UserId = NewType("UserId", int)
+invalid:
+  - |
+    T = TypeVar("T")
+  - |
+    P = typing.ParamSpec("P")
+  - |
+    class Box(Generic[T]):
+        value: T
+  - |
+    HeaderMap: TypeAlias = dict[str, str]
+  - |
+    Payload: typing.TypeAlias = tuple[str, ...]

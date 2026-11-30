@@ -1,0 +1,15 @@
+id: adts-no-model-copy-update
+valid:
+  - |
+    updated = policy.evolve(threshold=0.8)
+  - |
+    cloned = make_policy(update=True).model_copy(deep=True)
+  - |
+    cloned = policy.model_copy(deep=check(update=True))
+invalid:
+  - |
+    updated = policy.model_copy(update={"threshold": 0.8})
+  - |
+    updated = policy.model_copy(deep=True, update={"threshold": 0.8})
+  - |
+    updated = get_policy().model_copy(update=patch)

@@ -1,0 +1,15 @@
+id: adts-no-open-or-arbitrary-config
+valid:
+  - |
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+  - |
+    result = SomeCall(extra="ignore", arbitrary_types_allowed=True)
+  - |
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=False, extra="forbid")
+invalid:
+  - |
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
+  - |
+    model_config = ConfigDict(frozen=True, extra="allow")
+  - |
+    model_config = ConfigDict(extra='ignore')

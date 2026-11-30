@@ -1,0 +1,38 @@
+id: gate-no-unscoped-suppression-comments
+snapshots:
+  "x = bad_call()  # basedpyright: ignore[reportExplicitAny]\n":
+    labels:
+    - source: "# basedpyright: ignore[reportExplicitAny]"
+      style: primary
+      start: 16
+      end: 57
+  "x = bad_call()  # noqa\n":
+    labels:
+    - source: "# noqa"
+      style: primary
+      start: 16
+      end: 22
+  "x = bad_call()  # pyright: ignore[reportAny]\n":
+    labels:
+    - source: "# pyright: ignore[reportAny]"
+      style: primary
+      start: 16
+      end: 44
+  "x = bad_call()  # ty: ignore[invalid-argument-type]\n":
+    labels:
+    - source: "# ty: ignore[invalid-argument-type]"
+      style: primary
+      start: 16
+      end: 51
+  "x = bad_call()  # type: ignore\n":
+    labels:
+    - source: "# type: ignore"
+      style: primary
+      start: 16
+      end: 30
+  "x = bad_call()  # type: ignore[arg-type]\n":
+    labels:
+    - source: "# type: ignore[arg-type]"
+      style: primary
+      start: 16
+      end: 40

@@ -1,0 +1,88 @@
+id: test-no-mutable-shared-state-or-raw-environ
+valid:
+  - |
+    SKIPPED_KEY: pytest.StashKey[list[str]] = pytest.StashKey()
+    pytest_plugins = ("pytester",)
+    SAMPLE_IDS: tuple[str, ...] = ("u-1", "u-2")
+  - |
+    @pytest.fixture
+    def fresh_cache() -> dict[str, int]:
+        return {}
+  - |
+    @pytest.fixture(scope="session")
+    def frozen_seed_users() -> tuple[str, ...]:
+        return ("u-1", "u-2")
+  - |
+    def test_cli_json_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("APP_ENDPOINT", "https://example.invalid")
+        runner = CliRunner()
+        res = runner.invoke(app, ["--format", "json"], env={"NO_COLOR": "1"})
+        assert res.exit_code == 0
+invalid:
+  - |
+    _SESSION_SKIPPED: list[str] = []
+  - |
+    _GLOBAL_CACHE: dict[str, str] = {}
+  - |
+    _GLOBAL_SEEN: set[str] = {"a"}
+  - |
+    _GLOBAL_LIST = list(seed_items)
+  - |
+    _GLOBAL_DICT = dict(seed_pairs)
+  - |
+    _GLOBAL_SET = set(seed_items)
+  - |
+    _GLOBAL_MOCK = Mock(spec_set=Gateway)
+  - |
+    _GLOBAL_MAGIC = MagicMock(spec_set=Gateway)
+  - |
+    _GLOBAL_ASYNC = AsyncMock(spec_set=Gateway)
+  - |
+    @pytest.fixture(scope="session")
+    def shared_user_cache() -> dict[str, str]:
+        return {}
+  - |
+    @pytest.fixture(scope="module")
+    def shared_events() -> list[str]:
+        return []
+  - |
+    @pytest.fixture(scope="package")
+    def shared_tags() -> set[str]:
+        return {"v1"}
+  - |
+    @pytest.fixture(scope="class")
+    def shared_dict_ctor() -> dict[str, str]:
+        return dict()
+  - |
+    @pytest.fixture(scope="session")
+    def shared_list_ctor() -> list[str]:
+        return list()
+  - |
+    @pytest.fixture(scope="module")
+    def shared_set_ctor() -> set[str]:
+        return set()
+  - |
+    def test_raw_environ_assignment() -> None:
+        os.environ["API_URL"] = "https://staging.example.invalid"
+  - |
+    def test_raw_environ_delete() -> None:
+        del os.environ["API_URL"]
+  - |
+    def test_raw_environ_pop() -> None:
+        os.environ.pop("API_URL", None)
+  - |
+    def test_raw_environ_setdefault() -> None:
+        os.environ.setdefault("API_URL", "https://staging.example.invalid")
+  - |
+    def test_raw_environ_update() -> None:
+        os.environ.update({"API_URL": "https://staging.example.invalid"})
+  - |
+    def test_raw_environ_clear() -> None:
+        os.environ.clear()
+  - |
+    def test_raw_putenv() -> None:
+        os.putenv("API_URL", "https://staging.example.invalid")
+  - |
+    def test_legacy_click_runner() -> None:
+        runner = CliRunner(mix_stderr=False)
+        assert runner.mix_stderr is False

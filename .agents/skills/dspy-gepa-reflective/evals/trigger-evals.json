@@ -1,0 +1,18 @@
+[
+  {"query": "optimize our dspy.ReAct multi-tool agent using dspy.GEPA and execution trajectory feedback", "should_trigger": true},
+  {"query": "write a 5-argument GEPA feedback metric with pred_name and pred_trace returning ScoreWithFeedback", "should_trigger": true},
+  {"query": "how do I inspect Pareto candidates in compiled.detailed_results with track_stats=True in dspy.GEPA?", "should_trigger": true},
+  {"query": "why did dspy.GEPA reject setting both auto='medium' and max_metric_calls=200?", "should_trigger": true},
+  {"query": "configure a strong reflection_lm in dspy.GEPA to evolve instructions for a cheaper student model", "should_trigger": true},
+  {"query": "wrap the claude CLI safely with --tools '' as a custom reflection_lm engine for dspy.GEPA", "should_trigger": true},
+  {"query": "compare dspy.GEPA reflective evolution vs MIPROv2 for a complex agent failing on edge-case tool trajectories", "should_trigger": true},
+  {"query": "chain dspy.GEPA instruction evolution with BootstrapFewShot demo selection on a DSPy module", "should_trigger": true},
+  {"query": "optimize a standalone non-DSPy system prompt or SQL query using gepa.optimize_anything and oa.log()", "should_trigger": false},
+  {"query": "tune MIPROv2 num_candidates and num_trials with auto=None", "should_trigger": false},
+  {"query": "run SIMBA stochastic mini-batch optimization with bsize=16 and max_steps=8", "should_trigger": false},
+  {"query": "finetune LoRA weights on local HuggingFace models with BootstrapFinetune", "should_trigger": false},
+  {"query": "enforce runtime output retries on a single call using dspy.Refine and BestOfN", "should_trigger": false},
+  {"query": "explore a 250k-token JSON log in a Deno sandbox with dspy.RLM", "should_trigger": false},
+  {"query": "enable mlflow.dspy.autolog for a DSPy service", "should_trigger": false},
+  {"query": "review FastAPI endpoints for blocking I/O and missing response_model", "should_trigger": false}
+]

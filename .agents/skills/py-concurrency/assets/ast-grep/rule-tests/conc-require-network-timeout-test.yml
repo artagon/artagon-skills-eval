@@ -1,0 +1,173 @@
+id: conc-require-network-timeout
+valid:
+  - |
+    resp = httpx.get("https://example.com/health", timeout=3.0)
+  - |
+    resp2 = requests.post("https://example.com/items", json={"ok": True}, timeout=5.0)
+  - |
+    with urllib.request.urlopen("https://example.com/feed", timeout=3.0) as handle:
+        raw = handle.read()
+  - |
+    async def fetch_via_pooled_client(client: httpx.AsyncClient) -> httpx.Response:
+        return await client.get("https://example.com/items")
+  - |
+    async def fetch_aiohttp() -> None:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10.0)):
+            pass
+  - |
+    from aiohttp import ClientSession, ClientTimeout
+
+    async def fetch_aiohttp_imported() -> None:
+        async with ClientSession(timeout=ClientTimeout(total=10.0)):
+            pass
+  - |
+    from custom_http import ClientSession, ClientTimeout
+
+    local_sess = ClientSession(timeout=None)
+    local_to = ClientTimeout(total=None)
+  - |
+    class ClientSession:
+        def __init__(self, timeout: object = None) -> None:
+            self.timeout = timeout
+
+    local_cls_sess = ClientSession(timeout=None)
+  - |
+    from custom_http import ClientSession
+
+    def helper() -> object:
+        from aiohttp import ClientSession
+
+        return ClientSession(timeout=10.0)
+
+    def other() -> object:
+        return ClientSession(timeout=None)
+  - |
+    from custom_http import AsyncClient, ClientTimeout
+
+    def helper() -> object:
+        from aiohttp import ClientTimeout
+        from httpx import AsyncClient
+
+        return AsyncClient(timeout=5.0), ClientTimeout(total=10.0)
+
+    def other() -> object:
+        return AsyncClient(timeout=None), ClientTimeout(total=None)
+  - |
+    from aiohttp import ClientSession
+
+    def other() -> object:
+        from custom_http import ClientSession
+
+        return ClientSession(timeout=None)
+  - |
+    from aiohttp import ClientSession
+
+    def setup(ClientSession: object) -> object:
+        def inner() -> object:
+            return ClientSession(timeout=None)
+
+        return inner()
+  - |
+    from httpx import AsyncClient
+
+    def setup(AsyncClient: object) -> object:
+        def inner() -> object:
+            return AsyncClient(timeout=None)
+
+        return inner()
+  - |
+    from aiohttp import ClientTimeout
+
+    def setup(ClientTimeout: object) -> object:
+        def inner() -> object:
+            return ClientTimeout(total=None)
+
+        return inner()
+invalid:
+  - |
+    bad_req = requests.get("https://example.com/health")
+  - |
+    bad_req_none = requests.get("https://example.com/health", timeout=None)
+  - |
+    bad_httpx = httpx.post("https://example.com/items", json=make_payload(timeout=5))
+  - |
+    bad_httpx_none = httpx.get("https://example.com/items", timeout=None)
+  - |
+    bad_httpx_paren_none = httpx.get("https://example.com/items", timeout=(None))
+  - |
+    with urllib.request.urlopen("https://example.com/feed") as handle:
+        raw = handle.read()
+  - |
+    with urllib.request.urlopen("https://example.com/feed", timeout=None) as handle:
+        raw = handle.read()
+  - |
+    bad_aiohttp_req = aiohttp.request("GET", "https://example.com/health", timeout=None)
+  - |
+    bad_httpx_client = httpx.AsyncClient(timeout=None)
+  - |
+    from httpx import AsyncClient
+
+    bad_imported_httpx_client = AsyncClient(timeout=None)
+  - |
+    from httpx import Client as SyncClient
+
+    bad_aliased_httpx_client = SyncClient(timeout=(None))
+  - |
+    def bad_local_httpx_client() -> object:
+        from httpx import AsyncClient
+
+        return AsyncClient(timeout=None)
+  - |
+    def setup_httpx(AsyncClient: object) -> object:
+        def inner() -> object:
+            from httpx import AsyncClient
+
+            return AsyncClient(timeout=None)
+
+        return inner()
+  - |
+    bad_aiohttp_session = aiohttp.ClientSession(timeout=None)
+  - |
+    from aiohttp import ClientSession
+
+    bad_imported_aiohttp_session = ClientSession(timeout=None)
+  - |
+    from aiohttp import ClientSession as AioSession
+
+    bad_aliased_aiohttp_session = AioSession(timeout=(None))
+  - |
+    def bad_local_aiohttp_session() -> object:
+        from aiohttp import ClientSession
+
+        return ClientSession(timeout=None)
+  - |
+    def setup_aiohttp(ClientSession: object) -> object:
+        def inner() -> object:
+            from aiohttp import ClientSession
+
+            return ClientSession(timeout=None)
+
+        return inner()
+  - |
+    bad_aiohttp_timeout = aiohttp.ClientTimeout(total=None)
+  - |
+    from aiohttp import ClientTimeout
+
+    bad_imported_aiohttp_timeout = ClientTimeout(total=None)
+  - |
+    from aiohttp import ClientTimeout as AioTimeout
+
+    bad_aliased_aiohttp_timeout = AioTimeout(total=(None))
+  - |
+    def bad_local_aiohttp_timeout() -> object:
+        from aiohttp import ClientTimeout
+
+        return ClientTimeout(total=None)
+  - |
+    def setup_timeout(ClientTimeout: object) -> object:
+        def inner() -> object:
+            from aiohttp import ClientTimeout
+
+            return ClientTimeout(total=None)
+
+        return inner()

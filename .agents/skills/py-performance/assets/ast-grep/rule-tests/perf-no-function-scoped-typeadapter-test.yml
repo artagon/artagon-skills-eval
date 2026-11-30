@@ -1,0 +1,26 @@
+id: perf-no-function-scoped-typeadapter
+valid:
+  - |
+    COMMAND_ADAPTER: Final = TypeAdapter(WorkerCommand)
+  - |
+    class SchemaRegistry:
+        EVENT_ADAPTER: ClassVar = pydantic.TypeAdapter(DomainEvent)
+  - |
+    @functools.lru_cache(maxsize=1)
+    def get_command_adapter() -> TypeAdapter[WorkerCommand]:
+        return TypeAdapter(WorkerCommand)
+  - |
+    @cache
+    def get_batch_adapter() -> TypeAdapter[tuple[Item, ...]]:
+        return pydantic.TypeAdapter(tuple[Item, ...])
+invalid:
+  - |
+    def decode_command(raw: bytes) -> WorkerCommand:
+        return TypeAdapter(WorkerCommand).validate_json(raw)
+  - |
+    async def handle_payload(raw: bytes) -> DomainEvent:
+        adapter = pydantic.TypeAdapter(DomainEvent)
+        return adapter.validate_json(raw)
+  - |
+    def validate_many(batches: list[bytes]) -> list[WorkerCommand]:
+        return [TypeAdapter(WorkerCommand).validate_json(b) for b in batches]

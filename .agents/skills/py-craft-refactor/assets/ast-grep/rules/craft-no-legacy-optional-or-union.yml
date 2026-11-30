@@ -1,0 +1,454 @@
+id: craft-no-legacy-optional-or-union
+language: Python
+severity: warning
+message: "Prefer PEP 604 union syntax (T | None or A | B) over legacy Optional[T] and Union[A, B]."
+note: "Advisory warning without unconditional auto-fix: rewriting Optional['Node'] to 'Node' | None raises TypeError at runtime when forward references are evaluated without PEP 563/649 deferral. Respects local shadowing and catches aliased typing/typing_extensions imports."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-shadowed-optional:
+    inside:
+      kind: module
+      stopBy: end
+      has:
+        stopBy: end
+        any:
+          - kind: class_definition
+            has:
+              field: name
+              regex: '^Optional$'
+          - kind: type_alias_statement
+            has:
+              field: left
+              regex: '^Optional(?:\[|$)'
+          - kind: assignment
+            inside:
+              kind: expression_statement
+              inside:
+                kind: module
+            has:
+              field: left
+              regex: '^Optional$'
+          - kind: import_from_statement
+            all:
+              - not:
+                  has:
+                    field: module_name
+                    regex: '^(typing|typing_extensions)$'
+              - has:
+                  stopBy: neighbor
+                  any:
+                    - kind: dotted_name
+                      regex: '^Optional$'
+                    - kind: aliased_import
+                      has:
+                        field: alias
+                        regex: '^Optional$'
+  is-shadowed-union:
+    inside:
+      kind: module
+      stopBy: end
+      has:
+        stopBy: end
+        any:
+          - kind: class_definition
+            has:
+              field: name
+              regex: '^Union$'
+          - kind: type_alias_statement
+            has:
+              field: left
+              regex: '^Union(?:\[|$)'
+          - kind: assignment
+            inside:
+              kind: expression_statement
+              inside:
+                kind: module
+            has:
+              field: left
+              regex: '^Union$'
+          - kind: import_from_statement
+            all:
+              - not:
+                  has:
+                    field: module_name
+                    regex: '^(typing|typing_extensions)$'
+              - has:
+                  stopBy: neighbor
+                  any:
+                    - kind: dotted_name
+                      regex: '^Union$'
+                    - kind: aliased_import
+                      has:
+                        field: alias
+                        regex: '^Union$'
+  is-locally-shadowed-optional:
+    any:
+      - inside:
+          field: body
+          kind: function_definition
+          stopBy: end
+          any:
+            - has:
+                field: parameters
+                has:
+                  stopBy: neighbor
+                  any:
+                    - kind: identifier
+                      regex: '^Optional$'
+                    - kind: typed_parameter
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^Optional$'
+                    - kind: default_parameter
+                      has:
+                        field: name
+                        regex: '^Optional$'
+                    - kind: typed_default_parameter
+                      has:
+                        field: name
+                        regex: '^Optional$'
+                    - kind: list_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^Optional$'
+                    - kind: dictionary_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^Optional$'
+            - has:
+                field: body
+                has:
+                  stopBy:
+                    any:
+                      - kind: function_definition
+                      - kind: class_definition
+                  any:
+                    - kind: class_definition
+                      has:
+                        field: name
+                        regex: '^Optional$'
+                    - kind: type_alias_statement
+                      has:
+                        field: left
+                        regex: '^Optional(?:\[|$)'
+                    - kind: assignment
+                      has:
+                        field: left
+                        kind: identifier
+                        regex: '^Optional$'
+      - inside:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+          stopBy: end
+          has:
+            field: type_parameters
+            has:
+              kind: type
+              stopBy: neighbor
+              has:
+                kind: identifier
+                stopBy: neighbor
+                regex: '^Optional$'
+  is-locally-shadowed-union:
+    any:
+      - inside:
+          field: body
+          kind: function_definition
+          stopBy: end
+          any:
+            - has:
+                field: parameters
+                has:
+                  stopBy: neighbor
+                  any:
+                    - kind: identifier
+                      regex: '^Union$'
+                    - kind: typed_parameter
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^Union$'
+                    - kind: default_parameter
+                      has:
+                        field: name
+                        regex: '^Union$'
+                    - kind: typed_default_parameter
+                      has:
+                        field: name
+                        regex: '^Union$'
+                    - kind: list_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^Union$'
+                    - kind: dictionary_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^Union$'
+            - has:
+                field: body
+                has:
+                  stopBy:
+                    any:
+                      - kind: function_definition
+                      - kind: class_definition
+                  any:
+                    - kind: class_definition
+                      has:
+                        field: name
+                        regex: '^Union$'
+                    - kind: type_alias_statement
+                      has:
+                        field: left
+                        regex: '^Union(?:\[|$)'
+                    - kind: assignment
+                      has:
+                        field: left
+                        kind: identifier
+                        regex: '^Union$'
+      - inside:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+          stopBy: end
+          has:
+            field: type_parameters
+            has:
+              kind: type
+              stopBy: neighbor
+              has:
+                kind: identifier
+                stopBy: neighbor
+                regex: '^Union$'
+  is-locally-shadowed-alias:
+    any:
+      - inside:
+          field: body
+          kind: function_definition
+          stopBy: end
+          any:
+            - has:
+                field: parameters
+                has:
+                  stopBy: neighbor
+                  any:
+                    - kind: identifier
+                      pattern: $ALIAS
+                    - kind: typed_parameter
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        pattern: $ALIAS
+                    - kind: default_parameter
+                      has:
+                        field: name
+                        pattern: $ALIAS
+                    - kind: typed_default_parameter
+                      has:
+                        field: name
+                        pattern: $ALIAS
+                    - kind: list_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        pattern: $ALIAS
+                    - kind: dictionary_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        pattern: $ALIAS
+            - has:
+                field: body
+                has:
+                  stopBy:
+                    any:
+                      - kind: function_definition
+                      - kind: class_definition
+                  any:
+                    - kind: class_definition
+                      has:
+                        field: name
+                        pattern: $ALIAS
+                    - kind: assignment
+                      has:
+                        field: left
+                        kind: identifier
+                        pattern: $ALIAS
+      - inside:
+          kind: module
+          stopBy: end
+          has:
+            stopBy: neighbor
+            any:
+              - kind: class_definition
+                has:
+                  field: name
+                  pattern: $ALIAS
+              - kind: expression_statement
+                has:
+                  stopBy: neighbor
+                  kind: assignment
+                  has:
+                    field: left
+                    kind: identifier
+                    pattern: $ALIAS
+      - inside:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+          stopBy: end
+          has:
+            field: type_parameters
+            has:
+              kind: type
+              stopBy: neighbor
+              has:
+                kind: identifier
+                stopBy: neighbor
+                pattern: $ALIAS
+  is-locally-shadowed-mod:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: end
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $MOD
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $MOD
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $MOD
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $MOD
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $MOD
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $MOD
+        - has:
+            field: body
+            has:
+              stopBy:
+                any:
+                  - kind: function_definition
+                  - kind: class_definition
+              kind: assignment
+              has:
+                field: left
+                kind: identifier
+                pattern: $MOD
+  is-typing-mod-alias:
+    inside:
+      kind: module
+      stopBy: end
+      has:
+        stopBy: end
+        kind: import_statement
+        has:
+          kind: aliased_import
+          stopBy: neighbor
+          all:
+            - has:
+                field: name
+                regex: '^(typing|typing_extensions)$'
+            - has:
+                field: alias
+                pattern: $MOD
+rule:
+  inside:
+    kind: type
+    stopBy: end
+  any:
+    - all:
+        - pattern:
+            context: "x: Optional[$T]"
+            selector: generic_type
+        - not:
+            matches: is-shadowed-optional
+        - not:
+            matches: is-locally-shadowed-optional
+    - all:
+        - pattern:
+            context: "x: Union[$$$T]"
+            selector: generic_type
+        - not:
+            matches: is-shadowed-union
+        - not:
+            matches: is-locally-shadowed-union
+    - all:
+        - kind: generic_type
+        - has:
+            kind: identifier
+            stopBy: neighbor
+            pattern: $ALIAS
+        - inside:
+            kind: module
+            stopBy: end
+            has:
+              stopBy: end
+              kind: import_from_statement
+              all:
+                - has:
+                    field: module_name
+                    regex: '^(typing|typing_extensions)$'
+                - has:
+                    kind: aliased_import
+                    stopBy: neighbor
+                    all:
+                      - has:
+                          field: name
+                          regex: '^(Optional|Union)$'
+                      - has:
+                          field: alias
+                          pattern: $ALIAS
+        - not:
+            matches: is-locally-shadowed-alias
+    - all:
+        - kind: subscript
+        - has:
+            field: value
+            kind: attribute
+            all:
+              - has:
+                  field: object
+                  pattern: $MOD
+              - has:
+                  field: attribute
+                  regex: '^(Optional|Union)$'
+        - any:
+            - has:
+                field: value
+                has:
+                  field: object
+                  regex: '^(typing|typing_extensions)$'
+            - matches: is-typing-mod-alias
+        - not:
+            matches: is-locally-shadowed-mod

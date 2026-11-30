@@ -1,0 +1,33 @@
+id: rev-no-leftover-debugger
+valid:
+  - |
+    def report_status() -> str:
+        return "breakpoint() is banned in production"
+  - |
+    def configure_profiler(tracer: object) -> None:
+        sys.settrace(tracer)
+  - |
+    def record_metric(client: MetricsClient) -> None:
+        client.set_trace("trace-01")
+  - |
+    def run_hook(engine: DebugEngine) -> None:
+        engine.breakpoint_count()
+invalid:
+  - |
+    def handle_request(item_id: str) -> None:
+        breakpoint()
+  - |
+    def inspect_state() -> None:
+        set_trace()
+  - |
+    def debug_worker() -> None:
+        pdb.set_trace()
+  - |
+    def debug_shell() -> None:
+        ipdb.set_trace()
+  - |
+    def pause_remote() -> None:
+        debugpy.breakpoint()
+  - |
+    def attach_remote() -> None:
+        debugpy.wait_for_client()

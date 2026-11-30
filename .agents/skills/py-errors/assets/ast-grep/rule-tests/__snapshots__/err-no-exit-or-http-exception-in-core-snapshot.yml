@@ -1,0 +1,42 @@
+id: err-no-exit-or-http-exception-in-core
+snapshots:
+  "os._exit(1)\n":
+    labels:
+    - source: os._exit(1)
+      style: primary
+      start: 0
+      end: 11
+    - source: os._exit
+      style: secondary
+      start: 0
+      end: 8
+  "raise HTTPException(status_code=404)\n":
+    labels:
+    - source: HTTPException(status_code=404)
+      style: primary
+      start: 6
+      end: 36
+    - source: HTTPException
+      style: secondary
+      start: 6
+      end: 19
+  "raise typer.Exit(code=1)\n":
+    labels:
+    - source: typer.Exit(code=1)
+      style: primary
+      start: 6
+      end: 24
+    - source: typer.Exit
+      style: secondary
+      start: 6
+      end: 16
+  "sys.exit(2)\n":
+    labels:
+    - source: sys.exit(2)
+      style: primary
+      start: 0
+      end: 11
+    - source: sys.exit
+      style: secondary
+      start: 0
+      end: 8

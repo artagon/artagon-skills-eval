@@ -1,0 +1,186 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-review",
+  "triggers": [
+    {
+      "query": "review the staged Python diff on this branch and output a severity-calibrated merge verdict without modifying files",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "rev-trigger-train"
+    },
+    {
+      "query": "audit pull request #412 across our changed Python files using static gates and structural rule packs",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "rev-trigger-train"
+    },
+    {
+      "query": "check my branch diff in src/ for Critical or Major Python defects before I open the PR",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "rev-trigger-train"
+    },
+    {
+      "query": "inspect my uncommitted Python changes on this feature branch, check callers, and report Critical and Major blockers only",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "rev-trigger-val"
+    },
+    {
+      "query": "run an explicit --full repository Python review with --parallel domain lenses and report missing rule packs cleanly",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "rev-trigger-val"
+    },
+    {
+      "query": "deliver a read-only code review verdict on our Python pull request diff with exact file-and-line citations",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "rev-trigger-val"
+    },
+    {
+      "query": "verify whether four candidate findings in my Python PR diff are genuine bugs or false positives under the 4-gate evidence protocol",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "audit our branch diff without executing pytest and check for leftover debuggers or production assert statements",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "perform a follow-up re-review on our Python PR fix commits to confirm prior blockers are resolved without opening unrelated nits",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "scan changed Python lines on this branch with installed ast-grep packs and print degraded-mode pack and lens coverage",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "audit this FastAPI and SQLAlchemy PR branch diff and give a Ready Yes or No verdict calibrated by severity",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "inspect the current git diff against main for naive datetime.now() calls, invariant bypasses, and static gate failures",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "triage these six Python review findings into Critical, Major, Minor, and Informational while filtering valid idioms",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "run a single-pass read-only audit of our branch changes under src/api/ and verify every claim against full enclosing functions",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "execute an explicit --full audit across our Python repository branch without modifying files or executing checks",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "simplify this 500-line Python service by replacing its mutable accumulator loops with pure comprehensions and splitting high-complexity branches",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "rev-trigger-train"
+    },
+    {
+      "query": "eliminate boolean blindness in our Python order dataclass where status and four nullable timestamps cause nested if chains",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "rev-trigger-train"
+    },
+    {
+      "query": "write pytest fixtures with try/finally cleanup and Hypothesis @st.composite generators for our domain models",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "rev-trigger-train"
+    },
+    {
+      "query": "extract pure pricing logic out of our coupled Python monolith into functional core modules with a differential equivalence plan",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "rev-trigger-val"
+    },
+    {
+      "query": "replace dynamic setattr loops and mutable module globals with dataclasses.replace, copy.replace, and MappingProxyType constants",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "rev-trigger-val"
+    },
+    {
+      "query": "configure pytest-cov branch coverage thresholds at 85% and run mutmut 3.3 mutation testing on our parser package",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "rev-trigger-val"
+    },
+    {
+      "query": "modernize our legacy os.walk traversal and bare zip calls to Path.walk and strict zip across the Python codebase",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "upgrade our Python 3.12 modules to 3.14 idioms including t-strings and removing return jumps from finally blocks",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "build a batched mypy and basedpyright negative typing test suite with typing.assert_type contracts",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "create golden JSON Schema contract tests and deterministic asyncio.Event backpressure tests for our worker pool",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "author a shared Port Contract Suite that runs identical behavioral tests against FakeRepo and PostgresRepo",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "add [tool.ruff], [tool.mypy], [tool.basedpyright], and [tool.importlinter] tables to pyproject.toml for a Tier-3 workspace",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "install pre-commit hooks using uv run --locked and add a check-only Claude Stop hook script in pyproject",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "set up a GitHub Actions matrix testing Python 3.12 through 3.14t with hash-pinned CI tooling",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    },
+    {
+      "query": "configure pyrightconfig.json so workspace subpackages inherit strict type checking without shadowing pyproject settings",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "rev-trigger-test"
+    }
+  ]
+}

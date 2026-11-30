@@ -1,0 +1,27 @@
+id: fastapi-no-deprecated-on-event-or-base-middleware
+language: Python
+severity: error
+message: "Do not use deprecated @app.on_event / add_event_handler or Starlette BaseHTTPMiddleware; use a typed lifespan context manager and pure ASGI middleware."
+note: "on_event/add_event_handler are deprecated in FastAPI 0.115+ in favor of @asynccontextmanager async def lifespan(app). BaseHTTPMiddleware buffers streaming/SSE bodies and breaks ContextVar propagation; write a pure ASGI middleware callable (ASGIApp, Scope, Receive, Send)."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: $APP.on_event($$$ARGS)
+    - pattern: $APP.add_event_handler($$$ARGS)
+    - kind: class_definition
+      has:
+        field: superclasses
+        has:
+          stopBy: end
+          kind: identifier
+          regex: '^BaseHTTPMiddleware$'
+    - pattern: $APP.add_middleware($MW, $$$ARGS)
+constraints:
+  MW:
+    regex: '^(?:[A-Za-z_][A-Za-z0-9_.]*\.)?BaseHTTPMiddleware$'

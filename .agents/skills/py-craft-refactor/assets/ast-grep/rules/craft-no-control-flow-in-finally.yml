@@ -1,0 +1,29 @@
+id: craft-no-control-flow-in-finally
+language: Python
+severity: error
+message: "Do not exit a finally block with return, break, or continue; it silently discards active exceptions (PEP 765)."
+note: "Control flow escaping finally suppresses BaseException (including CancelledError) and emits a PEP 765 SyntaxWarning on Python 3.14+."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: return_statement
+      inside:
+        kind: finally_clause
+        stopBy:
+          kind: function_definition
+    - any:
+        - kind: break_statement
+        - kind: continue_statement
+      inside:
+        kind: finally_clause
+        stopBy:
+          any:
+            - kind: for_statement
+            - kind: while_statement
+            - kind: function_definition

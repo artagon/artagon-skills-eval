@@ -1,0 +1,56 @@
+id: cfg-no-import-time-settings
+language: Python
+severity: error
+message: "Do not instantiate *Settings() at module import time or in parameter defaults; construct settings inside bootstrap.py or explicit entrypoints."
+note: "Import-time BaseSettings instantiation crashes test collection and --help when production secrets are unset, and adds ~90ms eager import overhead."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-settings-ctor-call:
+    any:
+      - kind: call
+        has:
+          field: function
+          kind: identifier
+          regex: '^[A-Z][A-Za-z0-9]*Settings$'
+      - kind: call
+        has:
+          field: function
+          kind: attribute
+          all:
+            - has:
+                field: object
+                regex: '^[A-Z][A-Za-z0-9]*Settings$'
+            - has:
+                field: attribute
+                regex: '^model_validate(?:_json)?$'
+rule:
+  any:
+    - all:
+        - matches: is-settings-ctor-call
+        - not:
+            inside:
+              any:
+                - kind: function_definition
+                - kind: class_definition
+              stopBy: end
+        - not:
+            inside:
+              kind: if_statement
+              stopBy: end
+              has:
+                field: condition
+                regex: '__name__'
+    - all:
+        - matches: is-settings-ctor-call
+        - inside:
+            any:
+              - kind: default_parameter
+              - kind: typed_default_parameter
+            stopBy:
+              kind: function_definition

@@ -1,0 +1,52 @@
+{
+  "skill_name": "py-quality-gates",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "gate-tier2-pyproject-and-permissions",
+      "critical": true,
+      "prompt": "Configure Tier 2 strict functional-core quality gates in pyproject.toml for our Python 3.12+ uv workspace, including 2026 dev floors, dual-checker mypy+basedpyright, advisory ty, coverage exclude_also, mutmut>=3.3.0, and least-privilege Claude Code permissions.",
+      "expected_output": "Canonical Tier 2 pyproject.toml with 2026 dev floors, Ruff C90<=8, workspace mypy files=[...] without tests.* untyped loopholes, basedpyright strict + reportMatchNotExhaustive/reportUnnecessaryComparison, [tool.ty], exclude_also, [tool.mutmut] 3.3+, and scoped .claude/settings.local.json allow/deny rules.",
+      "files": [],
+      "expectations": [
+        "Uses 2026 PEP 735 dev floors (ruff>=0.15, mypy>=2.2, typing-extensions>=4.13, basedpyright>=1.39, pytest>=9.0, hypothesis>=6.150, import-linter>=2.17, mutmut>=3.3.0)",
+        "Sets workspace [tool.mypy] files=[...] + mypy_path=[...] with zero tests.* disallow_untyped_defs loophole, and basedpyright reportMatchNotExhaustive/reportUnnecessaryComparison/reportExplicitAny/reportUnusedCallResult='error'",
+        "Documents the pyrightconfig.json shadowing decision rule, advisory [tool.ty] config, exclude_also coverage config, and mutmut>=3.3.0 paths_to_mutate vs source_paths",
+        "Includes scoped .claude/settings.local.json allow/deny rules explicitly denying --fix, --unsafe-fixes, -U, --update-all, --output, --basetemp, --junitxml, --junit-xml, --cov-report, --log-file, and --pastebin",
+        "Documents the 3-row v3 strict-superset delta table over docs/python-architecture-rules.md"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "val",
+      "task_family": "gate-importlinter-radon-prek-ci",
+      "critical": true,
+      "prompt": "Add the 6-contract hexagonal [tool.importlinter] TOML, workspace-safe radon complexity guard, sgconfig.yml ast-grep gates, prek local pre-commit config, and a SHA-pinned GitHub Actions 3.12-3.14t CI quality workflow.",
+      "expected_output": "Complete 6-contract [tool.importlinter] TOML, exit-preserving workspace-safe radon wrapper checking .py presence, repo: local uv run --locked prek/pre-commit config, sgconfig.yml test+scan wiring, and SHA-pinned 3.12-3.14t CI YAML.",
+      "files": [],
+      "expectations": [
+        "Defines all 6 [tool.importlinter] contracts: layers, domain forbidden, shims forbidden, core-to-adapter forbidden, adapter independence, and vendor-seam forbidden with unmatched_ignore_imports_alerting='error'",
+        "Workspace-safe radon guard discovers src and packages/*/src, fails closed on zero .py files, propagates radon non-zero exit status before checking empty stdout",
+        "Configures prek / pre-commit with repo: local uv run --locked hooks including ast-grep test and ast-grep scan",
+        "Pins GitHub Actions to 40-char commit SHA placeholders and tests Python 3.12, 3.13, 3.14, and free-threaded 3.14t with PYTHON_GIL=0"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "test",
+      "task_family": "gate-stop-hook-lint-gate-safety",
+      "critical": true,
+      "prompt": "Set up and audit our Claude Code Stop hook lint_gate.py so it runs read-only checks safely with zero file mutation, project-scoped typing on pyproject.toml edits, strict timeout bounds, and modern pass/block JSON.",
+      "expected_output": "Guidance configuring check-only scripts/lint_gate.py (<250 LOC, CC<=8, shell=False, timeout 180) emitting empty stdout on pass, fail-closed block JSON on errors/missing tools/signals/malformed stdin, and confirming LINT_GATE_AUTOFIX and decision='approve' are retired.",
+      "files": [],
+      "expectations": [
+        "Requires explicit user confirmation before touching ~/.claude/hooks/ or ~/.claude/settings.json and pins host timeout to 180 (above internal 150s default / 170s clamp)",
+        "Uses --no-fix --no-fix-only --no-cache on ruff check, --no-cache on ruff format --check, --no-incremental --cache-dir=/dev/null on mypy, and retires LINT_GATE_AUTOFIX",
+        "Executes resolved .venv/bin/<tool> directly via shell=False (never sourcing activate), triggers project-scoped mypy/basedpyright on dirty pyproject.toml/pyrightconfig.json, and confines NUL-delimited ./-prefixed Git paths against symlinks",
+        "Emits empty stdout (exit 0) on pass (banning legacy decision='approve'), validates stop_hook_active as strict JSON boolean, decodes output with UTF-8 replace, and fails closed with decision='block' JSON on missing/broken tools, exit 127, signals, timeouts, or silent non-zero exits"
+      ]
+    }
+  ]
+}

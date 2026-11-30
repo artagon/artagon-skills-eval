@@ -1,0 +1,32 @@
+id: db-no-raw-savepoint-in-asyncpg
+snapshots:
+  "async def raw_rollback(conn: asyncpg.Connection, name: str) -> None:\n    await conn.execute(f\"ROLLBACK TO SAVEPOINT {name}\", timeout=2.0)\n":
+    labels:
+    - source: conn.execute(f"ROLLBACK TO SAVEPOINT {name}", timeout=2.0)
+      style: primary
+      start: 79
+      end: 137
+  "async def raw_sa_sp(session: AsyncSession) -> None:\n    await session.execute(text(\"RELEASE SAVEPOINT sp_batch\"))\n":
+    labels:
+    - source: session.execute(text("RELEASE SAVEPOINT sp_batch"))
+      style: primary
+      start: 62
+      end: 113
+    - source: text
+      style: secondary
+      start: 78
+      end: 82
+    - source: "\"RELEASE SAVEPOINT sp_batch\""
+      style: secondary
+      start: 83
+      end: 111
+    - source: "\"RELEASE SAVEPOINT sp_batch\""
+      style: secondary
+      start: 83
+      end: 111
+  "async def raw_sp(conn: asyncpg.Connection) -> None:\n    await conn.execute(\"SAVEPOINT inner_tx\")\n":
+    labels:
+    - source: conn.execute("SAVEPOINT inner_tx")
+      style: primary
+      start: 62
+      end: 96

@@ -1,0 +1,21 @@
+id: cli-no-rich-json-or-bare-print
+valid:
+  - |
+    sys.stdout.write(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+  - |
+    Console().print("[green]OK[/green] validated spec", markup=True)
+  - |
+    Console(stderr=True, highlight=False).print(str(err), markup=False, soft_wrap=True)
+  - |
+    print("fatal shim diagnostic", file=sys.stderr)
+invalid:
+  - |
+    print(json.dumps(payload))
+  - |
+    print_json(data=payload)
+  - |
+    Console().print_json(data=payload)
+  - |
+    console.print(json.dumps(payload, sort_keys=True))
+  - |
+    Console().print(envelope.model_dump_json(indent=2))

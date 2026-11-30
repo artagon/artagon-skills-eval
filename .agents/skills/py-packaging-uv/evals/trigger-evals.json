@@ -1,0 +1,196 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-packaging-uv",
+  "triggers": [
+    {
+      "query": "How should I structure a Python project folder layout with src, uv workspace packages, and py.typed?",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "pkg-trigger-train"
+    },
+    {
+      "query": "Initialize a Python 3.12 package with uv init, PEP 735 include-group dependencies, and exclude-newer",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "pkg-trigger-train"
+    },
+    {
+      "query": "When should I pick uv_build versus hatchling with hatch-vcs or maturin for a Python wheel?",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "pkg-trigger-train"
+    },
+    {
+      "query": "Build a non-root multi-stage Dockerfile using uv sync locked with PEP 639 license files",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "pkg-trigger-val"
+    },
+    {
+      "query": "Add PEP 723 inline script metadata to a standalone Python tool run with uv run --script",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "pkg-trigger-val"
+    },
+    {
+      "query": "Why does uv build inside a workspace need --no-sources and how do uv sync locked and frozen differ?",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "pkg-trigger-val"
+    },
+    {
+      "query": "Configure uv_build and PEP 639 SPDX wheel metadata with an OIDC PyPI publish workflow",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Run a PYTHONOPTIMIZE-safe zipfile audit verifying py.typed and license files in our built wheel",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Set up a multi-package uv workspace with local sources and deterministic SOURCE_DATE_EPOCH builds",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Add PEP 740 Digital Attestations and SLSA build provenance to our PyPI release workflow",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Fix our uv Dockerfile failing on PEP 639 license-files and add PYTHONSAFEPATH non-root hardening",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Replace pkg_resources with importlib.resources files() and declare project entry-points in pyproject.toml",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Scaffold a new Python library and CLI repo layout with uv commands and file ownership map",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Export a locked requirements file from uv.lock and smoke test our built wheel in an isolated venv",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Declare PEP 621 project scripts, optional extras, and explicit __all__ exports in a src layout",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Configure pyproject.toml ruff, mypy strict, and basedpyright settings for a Python monorepo",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "pkg-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "How should I structure my Python domain, ports, and shell layers using Functional Core Imperative Shell?",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "pkg-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "Build a ConfinedRoot O_NOFOLLOW file writer and SealedSecret unseal key in Python",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "pkg-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "Set up prek local pre-commit hooks and a GitHub Actions 3.14t matrix for Python",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "pkg-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Design PEP 695 Effect Protocol ports, AppContext dependency injection, and ContextVar reset scopes",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "pkg-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Evaluate compound AND/OR SPDX boolean policy expressions and audit dependency provenance hashes",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "pkg-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Write a six-contract import-linter section in pyproject.toml enforcing hexagonal layer boundaries",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Install a check-only Claude Code Stop hook script with a 180 second timeout and scoped permissions",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Add a workspace-safe radon cyclomatic complexity wrapper and advisory ty config to pyproject.toml",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Separate pure business logic from side effects using Protocol ports and pluggy hooks in Python",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Replace a global singleton registry with an immutable AppContext and MappingProxyType dispatch table",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Verify PROVENANCE.json SHA-256 digests with hmac.compare_digest and block copyleft transitive licenses",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Harden Python subprocess execution with shell=False, start_new_session, and PEP 750 t-strings",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Write Hypothesis stateful tests and mutmut mutation checks for a Python domain module",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    },
+    {
+      "query": "Implement a Typer CLI with lazy subcommand loading under 100ms startup latency",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "pkg-trigger-test"
+    }
+  ]
+}

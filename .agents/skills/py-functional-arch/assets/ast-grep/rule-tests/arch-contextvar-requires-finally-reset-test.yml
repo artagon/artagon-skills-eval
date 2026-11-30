@@ -1,0 +1,152 @@
+id: arch-contextvar-requires-finally-reset
+valid:
+  - |
+    @contextmanager
+    def bind_cid(cid: str) -> Generator[str, None, None]:
+        token = _CID.set(cid)
+        try:
+            yield cid
+        finally:
+            _CID.reset(token)
+  - |
+    def bind_with_comment(cid: str) -> None:
+        token: Token[str] = _CID.set(cid)
+        # Immediately enter try/finally to guarantee reset
+        try:
+            work()
+        finally:
+            _CID.reset(token)
+  - |
+    def unique(items: list[str]) -> set[str]:
+        seen = set(items)
+        return seen
+  - |
+    def run_scoped_py314(cid: str) -> None:
+        with _CID.set(cid):
+            work()
+  - |
+    def return_after_reset(cid: str) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            _CID.reset(token)
+            return
+  - |
+    def cleanup_loop_before_reset(cid: str, items: list[int]) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            for item in items:
+                if item < 0:
+                    break
+            _CID.reset(token)
+  - |
+    def deferred_helper_before_reset(cid: str) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            def identify() -> int:
+                return 1
+            _CID.reset(token)
+  - |
+    def locally_absorbed_raise_before_reset(cid: str) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            try:
+                raise ValueError("cleanup probe")
+            except ValueError:
+                pass
+            _CID.reset(token)
+invalid:
+  - |
+    @contextmanager
+    def bad_no_finally(cid: str) -> Generator[str, None, None]:
+        token = _CID.set(cid)
+        yield cid
+        _CID.reset(token)
+  - |
+    def bad_wrong_var(cid: str) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            _OTHER.reset(token)
+  - |
+    def bad_wrong_token(cid: str, other_token: Token[str]) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            _CID.reset(other_token)
+  - |
+    def bad_intervening_statement(cid: str) -> None:
+        token = _CID.set(cid)
+        prepare_request()
+        try:
+            work()
+        finally:
+            _CID.reset(token)
+  - |
+    def bad_missing_reset(cid: str) -> object:
+        token = _CID.set(cid)
+        return token
+  - |
+    def bad_conditional_reset_in_finally(cid: str, flag: bool) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            if flag:
+                _CID.reset(token)
+  - |
+    def bad_early_return_in_finally(cid: str, flag: bool) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            if flag:
+                return
+            _CID.reset(token)
+  - |
+    def bad_conditional_raise_before_reset(cid: str, fail: bool) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            if fail:
+                raise ValueError("cleanup failed")
+            _CID.reset(token)
+  - |
+    def bad_unconditional_raise_before_reset(cid: str) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            raise ValueError("cleanup failed")
+            _CID.reset(token)
+  - |
+    def bad_break_before_reset(cid: str, items: list[int], fail: bool) -> None:
+        for _ in items:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                if fail:
+                    break
+                _CID.reset(token)
+  - |
+    def bad_mismatched_except_before_reset(cid: str) -> None:
+        token = _CID.set(cid)
+        try:
+            work()
+        finally:
+            try:
+                raise ValueError("cleanup failed")
+            except KeyError:
+                pass
+            _CID.reset(token)

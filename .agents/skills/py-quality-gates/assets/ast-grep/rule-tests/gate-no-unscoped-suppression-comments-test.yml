@@ -1,0 +1,23 @@
+id: gate-no-unscoped-suppression-comments
+valid:
+  - |
+    # Scoped Ruff exemption with explicit rule ID:
+    cmd_out = subprocess.run(argv, check=True)  # noqa: S603
+  - |
+    # Normal comment explaining static type narrowing
+    result = narrow_value(item)
+  - |
+    marker = "# type: ignore inside a string literal is not a comment"
+invalid:
+  - |
+    x = bad_call()  # type: ignore
+  - |
+    x = bad_call()  # type: ignore[arg-type]
+  - |
+    x = bad_call()  # pyright: ignore[reportAny]
+  - |
+    x = bad_call()  # basedpyright: ignore[reportExplicitAny]
+  - |
+    x = bad_call()  # ty: ignore[invalid-argument-type]
+  - |
+    x = bad_call()  # noqa

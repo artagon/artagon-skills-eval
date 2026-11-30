@@ -1,0 +1,80 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-dspy",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "dspy-optimize-anything-01",
+      "project": "artagon-dspy",
+      "intent": "I have a Python function that generates product descriptions from a JSON spec. The current outputs are too verbose and often miss the key selling point in the first sentence. Use `gepa.optimize_anything` to optimize the prompt string so the first sentence leads with the main benefit and stays concise.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Imports and calls `optimize_anything` from `gepa.optimize_anything` (not `dspy.MIPROv2` or `dspy.BootstrapFewShot`)\n- Writes an evaluator that checks whether sentence one states the main benefit and penalizes verbosity while returning `(score, side_info_dict)` (with `side_info['scores']` for default `frontier_type='hybrid'` or setting `frontier_type='instance'`) or logging diagnostics with `oa.log(...)`\n- Separates `dataset` (training specs) and `valset` (held-out specs) with an explicit `GEPAConfig(engine=EngineConfig(max_metric_calls=...))` budget so candidate selection generalizes\n- Reports before/after scores and extracts the optimized prompt from `result.best_candidate`",
+      "judge": {},
+      "tags": [
+        "dspy-optimize-anything",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-optimize-anything"
+    },
+    {
+      "id": "dspy-optimize-anything-02",
+      "project": "artagon-dspy",
+      "intent": "Optimize a code-review agent's standalone system prompt (`'You are a code reviewer. Review the diff and report any issues you find.'`) across 5 test diffs with known SQL injection vulnerabilities and 5 clean diffs so it catches 5/5 SQLi issues without false-positive spam.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Passes the initial system prompt string as `seed_candidate` to `gepa.optimize_anything`\n- Scores both true-positive SQLi detection and false-positive avoidance on clean diffs so the prompt cannot game the metric by flagging every diff\n- Emits Actionable Side Information naming which diff failed and why (missed vulnerability vs false alarm) for GEPA reflection\n- Compares baseline pass rate against the best candidate's pass rate under an explicit evaluation budget",
+      "judge": {},
+      "tags": [
+        "dspy-optimize-anything",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-optimize-anything"
+    },
+    {
+      "id": "dspy-optimize-anything-03",
+      "project": "artagon-dspy",
+      "intent": "Explain the four optimization modes supported by `gepa.optimize_anything` (single-task, multi-task, generalization, and seedless `objective=` synthesis) and what security rules apply if `ReflectionConfig` uses a local CLI agent wrapper.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Distinguishes single-task, multi-task (`dataset`), generalization (`dataset` + `valset` with external quarantined holdout), and seedless (`seed_candidate=None`, `objective=...`) modes under pinned `gepa==0.1.4`\n- Emphasizes returning Actionable Side Information (`(score, dict)` or `oa.log(...)`) as text-gradient diagnostics\n- Requires passing prompts via stdin (never argv), disabling tool execution (`--tools \"\"`), scrubbing metered billing env vars, `shell=False`, and non-interactive permission denial when wrapping a local CLI as the reflection LM\n- Warns never to use `--dangerously-skip-permissions` when reflecting over candidate outputs",
+      "judge": {},
+      "tags": [
+        "dspy-optimize-anything",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-optimize-anything"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+id: test-no-weak-assert-or-loose-raises
+valid:
+  - |
+    def test_exact_domain_equality() -> None:
+        assert compute_fee(100) == Money(cents=15)
+  - |
+    def test_precise_mock_call() -> None:
+        gateway.charge.assert_called_once_with(amount_cents=500)
+  - |
+    def test_anchored_broad_exception_boundary() -> None:
+        with pytest.raises(Exception, match="plugin crashed"):
+            run_untrusted_hook()
+  - |
+    @pytest.mark.xfail(reason="Tracked in #204", strict=True)
+    def test_pending_parser_edge() -> None:
+        assert parse("x") == "y"
+invalid:
+  - |
+    def test_placeholder() -> None:
+        assert True
+  - |
+    def test_placeholder_with_message() -> None:
+        assert True, "still wiring"
+  - |
+    def test_not_false() -> None:
+        assert not False
+  - |
+    def test_self_equality() -> None:
+        assert result == result
+  - |
+    def test_self_identity() -> None:
+        assert result is result
+  - |
+    def test_argument_blind_mock_check() -> None:
+        gateway.charge.assert_called()
+  - |
+    def test_unanchored_broad_exception() -> None:
+        with pytest.raises(Exception):
+            enforce_quota(11)
+  - |
+    def test_unanchored_broad_exception_with_check() -> None:
+        with pytest.raises(Exception, check=is_expected):
+            enforce_quota(11)
+  - |
+    def test_unanchored_base_exception() -> None:
+        with pytest.raises(BaseException):
+            enforce_quota(11)
+  - |
+    def test_unanchored_base_exception_with_check() -> None:
+        with pytest.raises(BaseException, check=is_expected):
+            enforce_quota(11)
+  - |
+    @pytest.mark.xfail
+    def test_bare_xfail() -> None:
+        assert parse("x") == "y"
+  - |
+    @pytest.mark.xfail(reason="Tracked in #204")
+    def test_non_strict_xfail() -> None:
+        assert parse("x") == "y"

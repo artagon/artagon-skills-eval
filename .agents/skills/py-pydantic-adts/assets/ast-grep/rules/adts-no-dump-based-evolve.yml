@@ -1,0 +1,31 @@
+id: adts-no-dump-based-evolve
+language: Python
+severity: error
+message: "Do not build evolve() or re-validation patches from model_dump(); extract fields via getattr(self, k) over type(self).model_fields."
+note: 'model_dump() emits @computed_field keys (tripping extra="forbid"), thaws immutable tuples/maps, and drifts on asymmetric aliases.'
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: $OBJ.model_dump($$$ARGS)
+      inside:
+        kind: function_definition
+        has:
+          field: name
+          regex: '^_?evolve$'
+        stopBy:
+          kind: function_definition
+      not:
+        inside:
+          pattern: $CLS.model_validate($$$VARGS)
+          stopBy:
+            kind: function_definition
+    - pattern: $CLS.model_validate($$$ARGS)
+      has:
+        field: arguments
+        has:
+          pattern: $OBJ.model_dump($$$DARGS)
+          stopBy: end

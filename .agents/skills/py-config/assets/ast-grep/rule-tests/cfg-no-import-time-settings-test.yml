@@ -1,0 +1,22 @@
+id: cfg-no-import-time-settings
+valid:
+  - |
+    def load_startup_settings() -> AppSettings:
+        return AppSettings.model_validate({})
+  - |
+    if __name__ == "__main__":
+        runtime_cfg = AppSettings()
+  - |
+    class AppSettings(BaseSettings):
+        redis: RedisConfig = Field(default_factory=RedisConfig)
+invalid:
+  - |
+    settings = AppSettings()
+  - |
+    GLOBAL_SETTINGS = ServiceSettings.model_validate({})
+  - |
+    def run_worker(cfg: AppSettings = AppSettings()) -> None:
+        return None
+  - |
+    def run_untyped(cfg=ServiceSettings.model_validate({})):
+        return cfg

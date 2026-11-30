@@ -1,0 +1,80 @@
+id: err-no-swallowed-base-exception
+language: Python
+severity: error
+message: "Never swallow BaseException, CancelledError, KeyboardInterrupt, SystemExit, or bare 'except:'; run deterministic cleanup and unconditionally re-raise."
+note: "Swallowing BaseException or asyncio.CancelledError breaks TaskGroup teardown, asyncio.timeout deadlines, and SIGINT shutdown. Reject missing direct re-raises, reachable return/break/continue exits before an unconditional raise (including inner-loop else: suites), and overriding exits in the same try statement's finally block."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  has-reachable-overriding-exit:
+    any:
+      - has:
+          kind: return_statement
+          not:
+            follows:
+              kind: raise_statement
+              stopBy: end
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+              - kind: lambda
+              - follows:
+                  kind: raise_statement
+                  stopBy: end
+      - has:
+          any:
+            - kind: break_statement
+            - kind: continue_statement
+          not:
+            follows:
+              kind: raise_statement
+              stopBy: end
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+              - kind: lambda
+              - kind: block
+                inside:
+                  field: body
+                  stopBy: neighbor
+                  any:
+                    - kind: for_statement
+                    - kind: while_statement
+              - follows:
+                  kind: raise_statement
+                  stopBy: end
+rule:
+  kind: except_clause
+  all:
+    - any:
+        - not:
+            has:
+              field: value
+              pattern: $EXC
+        - has:
+            field: value
+            regex: '\b(BaseException|CancelledError|KeyboardInterrupt|SystemExit)\b'
+    - not:
+        all:
+          - has:
+              kind: block
+              stopBy: neighbor
+              all:
+                - has:
+                    kind: raise_statement
+                    stopBy: neighbor
+                - not:
+                    matches: has-reachable-overriding-exit
+          - not:
+              precedes:
+                kind: finally_clause
+                stopBy: end
+                has:
+                  kind: block
+                  stopBy: neighbor
+                  matches: has-reachable-overriding-exit

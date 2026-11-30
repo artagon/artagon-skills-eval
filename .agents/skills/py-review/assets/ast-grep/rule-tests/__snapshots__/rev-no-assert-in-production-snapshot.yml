@@ -1,0 +1,20 @@
+id: rev-no-assert-in-production
+snapshots:
+  "def parse_age(raw: int) -> int:\n    assert raw >= 0\n    return raw\n":
+    labels:
+    - source: assert raw >= 0
+      style: primary
+      start: 36
+      end: 51
+  "def require_admin(is_admin: bool) -> None:\n    assert is_admin, \"admin required\"\n":
+    labels:
+    - source: assert is_admin, "admin required"
+      style: primary
+      start: 47
+      end: 80
+  "def validate_payload(data: object) -> dict[str, object]:\n    assert isinstance(data, dict)\n    return data\n":
+    labels:
+    - source: assert isinstance(data, dict)
+      style: primary
+      start: 61
+      end: 90

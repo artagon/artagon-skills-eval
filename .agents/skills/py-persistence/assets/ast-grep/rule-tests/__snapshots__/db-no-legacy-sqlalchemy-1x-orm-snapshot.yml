@@ -1,0 +1,653 @@
+id: db-no-legacy-sqlalchemy-1x-orm
+snapshots:
+  "Base = declarative_base()\n":
+    labels:
+    - source: declarative_base()
+      style: primary
+      start: 7
+      end: 25
+  "LegacyBase = orm.declarative_base()\n":
+    labels:
+    - source: orm.declarative_base()
+      style: primary
+      start: 13
+      end: 35
+  "class LegacyAccount(Base):\n    __tablename__ = \"accounts\"\n    balance = sa.Column(sa.Numeric(19, 4), nullable=False)\n":
+    labels:
+    - source: balance = sa.Column(sa.Numeric(19, 4), nullable=False)
+      style: primary
+      start: 62
+      end: 116
+    - source: |-
+        class LegacyAccount(Base):
+            __tablename__ = "accounts"
+            balance = sa.Column(sa.Numeric(19, 4), nullable=False)
+      style: secondary
+      start: 0
+      end: 116
+    - source: |-
+        __tablename__ = "accounts"
+            balance = sa.Column(sa.Numeric(19, 4), nullable=False)
+      style: secondary
+      start: 31
+      end: 116
+    - source: balance = sa.Column(sa.Numeric(19, 4), nullable=False)
+      style: secondary
+      start: 62
+      end: 116
+  "class LegacyUser(Base):\n    __tablename__ = \"users\"\n    id = Column(Integer, primary_key=True)\n":
+    labels:
+    - source: id = Column(Integer, primary_key=True)
+      style: primary
+      start: 56
+      end: 94
+    - source: |-
+        class LegacyUser(Base):
+            __tablename__ = "users"
+            id = Column(Integer, primary_key=True)
+      style: secondary
+      start: 0
+      end: 94
+    - source: |-
+        __tablename__ = "users"
+            id = Column(Integer, primary_key=True)
+      style: secondary
+      start: 28
+      end: 94
+    - source: id = Column(Integer, primary_key=True)
+      style: secondary
+      start: 56
+      end: 94
+  "def find_active(session: Session) -> list[UserRow]:\n    return session.query(UserRow).all()\n":
+    labels:
+    - source: session.query(UserRow)
+      style: primary
+      start: 63
+      end: 85
+    - source: session
+      style: secondary
+      start: 16
+      end: 23
+    - source: Session
+      style: secondary
+      start: 25
+      end: 32
+    - source: "session: Session"
+      style: secondary
+      start: 16
+      end: 32
+    - source: "session: Session"
+      style: secondary
+      start: 16
+      end: 32
+    - source: |-
+        def find_active(session: Session) -> list[UserRow]:
+            return session.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 91
+  "def find_active_dep(db: AsyncSession = Depends(get_db)) -> list[UserRow]:\n    return db.query(UserRow).all()\n":
+    labels:
+    - source: db.query(UserRow)
+      style: primary
+      start: 85
+      end: 102
+    - source: db
+      style: secondary
+      start: 20
+      end: 22
+    - source: AsyncSession
+      style: secondary
+      start: 24
+      end: 36
+    - source: "db: AsyncSession = Depends(get_db)"
+      style: secondary
+      start: 20
+      end: 54
+    - source: "db: AsyncSession = Depends(get_db)"
+      style: secondary
+      start: 20
+      end: 54
+    - source: |-
+        def find_active_dep(db: AsyncSession = Depends(get_db)) -> list[UserRow]:
+            return db.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 108
+  "def find_direct_local_session_ctor(engine: object) -> list[UserRow]:\n    from sqlalchemy.orm import Session\n\n    return Session(engine).query(UserRow).all()\n":
+    labels:
+    - source: Session(engine).query(UserRow)
+      style: primary
+      start: 120
+      end: 150
+    - source: Session
+      style: secondary
+      start: 120
+      end: 127
+    - source: |-
+        def find_direct_local_session_ctor(engine: object) -> list[UserRow]:
+            from sqlalchemy.orm import Session
+        
+            return Session(engine).query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 156
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 78
+      end: 92
+    - source: Session
+      style: secondary
+      start: 100
+      end: 107
+    - source: Session
+      style: secondary
+      start: 100
+      end: 107
+    - source: from sqlalchemy.orm import Session
+      style: secondary
+      start: 73
+      end: 107
+    - source: |-
+        from sqlalchemy.orm import Session
+        
+            return Session(engine).query(UserRow).all()
+      style: secondary
+      start: 73
+      end: 156
+    - source: Session(engine)
+      style: secondary
+      start: 120
+      end: 135
+    - source: Session(engine).query
+      style: secondary
+      start: 120
+      end: 141
+  "def find_local_imported_mod(db_session) -> list[UserRow]:\n    import sqlalchemy\n\n    return db_session.query(UserRow).all()\n":
+    labels:
+    - source: db_session.query(UserRow)
+      style: primary
+      start: 92
+      end: 117
+    - source: |-
+        def find_local_imported_mod(db_session) -> list[UserRow]:
+            import sqlalchemy
+        
+            return db_session.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 123
+    - source: import sqlalchemy
+      style: secondary
+      start: 62
+      end: 79
+    - source: |-
+        import sqlalchemy
+        
+            return db_session.query(UserRow).all()
+      style: secondary
+      start: 62
+      end: 123
+    - source: db_session
+      style: secondary
+      start: 92
+      end: 102
+    - source: db_session.query
+      style: secondary
+      start: 92
+      end: 108
+  "def save_batch(session: Session, items: list[UserRow]) -> None:\n    session.bulk_save_objects(items)\n":
+    labels:
+    - source: session.bulk_save_objects(items)
+      style: primary
+      start: 68
+      end: 100
+  "def seed_rows(session: Session, rows: list[dict[str, object]]) -> None:\n    session.bulk_insert_mappings(UserRow, rows)\n":
+    labels:
+    - source: session.bulk_insert_mappings(UserRow, rows)
+      style: primary
+      start: 76
+      end: 119
+  "def setup_ctor_override(Session: object) -> object:\n    def query_inner(engine: object) -> list[UserRow]:\n        from sqlalchemy.orm import Session\n\n        return Session(engine).query(UserRow).all()\n\n    return query_inner\n":
+    labels:
+    - source: Session(engine).query(UserRow)
+      style: primary
+      start: 165
+      end: 195
+    - source: Session
+      style: secondary
+      start: 165
+      end: 172
+    - source: |-
+        def query_inner(engine: object) -> list[UserRow]:
+                from sqlalchemy.orm import Session
+        
+                return Session(engine).query(UserRow).all()
+      style: secondary
+      start: 56
+      end: 201
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 119
+      end: 133
+    - source: Session
+      style: secondary
+      start: 141
+      end: 148
+    - source: Session
+      style: secondary
+      start: 141
+      end: 148
+    - source: from sqlalchemy.orm import Session
+      style: secondary
+      start: 114
+      end: 148
+    - source: |-
+        from sqlalchemy.orm import Session
+        
+                return Session(engine).query(UserRow).all()
+      style: secondary
+      start: 114
+      end: 201
+    - source: Session(engine)
+      style: secondary
+      start: 165
+      end: 180
+    - source: Session(engine).query
+      style: secondary
+      start: 165
+      end: 186
+  "from sqlalchemy.orm import Session\n\ndb = Session(engine)\n\ndef find_module_assigned_session() -> list[UserRow]:\n    return db.query(UserRow).all()\n":
+    labels:
+    - source: db.query(UserRow)
+      style: primary
+      start: 122
+      end: 139
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: from sqlalchemy.orm import Session
+      style: secondary
+      start: 0
+      end: 34
+    - source: |
+        from sqlalchemy.orm import Session
+        
+        db = Session(engine)
+        
+        def find_module_assigned_session() -> list[UserRow]:
+            return db.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 146
+    - source: db
+      style: secondary
+      start: 36
+      end: 38
+    - source: Session(engine)
+      style: secondary
+      start: 41
+      end: 56
+    - source: db = Session(engine)
+      style: secondary
+      start: 36
+      end: 56
+    - source: |
+        from sqlalchemy.orm import Session
+        
+        db = Session(engine)
+        
+        def find_module_assigned_session() -> list[UserRow]:
+            return db.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 146
+  "from sqlalchemy.orm import Session\n\ndef find_assigned_session(engine: object) -> list[UserRow]:\n    db = Session(engine)\n    return db.query(UserRow).all()\n":
+    labels:
+    - source: db.query(UserRow)
+      style: primary
+      start: 132
+      end: 149
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: from sqlalchemy.orm import Session
+      style: secondary
+      start: 0
+      end: 34
+    - source: |
+        from sqlalchemy.orm import Session
+        
+        def find_assigned_session(engine: object) -> list[UserRow]:
+            db = Session(engine)
+            return db.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 156
+    - source: |-
+        def find_assigned_session(engine: object) -> list[UserRow]:
+            db = Session(engine)
+            return db.query(UserRow).all()
+      style: secondary
+      start: 36
+      end: 155
+    - source: db
+      style: secondary
+      start: 100
+      end: 102
+    - source: Session(engine)
+      style: secondary
+      start: 105
+      end: 120
+    - source: db = Session(engine)
+      style: secondary
+      start: 100
+      end: 120
+    - source: |-
+        db = Session(engine)
+            return db.query(UserRow).all()
+      style: secondary
+      start: 100
+      end: 155
+  "from sqlalchemy.orm import Session\n\ndef find_direct_session_ctor(engine: object) -> list[UserRow]:\n    return Session(engine).query(UserRow).all()\n":
+    labels:
+    - source: Session(engine).query(UserRow)
+      style: primary
+      start: 110
+      end: 140
+    - source: Session
+      style: secondary
+      start: 110
+      end: 117
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: Session
+      style: secondary
+      start: 27
+      end: 34
+    - source: Session
+      style: secondary
+      start: 27
+      end: 34
+    - source: from sqlalchemy.orm import Session
+      style: secondary
+      start: 0
+      end: 34
+    - source: |
+        from sqlalchemy.orm import Session
+        
+        def find_direct_session_ctor(engine: object) -> list[UserRow]:
+            return Session(engine).query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 147
+    - source: Session(engine)
+      style: secondary
+      start: 110
+      end: 125
+    - source: Session(engine).query
+      style: secondary
+      start: 110
+      end: 131
+  "from sqlalchemy.orm import Session\n\ndef setup_db_override(db: object) -> object:\n    def query_inner(engine: object) -> list[UserRow]:\n        db = Session(engine)\n        return db.query(UserRow).all()\n\n    return query_inner\n":
+    labels:
+    - source: db.query(UserRow)
+      style: primary
+      start: 179
+      end: 196
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: from sqlalchemy.orm import Session
+      style: secondary
+      start: 0
+      end: 34
+    - source: |
+        from sqlalchemy.orm import Session
+        
+        def setup_db_override(db: object) -> object:
+            def query_inner(engine: object) -> list[UserRow]:
+                db = Session(engine)
+                return db.query(UserRow).all()
+        
+            return query_inner
+      style: secondary
+      start: 0
+      end: 227
+    - source: |-
+        def query_inner(engine: object) -> list[UserRow]:
+                db = Session(engine)
+                return db.query(UserRow).all()
+      style: secondary
+      start: 85
+      end: 202
+    - source: db
+      style: secondary
+      start: 143
+      end: 145
+    - source: Session(engine)
+      style: secondary
+      start: 148
+      end: 163
+    - source: db = Session(engine)
+      style: secondary
+      start: 143
+      end: 163
+    - source: |-
+        db = Session(engine)
+                return db.query(UserRow).all()
+      style: secondary
+      start: 143
+      end: 202
+  "from sqlalchemy.orm import Session as OrmSession\n\ndef find_direct_aliased_session_ctor(engine: object) -> list[UserRow]:\n    return OrmSession(engine).query(UserRow).all()\n":
+    labels:
+    - source: OrmSession(engine).query(UserRow)
+      style: primary
+      start: 132
+      end: 165
+    - source: OrmSession
+      style: secondary
+      start: 132
+      end: 142
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: Session
+      style: secondary
+      start: 27
+      end: 34
+    - source: OrmSession
+      style: secondary
+      start: 38
+      end: 48
+    - source: Session as OrmSession
+      style: secondary
+      start: 27
+      end: 48
+    - source: from sqlalchemy.orm import Session as OrmSession
+      style: secondary
+      start: 0
+      end: 48
+    - source: |
+        from sqlalchemy.orm import Session as OrmSession
+        
+        def find_direct_aliased_session_ctor(engine: object) -> list[UserRow]:
+            return OrmSession(engine).query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 172
+    - source: OrmSession(engine)
+      style: secondary
+      start: 132
+      end: 150
+    - source: OrmSession(engine).query
+      style: secondary
+      start: 132
+      end: 156
+  "from sqlalchemy.orm import sessionmaker\n\ndef find_context_session(engine: object) -> list[UserRow]:\n    with sessionmaker(bind=engine)() as handle:\n        return handle.query(UserRow).all()\n":
+    labels:
+    - source: handle.query(UserRow)
+      style: primary
+      start: 163
+      end: 184
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: from sqlalchemy.orm import sessionmaker
+      style: secondary
+      start: 0
+      end: 39
+    - source: |
+        from sqlalchemy.orm import sessionmaker
+        
+        def find_context_session(engine: object) -> list[UserRow]:
+            with sessionmaker(bind=engine)() as handle:
+                return handle.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 191
+    - source: handle
+      style: secondary
+      start: 140
+      end: 146
+    - source: handle
+      style: secondary
+      start: 140
+      end: 146
+    - source: sessionmaker(bind=engine)()
+      style: secondary
+      start: 109
+      end: 136
+    - source: sessionmaker(bind=engine)() as handle
+      style: secondary
+      start: 109
+      end: 146
+    - source: sessionmaker(bind=engine)() as handle
+      style: secondary
+      start: 109
+      end: 146
+    - source: |-
+        with sessionmaker(bind=engine)() as handle:
+                return handle.query(UserRow).all()
+      style: secondary
+      start: 104
+      end: 190
+  "from sqlalchemy.orm import sessionmaker\n\ndef find_direct_sessionmaker(engine: object) -> list[UserRow]:\n    return sessionmaker(bind=engine)().query(UserRow).all()\n":
+    labels:
+    - source: sessionmaker(bind=engine)().query(UserRow)
+      style: primary
+      start: 115
+      end: 157
+    - source: sessionmaker
+      style: secondary
+      start: 115
+      end: 127
+    - source: sessionmaker(bind=engine)
+      style: secondary
+      start: 115
+      end: 140
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: sessionmaker
+      style: secondary
+      start: 27
+      end: 39
+    - source: sessionmaker
+      style: secondary
+      start: 27
+      end: 39
+    - source: from sqlalchemy.orm import sessionmaker
+      style: secondary
+      start: 0
+      end: 39
+    - source: |
+        from sqlalchemy.orm import sessionmaker
+        
+        def find_direct_sessionmaker(engine: object) -> list[UserRow]:
+            return sessionmaker(bind=engine)().query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 164
+    - source: sessionmaker(bind=engine)()
+      style: secondary
+      start: 115
+      end: 142
+    - source: sessionmaker(bind=engine)().query
+      style: secondary
+      start: 115
+      end: 148
+  "from sqlalchemy.orm import sessionmaker\n\ndef find_imported_from(db) -> list[UserRow]:\n    return db.query(UserRow).all()\n":
+    labels:
+    - source: db.query(UserRow)
+      style: primary
+      start: 97
+      end: 114
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+    - source: from sqlalchemy.orm import sessionmaker
+      style: secondary
+      start: 0
+      end: 39
+    - source: |
+        from sqlalchemy.orm import sessionmaker
+        
+        def find_imported_from(db) -> list[UserRow]:
+            return db.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 121
+  "import sqlalchemy\n\ndef find_imported_mod(db) -> list[UserRow]:\n    return db.query(UserRow).all()\n":
+    labels:
+    - source: db.query(UserRow)
+      style: primary
+      start: 74
+      end: 91
+    - source: import sqlalchemy
+      style: secondary
+      start: 0
+      end: 17
+    - source: |
+        import sqlalchemy
+        
+        def find_imported_mod(db) -> list[UserRow]:
+            return db.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 98
+  "import sqlalchemy\n\ndef find_imported_mod(db_session) -> list[UserRow]:\n    return db_session.query(UserRow).all()\n":
+    labels:
+    - source: db_session.query(UserRow)
+      style: primary
+      start: 82
+      end: 107
+    - source: import sqlalchemy
+      style: secondary
+      start: 0
+      end: 17
+    - source: |
+        import sqlalchemy
+        
+        def find_imported_mod(db_session) -> list[UserRow]:
+            return db_session.query(UserRow).all()
+      style: secondary
+      start: 0
+      end: 114
+    - source: db_session
+      style: secondary
+      start: 82
+      end: 92
+    - source: db_session.query
+      style: secondary
+      start: 82
+      end: 98

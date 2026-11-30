@@ -1,0 +1,27 @@
+id: fastapi-no-lru-cache-on-async
+valid:
+  - |
+    @lru_cache(maxsize=1)
+    def build_jwk_set(raw_json: str) -> KeySet:
+        return KeySet.import_key_set(raw_json)
+  - |
+    @functools.cache
+    def allowed_issuers() -> frozenset[str]:
+        return frozenset({"https://auth.example.com"})
+  - |
+    @router.get("/items", dependencies=[Depends(cache)])
+    async def list_items() -> list[str]:
+        return []
+invalid:
+  - |
+    @lru_cache(maxsize=128)
+    async def get_item_cached(item_id: int) -> Item:
+        return await fetch_item(item_id)
+  - |
+    @functools.lru_cache
+    async def load_jwks() -> dict[str, str]:
+        return {}
+  - |
+    @cache
+    async def fetch_tenant_flags() -> tuple[str, ...]:
+        return ()

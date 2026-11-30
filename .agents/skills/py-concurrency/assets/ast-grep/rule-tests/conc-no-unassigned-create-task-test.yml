@@ -1,0 +1,29 @@
+id: conc-no-unassigned-create-task
+valid:
+  - |
+    async def spawn_on_group(tg: asyncio.TaskGroup) -> None:
+        tg.create_task(run_worker())
+  - |
+    async def track_strong_ref(active: set[asyncio.Task[None]]) -> None:
+        task = asyncio.create_task(run_worker())
+        active.add(task)
+        task.add_done_callback(active.discard)
+  - |
+    async def inline_set_add(active: set[asyncio.Task[None]]) -> None:
+        active.add(asyncio.create_task(run_worker()))
+  - |
+    def schedule_bound(loop: asyncio.AbstractEventLoop) -> asyncio.Task[None]:
+        return loop.create_task(run_worker())
+invalid:
+  - |
+    async def leak_asyncio_create_task() -> None:
+        asyncio.create_task(emit_telemetry())
+  - |
+    async def leak_imported_create_task() -> None:
+        create_task(emit_telemetry())
+  - |
+    async def leak_running_loop_task() -> None:
+        asyncio.get_running_loop().create_task(sync_cache())
+  - |
+    def leak_loop_var_task(loop: asyncio.AbstractEventLoop) -> None:
+        loop.create_task(sync_cache())

@@ -1,0 +1,56 @@
+id: adts-no-model-copy-update
+snapshots:
+  "updated = get_policy().model_copy(update=patch)\n":
+    labels:
+    - source: get_policy().model_copy(update=patch)
+      style: primary
+      start: 10
+      end: 47
+    - source: update
+      style: secondary
+      start: 34
+      end: 40
+    - source: update=patch
+      style: secondary
+      start: 34
+      end: 46
+    - source: update=patch
+      style: secondary
+      start: 34
+      end: 46
+  "updated = policy.model_copy(deep=True, update={\"threshold\": 0.8})\n":
+    labels:
+    - source: "policy.model_copy(deep=True, update={\"threshold\": 0.8})"
+      style: primary
+      start: 10
+      end: 65
+    - source: update
+      style: secondary
+      start: 39
+      end: 45
+    - source: "update={\"threshold\": 0.8}"
+      style: secondary
+      start: 39
+      end: 64
+    - source: "update={\"threshold\": 0.8}"
+      style: secondary
+      start: 39
+      end: 64
+  "updated = policy.model_copy(update={\"threshold\": 0.8})\n":
+    labels:
+    - source: "policy.model_copy(update={\"threshold\": 0.8})"
+      style: primary
+      start: 10
+      end: 54
+    - source: update
+      style: secondary
+      start: 28
+      end: 34
+    - source: "update={\"threshold\": 0.8}"
+      style: secondary
+      start: 28
+      end: 53
+    - source: "update={\"threshold\": 0.8}"
+      style: secondary
+      start: 28
+      end: 53

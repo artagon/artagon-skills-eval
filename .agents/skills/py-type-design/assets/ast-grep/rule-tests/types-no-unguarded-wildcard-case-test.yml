@@ -1,0 +1,45 @@
+id: types-no-unguarded-wildcard-case
+valid:
+  - |
+    def handle(p: Policy) -> str:
+        match p:
+            case ReadOnly():
+                return "ro"
+            case ReadWrite():
+                return "rw"
+        assert_never(p)
+  - |
+    def handle_guard(x: int, fallback: bool) -> str:
+        match x:
+            case 0:
+                return "zero"
+            case _ if fallback:
+                return "fallback"
+        return "other"
+  - |
+    def unpack_pair(pair: tuple[int, str]) -> int:
+        match pair:
+            case (n, _):
+                return n
+invalid:
+  - |
+    def bad_policy(policy: Policy) -> str:
+        match policy:
+            case ReadOnly():
+                return "ro"
+            case _:
+                return "other"
+  - |
+    def bad_status(status: Status) -> int:
+        match status:
+            case Status.OK:
+                return 0
+            case _:
+                raise ValueError("unknown")
+  - |
+    def bad_event(event: Event) -> None:
+        match event:
+            case Created():
+                return None
+            case _:
+                return None

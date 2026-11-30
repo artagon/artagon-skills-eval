@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-config-01",
+      "project": "artagon-python",
+      "intent": "Define a frozen `pydantic-settings` `AppSettings` schema for Python 3.12 (`pydantic>=2.12`) with `APP_` prefix, `__` nested delimiter, comma-separated `cors_origins` tuple, immutable string-to-string `labels` mapping, `SecretStr` / `SealedSecret` credentials, and deterministic 5-source precedence (`init`, `env`, `.env`, `config.toml`, hardened `/run/secrets`).",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Sets frozen=True, extra='forbid', hide_input_in_errors=True, and env_ignore_empty=True on SettingsConfigDict and nested BaseModel configs\n- Uses NoDecode tuple and FrozenMap/MappingProxyType instead of mutable list or dict fields, and wraps credentials in SecretStr or SealedSecret\n- Implements settings_customise_sources returning (init_settings, env_settings, dotenv_settings, TomlConfigSettingsSource, optional SecretsSettingsSource)\n- Never instantiates AppSettings() at module import time or caches it behind @lru_cache",
+      "judge": {},
+      "tags": [
+        "py-config",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-config",
+      "task_family": "cfg-frozen-settings-and-five-sources",
+      "critical": true
+    },
+    {
+      "id": "py-config-02",
+      "project": "artagon-python",
+      "intent": "Catch misspelled `APP_*` OS environment variables such as `APP_DB__POORT=5433` that `pydantic-settings` silently ignores despite `extra='forbid'`, while keeping every helper at cyclomatic complexity `<= 6`, supporting nested models, dynamic `FrozenMap` keys (`APP_LABELS__REGION`), and `AliasChoices`/`AliasPath`, and never echoing secret values in errors.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Detects unknown APP_* environment variable names while admitting valid leaf keys, nested __ paths, parent JSON keys, and dynamic Mapping prefixes\n- Honors field alias and validation_alias (str, AliasPath, AliasChoices) without false positives\n- Keeps every helper function at Radon cyclomatic complexity <= 6 (zero Grade C functions)\n- Reports only unknown variable names and chains startup failures via SettingsStartupError from None without leaking secret values",
+      "judge": {},
+      "tags": [
+        "py-config",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-config",
+      "task_family": "cfg-low-cc-env-prefix-typo-guard",
+      "critical": true
+    },
+    {
+      "id": "py-config-03",
+      "project": "artagon-python",
+      "intent": "Write `bootstrap.py` as the sole Functional-Core / Imperative-Shell Composition Root supporting both synchronous CLI commands and async service lifespans: load `AppSettings`, mint `SecretUnsealKey`, register exact secrets in `SecretVault`, configure `stderr` logging, manage adapter lifecycles via `ExitStack` / `AsyncExitStack`, and yield a frozen `AppContext`.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Confines os.environ access, AppSettings loading, and SecretUnsealKey minting to the startup boundary (config.py / bootstrap.py)\n- Registers unsealed credential strings in SecretVault before initializing stderr logging\n- Uses contextlib.ExitStack / AsyncExitStack to guarantee deterministic adapter cleanup on startup or runtime failure\n- Yields an immutable AppContext injected into CLI ctx.obj or ASGI app.state without global singletons",
+      "judge": {},
+      "tags": [
+        "py-config",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-config",
+      "task_family": "cfg-fcis-bootstrap-composition-root",
+      "critical": true
+    },
+    {
+      "id": "py-config-04",
+      "project": "artagon-python",
+      "intent": "Write a startup loader `load_app_settings(environ)` that catches Pydantic `ValidationError` on invalid production config, logs only safe field paths without leaking rejected secret values, raises `SettingsStartupError` with `from None`, and prove complete `pytest` `monkeypatch` test isolation with no state bleed.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Suppresses raw ValidationError exception chaining via raise SettingsStartupError(...) from None\n- Never echoes rejected credential values or raw ValidationError.json() payloads to stdout or exception messages\n- Passes explicit environ mappings or uses pytest monkeypatch without @lru_cache.cache_clear() workarounds\n- Includes a canary test asserting a rejected short signing secret never appears in exception text or stderr",
+      "judge": {},
+      "tags": [
+        "py-config",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-config",
+      "task_family": "cfg-startup-redaction-and-monkeypatch-isolation",
+      "critical": true
+    }
+  ]
+}

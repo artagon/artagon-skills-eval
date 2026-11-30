@@ -56,13 +56,30 @@ class _FailOnSkipPlugin:
         self._config = config
 
     @pytest.hookimpl(trylast=True)
+    def pytest_collectreport(self, report: pytest.CollectReport) -> None:
+        if report.skipped and not hasattr(report, "wasxfail"):
+            self._config.stash[_SKIPPED_KEY].append(report.nodeid)
+
+    @pytest.hookimpl(trylast=True)
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
-        if report.skipped and report.when in {"setup", "call"}:
+        if (
+            report.skipped
+            and not hasattr(report, "wasxfail")
+            and report.when in ("setup", "call", "teardown")
+        ):
             self._config.stash[_SKIPPED_KEY].append(report.nodeid)
 
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         skipped = self._config.stash[_SKIPPED_KEY]
-        if self._config.getoption("--fail-on-skip") and skipped and exitstatus == 0:
+        if (
+            self._config.getoption("--fail-on-skip")
+            and skipped
+            and exitstatus
+            in {
+                int(pytest.ExitCode.OK),
+                int(pytest.ExitCode.NO_TESTS_COLLECTED),
+            }
+        ):
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 

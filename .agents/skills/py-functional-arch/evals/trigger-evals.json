@@ -1,0 +1,203 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-functional-arch",
+  "triggers": [
+    {
+      "query": "Split an invoicing service into pure Functional Core calculators, narrow Effect interfaces, explicit AppContext injection, and structural fakes.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "arch-trig-fcis-fakes",
+      "critical": true
+    },
+    {
+      "query": "Replace a GoF AbstractFactory hierarchy with a KISS MappingProxyType dispatch table and narrow structural decorators.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "arch-trig-kiss-dispatch",
+      "critical": true
+    },
+    {
+      "query": "How should I structure a Python project's internal domain, ports, and shell layers so business logic stays pure and testable?",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "arch-trig-project-fcis-layers"
+    },
+    {
+      "query": "Add a lazy Tier-3 pluggy hookspec and entry_points loader backed by MappingProxyType without slowing CLI --help startup.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "arch-trig-pluggy",
+      "critical": true
+    },
+    {
+      "query": "Keep in-memory test fakes structurally independent instead of subclassing Protocol classes directly.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "arch-trig-structural-fakes",
+      "critical": true
+    },
+    {
+      "query": "Break apart a 9-argument ServiceManager constructor into cohesive single-responsibility workflows with explicit AppContext injection.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "arch-trig-srp-appcontext"
+    },
+    {
+      "query": "Plan the six import-linter architectural contracts separating cli, shell, ports, domain, and stdlib-only shims.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-six-contracts",
+      "critical": true
+    },
+    {
+      "query": "Scope ambient request correlation IDs with ContextVar try/finally reset tokens without hiding AppContext dependencies.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-contextvar",
+      "critical": true
+    },
+    {
+      "query": "Eliminate datetime.now(), uuid4(), and httpx imports from pure domain modules using injected ClockPort and IdPort protocols.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-pure-domain-ports",
+      "critical": true
+    },
+    {
+      "query": "Eliminate global statement state mutation across adapters by passing explicit ports through frozen AppContext.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-no-global-state"
+    },
+    {
+      "query": "Design lightweight __init__.py __all__ public facades with explicit absolute imports and <= 300 LOC module splits.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-facades-absolute-imports"
+    },
+    {
+      "query": "Use Python 3.14 native ContextVar with var.set(cid) versus 3.12 try/finally reset(token) for request telemetry.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-py314-contextvar"
+    },
+    {
+      "query": "Keep pure total domain functions free of KeyError, IndexError, and in-place argument mutation across hexagonal layers.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-total-domain-functions"
+    },
+    {
+      "query": "Enforce independence between sibling HTTP and persistence shell adapters by routing coordination through ports and AppContext.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-adapter-independence"
+    },
+    {
+      "query": "Design a pluggy HookspecMarker contract in ports/ using ellipsis stubs and fail-closed lookup in shell/.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "arch-trig-test-pluggy-hookspec-seam"
+    },
+    {
+      "query": "Make a generic Protocol attribute covariant for frozen dataclasses using @property instead of a bare field annotation.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "arch-neg-type-protocol-variance",
+      "critical": true
+    },
+    {
+      "query": "How should I scaffold a new uv Python workspace with pyproject.toml, uv_build, PEP 735 dependency groups, and wheel audits?",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "arch-neg-pkg-uv-scaffold",
+      "critical": true
+    },
+    {
+      "query": "Write a bootstrap.py composition root that reads frozen BaseSettings from TOML and /run/secrets with a prefix typo guard.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "arch-neg-config-bootstrap",
+      "critical": true
+    },
+    {
+      "query": "Replace Any on a generic runtime type helper with PEP 747 TypeForm and check PEP 675 LiteralString under mypy and basedpyright.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "arch-neg-type-typeform-literalstring",
+      "critical": true
+    },
+    {
+      "query": "Build a multi-stage non-root Docker image with uv sync --locked, PEP 639 license-files, and OIDC PyPI publishing.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "arch-neg-pkg-docker-oidc",
+      "critical": true
+    },
+    {
+      "query": "Configure pydantic-settings SettingsConfigDict with env_ignore_empty, NoDecode tuples, and SecretStr credentials.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "arch-neg-config-settings-dict"
+    },
+    {
+      "query": "Combine phantom SessionHandle states with a private _MINT_TOKEN constructor guard so verified tokens cannot be forged.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-type-mint-token",
+      "critical": true
+    },
+    {
+      "query": "Fix a guarded match case branch where assert_never fails exhaustiveness checking in mypy and basedpyright.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-type-guarded-case",
+      "critical": true
+    },
+    {
+      "query": "Initialize a multi-package uv monorepo with [tool.uv.workspace], exclude-newer cooldowns, and PEP 723 inline scripts.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-pkg-uv-workspace",
+      "critical": true
+    },
+    {
+      "query": "Wire Settings sources in bootstrap.py using ExitStack and SecretVault without @lru_cache global singletons.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-config-composition-root",
+      "critical": true
+    },
+    {
+      "query": "Write the [tool.importlinter] TOML block and [tool.ruff] complexity settings inside pyproject.toml.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-quality-gates-toml",
+      "critical": true
+    },
+    {
+      "query": "Model railway Ok/Err pipelines and canonical public_validation_errors redaction for failed Pydantic schemas.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-errors-railway"
+    },
+    {
+      "query": "Write SQLAlchemy 2.0 DeclarativeBase Mapped models with async_sessionmaker and Alembic CONCURRENTLY migrations.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-persistence-orm"
+    },
+    {
+      "query": "Build a Typer and Rich dual-channel CLI emitting raw JSON stdout and stderr progress tables.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-cli-typer"
+    },
+    {
+      "query": "Write shared Port Contract Suites in pytest verifying FakeRepo parity against a real Postgres adapter.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "arch-neg-test-testing-port-contracts"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+id: fastapi-no-from-attributes-in-domain
+valid:
+  - |
+    class OrderReadDTO(BaseModel):
+        model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=True, strict=False)
+  - |
+    class CreateOrderCommand(FrozenModel):
+        model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+  - |
+    class WireOrderDTO(BaseModel):
+        model_config = ConfigDict(frozen=True, extra="forbid", from_attributes=False, strict=True)
+  - |
+    class OuterDomain(FrozenModel):
+        class NestedWireHelper(BaseModel):
+            model_config = ConfigDict(frozen=True, from_attributes=False)
+invalid:
+  - |
+    class BrokenReadDTO(BaseModel):
+        model_config = ConfigDict(frozen=True, extra="forbid", strict=True, from_attributes=True)
+  - |
+    class LeakedDomainOrder(FrozenModel):
+        model_config = ConfigDict(frozen=True, from_attributes=True)
+  - |
+    class CoupledCommand(DomainCommand):
+        model_config = ConfigDict(extra="forbid", from_attributes=True)

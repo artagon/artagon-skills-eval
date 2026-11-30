@@ -1,0 +1,257 @@
+id: arch-contextvar-requires-finally-reset
+language: Python
+severity: warning
+message: "ContextVar.set(...) must be immediately followed by a try/finally block calling .reset(token) with the bound token so ambient correlation state never leaks across tasks."
+note: "Unreset ContextVar tokens—or intervening statements between .set(...) and try/finally that can raise—leak correlation IDs when exceptions abort an async task or request handler early (on Python 3.14+, 'with var.set(v):' is also safe)."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-bare-or-broad-except:
+    kind: except_clause
+    any:
+      - not:
+          has:
+            field: value
+            regex: '.'
+            stopBy: neighbor
+      - has:
+          field: value
+          any:
+            - kind: identifier
+              regex: '^BaseException$'
+            - kind: as_pattern
+              has:
+                nthChild: 1
+                stopBy: neighbor
+                kind: identifier
+                regex: '^BaseException$'
+            - kind: tuple
+              has:
+                stopBy: neighbor
+                kind: identifier
+                regex: '^BaseException$'
+            - kind: as_pattern
+              has:
+                nthChild: 1
+                stopBy: neighbor
+                kind: tuple
+                has:
+                  stopBy: neighbor
+                  kind: identifier
+                  regex: '^BaseException$'
+  is-exception-or-matching-except:
+    kind: except_clause
+    has:
+      field: value
+      any:
+        - pattern: $EXC
+        - kind: identifier
+          regex: '^Exception$'
+        - kind: as_pattern
+          has:
+            nthChild: 1
+            stopBy: neighbor
+            any:
+              - pattern: $EXC
+              - kind: identifier
+                regex: '^Exception$'
+        - kind: tuple
+          has:
+            stopBy: neighbor
+            any:
+              - pattern: $EXC
+              - kind: identifier
+                regex: '^Exception$'
+        - kind: as_pattern
+          has:
+            nthChild: 1
+            stopBy: neighbor
+            kind: tuple
+            has:
+              stopBy: neighbor
+              any:
+                - pattern: $EXC
+                - kind: identifier
+                  regex: '^Exception$'
+  is-locally-absorbed-raise:
+    kind: raise_statement
+    any:
+      - inside:
+          field: body
+          kind: try_statement
+          stopBy:
+            any:
+              - kind: finally_clause
+              - kind: function_definition
+              - kind: class_definition
+              - kind: lambda
+          has:
+            stopBy: neighbor
+            matches: is-bare-or-broad-except
+      - all:
+          - has:
+              nthChild: 1
+              stopBy: neighbor
+              any:
+                - kind: call
+                  has:
+                    field: function
+                    pattern: $EXC
+                - kind: identifier
+                  pattern: $EXC
+                - kind: attribute
+                  pattern: $EXC
+          - not:
+              has:
+                nthChild: 1
+                stopBy: neighbor
+                any:
+                  - kind: call
+                    has:
+                      field: function
+                      regex: '^(?:BaseException|KeyboardInterrupt|SystemExit|GeneratorExit)$'
+                  - kind: identifier
+                    regex: '^(?:BaseException|KeyboardInterrupt|SystemExit|GeneratorExit)$'
+          - inside:
+              field: body
+              kind: try_statement
+              stopBy:
+                any:
+                  - kind: finally_clause
+                  - kind: function_definition
+                  - kind: class_definition
+                  - kind: lambda
+              has:
+                stopBy: neighbor
+                matches: is-exception-or-matching-except
+      - all:
+          - has:
+              nthChild: 1
+              stopBy: neighbor
+              any:
+                - kind: call
+                  has:
+                    field: function
+                    regex: '^(?:BaseException|KeyboardInterrupt|SystemExit|GeneratorExit)$'
+                    pattern: $EXC
+                - kind: identifier
+                  regex: '^(?:BaseException|KeyboardInterrupt|SystemExit|GeneratorExit)$'
+                  pattern: $EXC
+          - inside:
+              field: body
+              kind: try_statement
+              stopBy:
+                any:
+                  - kind: finally_clause
+                  - kind: function_definition
+                  - kind: class_definition
+                  - kind: lambda
+              has:
+                stopBy: neighbor
+                kind: except_clause
+                has:
+                  field: value
+                  any:
+                    - pattern: $EXC
+                    - kind: as_pattern
+                      has:
+                        nthChild: 1
+                        stopBy: neighbor
+                        pattern: $EXC
+                    - kind: tuple
+                      has:
+                        stopBy: neighbor
+                        pattern: $EXC
+                    - kind: as_pattern
+                      has:
+                        nthChild: 1
+                        stopBy: neighbor
+                        kind: tuple
+                        has:
+                          stopBy: neighbor
+                          pattern: $EXC
+  is-exiting-stmt:
+    not:
+      any:
+        - kind: function_definition
+        - kind: class_definition
+    any:
+      - kind: return_statement
+      - kind: raise_statement
+      - kind: break_statement
+      - kind: continue_statement
+      - has:
+          kind: return_statement
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+              - kind: lambda
+      - has:
+          kind: raise_statement
+          not:
+            matches: is-locally-absorbed-raise
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+              - kind: lambda
+      - has:
+          any:
+            - kind: break_statement
+            - kind: continue_statement
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+              - kind: lambda
+              - kind: block
+                inside:
+                  field: body
+                  stopBy: neighbor
+                  any:
+                    - kind: for_statement
+                    - kind: while_statement
+rule:
+  all:
+    - kind: assignment
+      all:
+        - has:
+            field: left
+            pattern: $TOK
+        - has:
+            field: right
+            pattern: $CVAR.set($VAL)
+    - inside:
+        kind: function_definition
+        stopBy:
+          kind: function_definition
+    - not:
+        inside:
+          kind: expression_statement
+          stopBy: neighbor
+          precedes:
+            kind: try_statement
+            stopBy:
+              not:
+                kind: comment
+            has:
+              kind: finally_clause
+              stopBy: neighbor
+              has:
+                kind: block
+                stopBy: neighbor
+                has:
+                  kind: expression_statement
+                  stopBy: neighbor
+                  all:
+                    - has:
+                        stopBy: neighbor
+                        pattern: $CVAR.reset($TOK)
+                    - not:
+                        follows:
+                          stopBy: end
+                          matches: is-exiting-stmt

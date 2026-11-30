@@ -1,0 +1,40 @@
+id: obs-no-basicconfig-stdout-or-fstring-event
+language: Python
+severity: error
+message: "Avoid logging.basicConfig(), PrintLoggerFactory(), unscoped bind_contextvars(), and f-string log event names; use stderr WriteLoggerFactory + ProcessorFormatter + bound_contextvars + LiteralString event slugs."
+note: "basicConfig() bypasses SecretVault JSON redaction, PrintLoggerFactory() defaults to stdout and corrupts JSON pipes, unscoped bind_contextvars() leaks across async tasks, and f-string events create unbounded cardinality."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-fstring-log-call:
+    pattern: $LOG.$LVL($$$ARGS)
+    all:
+      - has:
+          field: function
+          has:
+            field: attribute
+            regex: '^(?:debug|info|warning|warn|error|exception|critical)$'
+      - has:
+          field: arguments
+          has:
+            nthChild: 1
+            kind: string
+            has:
+              kind: interpolation
+rule:
+  any:
+    - any:
+        - pattern: logging.basicConfig($$$ARGS)
+        - pattern: basicConfig($$$ARGS)
+    - any:
+        - pattern: PrintLoggerFactory($$$ARGS)
+        - pattern: structlog.PrintLoggerFactory($$$ARGS)
+    - any:
+        - pattern: bind_contextvars($$$ARGS)
+        - pattern: structlog.contextvars.bind_contextvars($$$ARGS)
+    - matches: is-fstring-log-call

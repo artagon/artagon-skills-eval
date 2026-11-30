@@ -1,0 +1,18 @@
+id: arch-no-ambient-clock-uuid-in-domain
+valid:
+  - |
+    def issue(id_val: UUID, now: datetime) -> Invoice:
+        return Invoice(id=id_val, issued_at=now)
+  - |
+    epoch = datetime(2026, 1, 1, tzinfo=UTC)
+  - |
+    now = ctx.clock.now_utc()
+invalid:
+  - |
+    now = datetime.now(UTC)
+  - |
+    region = os.environ.get("AWS_REGION")
+  - |
+    new_id = uuid4()
+  - |
+    cwd = Path.cwd()

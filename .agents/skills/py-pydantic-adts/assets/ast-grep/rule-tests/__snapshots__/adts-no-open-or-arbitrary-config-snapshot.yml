@@ -1,0 +1,68 @@
+id: adts-no-open-or-arbitrary-config
+snapshots:
+  "model_config = ConfigDict(extra='ignore')\n":
+    labels:
+    - source: extra='ignore'
+      style: primary
+      start: 26
+      end: 40
+    - source: extra
+      style: secondary
+      start: 26
+      end: 31
+    - source: "'ignore'"
+      style: secondary
+      start: 32
+      end: 40
+    - source: ConfigDict(extra='ignore')
+      style: secondary
+      start: 15
+      end: 41
+    - source: (extra='ignore')
+      style: secondary
+      start: 25
+      end: 41
+  "model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)\n":
+    labels:
+    - source: arbitrary_types_allowed=True
+      style: primary
+      start: 39
+      end: 67
+    - source: arbitrary_types_allowed
+      style: secondary
+      start: 39
+      end: 62
+    - source: "True"
+      style: secondary
+      start: 63
+      end: 67
+    - source: ConfigDict(frozen=True, arbitrary_types_allowed=True)
+      style: secondary
+      start: 15
+      end: 68
+    - source: (frozen=True, arbitrary_types_allowed=True)
+      style: secondary
+      start: 25
+      end: 68
+  "model_config = ConfigDict(frozen=True, extra=\"allow\")\n":
+    labels:
+    - source: extra="allow"
+      style: primary
+      start: 39
+      end: 52
+    - source: extra
+      style: secondary
+      start: 39
+      end: 44
+    - source: "\"allow\""
+      style: secondary
+      start: 45
+      end: 52
+    - source: ConfigDict(frozen=True, extra="allow")
+      style: secondary
+      start: 15
+      end: 53
+    - source: (frozen=True, extra="allow")
+      style: secondary
+      start: 25
+      end: 53

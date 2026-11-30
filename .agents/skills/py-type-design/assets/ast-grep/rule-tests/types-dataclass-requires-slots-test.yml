@@ -1,0 +1,31 @@
+id: types-dataclass-requires-slots
+valid:
+  - |
+    @dataclass(frozen=True, slots=True, kw_only=True)
+    class Item:
+        slug: str
+  - |
+    @dataclass(slots=True)
+    class FakeClock:
+        fixed: int = 0
+  - |
+    @dataclasses.dataclass(frozen=True, slots=True)
+    class Envelope:
+        ok: bool
+invalid:
+  - |
+    @dataclass
+    class Unslotted:
+        slug: str
+  - |
+    @dataclasses.dataclass
+    class BareStdlib:
+        slug: str
+  - |
+    @dataclass(frozen=True)
+    class MissingSlots:
+        slug: str
+  - |
+    @dataclasses.dataclass(frozen=True, slots=False)
+    class ExplicitFalseSlots:
+        slug: str

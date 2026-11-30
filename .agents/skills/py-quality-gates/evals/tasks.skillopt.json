@@ -1,0 +1,87 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-quality-gates-01",
+      "project": "artagon-python",
+      "intent": "Configure Tier 2 strict functional-core quality gates in pyproject.toml for our Python 3.12+ uv workspace, including 2026 dev floors, dual-checker mypy+basedpyright, advisory ty, coverage exclude_also, mutmut>=3.3.0, and least-privilege Claude Code permissions.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses 2026 PEP 735 dev floors (ruff>=0.15, mypy>=2.2, typing-extensions>=4.13, basedpyright>=1.39, pytest>=9.0, hypothesis>=6.150, import-linter>=2.17, mutmut>=3.3.0)\n- Sets workspace [tool.mypy] files=[...] + mypy_path=[...] with zero tests.* disallow_untyped_defs loophole, and basedpyright reportMatchNotExhaustive/reportUnnecessaryComparison/reportExplicitAny/reportUnusedCallResult='error'\n- Documents the pyrightconfig.json shadowing decision rule, advisory [tool.ty] config, exclude_also coverage config, and mutmut>=3.3.0 paths_to_mutate vs source_paths\n- Includes scoped .claude/settings.local.json allow/deny rules explicitly denying --fix, --unsafe-fixes, -U, --update-all, --output, --basetemp, --junitxml, --junit-xml, --cov-report, --log-file, and --pastebin\n- Documents the 3-row v3 strict-superset delta table over docs/python-architecture-rules.md",
+      "judge": {},
+      "tags": [
+        "py-quality-gates",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-quality-gates",
+      "task_family": "gate-tier2-pyproject-and-permissions",
+      "critical": true
+    },
+    {
+      "id": "py-quality-gates-02",
+      "project": "artagon-python",
+      "intent": "Add the 6-contract hexagonal [tool.importlinter] TOML, workspace-safe radon complexity guard, sgconfig.yml ast-grep gates, prek local pre-commit config, and a SHA-pinned GitHub Actions 3.12-3.14t CI quality workflow.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Defines all 6 [tool.importlinter] contracts: layers, domain forbidden, shims forbidden, core-to-adapter forbidden, adapter independence, and vendor-seam forbidden with unmatched_ignore_imports_alerting='error'\n- Workspace-safe radon guard discovers src and packages/*/src, fails closed on zero .py files, propagates radon non-zero exit status before checking empty stdout\n- Configures prek / pre-commit with repo: local uv run --locked hooks including ast-grep test and ast-grep scan\n- Pins GitHub Actions to 40-char commit SHA placeholders and tests Python 3.12, 3.13, 3.14, and free-threaded 3.14t with PYTHON_GIL=0",
+      "judge": {},
+      "tags": [
+        "py-quality-gates",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-quality-gates",
+      "task_family": "gate-importlinter-radon-prek-ci",
+      "critical": true
+    },
+    {
+      "id": "py-quality-gates-03",
+      "project": "artagon-python",
+      "intent": "Set up and audit our Claude Code Stop hook lint_gate.py so it runs read-only checks safely with zero file mutation, project-scoped typing on pyproject.toml edits, strict timeout bounds, and modern pass/block JSON.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Requires explicit user confirmation before touching ~/.claude/hooks/ or ~/.claude/settings.json and pins host timeout to 180 (above internal 150s default / 170s clamp)\n- Uses --no-fix --no-fix-only --no-cache on ruff check, --no-cache on ruff format --check, --no-incremental --cache-dir=/dev/null on mypy, and retires LINT_GATE_AUTOFIX\n- Executes resolved .venv/bin/<tool> directly via shell=False (never sourcing activate), triggers project-scoped mypy/basedpyright on dirty pyproject.toml/pyrightconfig.json, and confines NUL-delimited ./-prefixed Git paths against symlinks\n- Emits empty stdout (exit 0) on pass (banning legacy decision='approve'), validates stop_hook_active as strict JSON boolean, decodes output with UTF-8 replace, and fails closed with decision='block' JSON on missing/broken tools, exit 127, signals, timeouts, or silent non-zero exits",
+      "judge": {},
+      "tags": [
+        "py-quality-gates",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-quality-gates",
+      "task_family": "gate-stop-hook-lint-gate-safety",
+      "critical": true
+    }
+  ]
+}

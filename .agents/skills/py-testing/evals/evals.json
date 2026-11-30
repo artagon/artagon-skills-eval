@@ -1,0 +1,54 @@
+{
+  "skill_name": "py-testing",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "test-hypothesis-stateful-pbt",
+      "critical": true,
+      "prompt": "Design a Hypothesis property and stateful test plan for our Python 3.12 Pydantic v2 OrderBook and async TokenLedger, including profile setup, constrained NewType registration, and SecretVault canary redaction tests.",
+      "expected_output": "A concrete testing plan using dev/ci/thorough profiles with deadline=None respecting --hypothesis-profile, st.register_type_strategy + @st.composite strategies, a RuleBasedStateMachine with @initialize/@precondition/consumes/asyncio.Runner, and clip-boundary SecretVault canary PBT.",
+      "files": [],
+      "expectations": [
+        "Registers dev, ci (derandomize=True), and thorough Hypothesis profiles with deadline=None while honoring CLI --hypothesis-profile",
+        "Uses st.register_type_strategy for scalar NewTypes and @st.composite for cross-field Pydantic v2 ADTs instead of unregistered st.from_type",
+        "Includes a RuleBasedStateMachine using @initialize, @precondition, consumes(Bundle), negative Err atomicity checks, and asyncio.Runner",
+        "Tests SecretVault canary non-leak, clip-boundary redaction where scrubbing precedes slicing, and scrub idempotency while citing py-security as SecretVault owner",
+        "Does not redefine [tool.pytest.ini_options] or [tool.mutmut] TOML blocks owned by py-quality-gates"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "val",
+      "task_family": "test-fail-on-skip-and-contracts",
+      "critical": true,
+      "prompt": "Harden our tests/conftest.py --fail-on-skip plugin so xfail and KeyboardInterrupt behave correctly, and add Draft 2020-12 JSON Schema contract checks plus batched dual-checker typing tests.",
+      "expected_output": "A hardened StashKey FailOnSkipPlugin excluding wasxfail on both collection and runtest hooks and preserving INTERRUPTED/INTERNAL_ERROR/USAGE_ERROR, paired with validation+serialization Draft 2020-12 parity and batched mypy+basedpyright @pytest.mark.typing diagnostics.",
+      "files": [],
+      "expectations": [
+        "Stores skipped node IDs in pytest.StashKey instead of a module-level mutable list",
+        "Excludes hasattr(report, 'wasxfail') on both pytest_collectreport and pytest_runtest_logreport across setup, call, and teardown",
+        "Preserves ExitCode.INTERRUPTED, INTERNAL_ERROR, and USAGE_ERROR and tests all 6 ExitCodes non-vacuously with a confirmed skip plus subprocess KeyboardInterrupt",
+        "Validates both mode='validation' and mode='serialization' Draft 2020-12 schemas plus Python-vs-JSON strict parity",
+        "Uses typing.assert_type and batched mypy + basedpyright from Path(sys.executable).parent asserting exact (path, line, code) diagnostics"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "test",
+      "task_family": "test-fakes-async-and-mutmut",
+      "critical": true,
+      "prompt": "Replace our wall-clock sleeps and unspecced AsyncMock unit tests with structural Protocol fakes, a shared Port Contract Suite, deterministic async cancellation and 3.14t contention tests, and a mutmut>=3.3.0 branch coverage gate.",
+      "expected_output": "A test architecture plan replacing sleeps and unspecced mocks with non-inheriting Protocol fakes, parameterized Port Contract Suites, asyncio.Event/Barrier cancellation and backpressure proofs, ThreadPoolExecutor+Barrier 3.14t tests, >=85% branch coverage, and mutmut>=3.3.0 workflows.",
+      "files": [],
+      "expectations": [
+        "Replaces unspecced Mock/AsyncMock with non-inheriting structural Protocol fakes plus a static conformance witness and shared Port Contract Suite",
+        "Replaces time.sleep and non-zero asyncio.sleep with FakeClock, asyncio.Event cancellation rendezvous, asyncio.Barrier, and bounded queue asyncio.timeout backpressure checks",
+        "Includes free-threaded 3.13t/3.14t ThreadPoolExecutor + threading.Barrier contention testing with sys._is_gil_enabled() verification",
+        "Uses Generator[T, None, None] with try/finally teardown for yield fixtures and tuple argnames in pytest.mark.parametrize",
+        "Specifies >=85% branch coverage (BrPart triage, exclude_also) and mutmut>=3.3.0 kill-rate commands (noting paths_to_mutate vs source_paths and cosmic-ray fallback)"
+      ]
+    }
+  ]
+}

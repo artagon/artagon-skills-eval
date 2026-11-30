@@ -1,0 +1,48 @@
+id: jobs-no-pickle-broker-serializer
+language: Python
+severity: error
+message: "Never enable pickle, marshal, or yaml serializers in task brokers; restrict wire payloads to JSON."
+note: "Broker deserialization with pickle, marshal, or unsafe YAML enables arbitrary remote code execution if Redis, AMQP, or SQS is compromised. Configure task_serializer='json', result_serializer='json', and accept_content=['json'], and validate payloads with a module-level Final TypeAdapter."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-unsafe-codec-str:
+    kind: string
+    regex: '^[''"](pickle|marshal|yaml)[''"]$'
+rule:
+  any:
+    - kind: keyword_argument
+      all:
+        - has:
+            field: name
+            regex: '^(task_serializer|result_serializer|event_serializer|serializer)$'
+        - has:
+            field: value
+            matches: is-unsafe-codec-str
+    - kind: keyword_argument
+      all:
+        - has:
+            field: name
+            regex: '^accept_content$'
+        - has:
+            field: value
+            has:
+              matches: is-unsafe-codec-str
+              stopBy: end
+    - kind: assignment
+      all:
+        - has:
+            field: left
+            regex: '(^|\.)(task_serializer|result_serializer|event_serializer|accept_content)$'
+        - has:
+            field: right
+            any:
+              - matches: is-unsafe-codec-str
+              - has:
+                  matches: is-unsafe-codec-str
+                  stopBy: end

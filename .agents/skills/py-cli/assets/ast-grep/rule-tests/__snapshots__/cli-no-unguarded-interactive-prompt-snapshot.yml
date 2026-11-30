@@ -1,0 +1,130 @@
+id: cli-no-unguarded-interactive-prompt
+snapshots:
+  "def bad_after_prompt() -> None:\n    confirmed = typer.confirm(\"Continue?\")\n    if not sys.stdin.isatty():\n        raise typer.Exit(code=2)\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 48
+      end: 74
+  "def bad_bare_option(target: Annotated[str, Option(prompt=True)]) -> None:\n    return None\n":
+    labels:
+    - source: Option(prompt=True)
+      style: primary
+      start: 43
+      end: 62
+    - source: prompt
+      style: secondary
+      start: 50
+      end: 56
+    - source: "True"
+      style: secondary
+      start: 57
+      end: 61
+    - source: prompt=True
+      style: secondary
+      start: 50
+      end: 61
+    - source: prompt=True
+      style: secondary
+      start: 50
+      end: 61
+  "def bad_click_prompt() -> str:\n    return click.prompt(\"Target name\")\n":
+    labels:
+    - source: click.prompt("Target name")
+      style: primary
+      start: 42
+      end: 69
+  "def bad_confirm() -> None:\n    if not typer.confirm(\"Overwrite target?\"):\n        raise typer.Exit(code=1)\n":
+    labels:
+    - source: typer.confirm("Overwrite target?")
+      style: primary
+      start: 38
+      end: 72
+  "def bad_else_branch() -> None:\n    if sys.stdin.isatty():\n        return None\n    else:\n        typer.confirm(\"Continue?\")\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 96
+      end: 122
+  "def bad_inverted_tty_guard() -> None:\n    if not sys.stdin.isatty():\n        typer.confirm(\"Continue?\")\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 77
+      end: 103
+  "def bad_negated_and_early_exit(flag: bool) -> None:\n    if not sys.stdin.isatty() and flag:\n        return\n    typer.confirm(\"Continue?\")\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 111
+      end: 137
+  "def bad_negated_and_else(flag: bool) -> None:\n    if not sys.stdin.isatty() and flag:\n        return\n    else:\n        typer.confirm(\"Continue?\")\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 119
+      end: 145
+  "def bad_non_terminating_tty_guard() -> None:\n    if not sys.stdin.isatty():\n        logger.warning(\"stdin is not a tty\")\n    typer.confirm(\"Continue?\")\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 125
+      end: 151
+  "def bad_option(target: Annotated[str, typer.Option(prompt=True)]) -> None:\n    return None\n":
+    labels:
+    - source: typer.Option(prompt=True)
+      style: primary
+      start: 38
+      end: 63
+    - source: prompt
+      style: secondary
+      start: 51
+      end: 57
+    - source: "True"
+      style: secondary
+      start: 58
+      end: 62
+    - source: prompt=True
+      style: secondary
+      start: 51
+      end: 62
+    - source: prompt=True
+      style: secondary
+      start: 51
+      end: 62
+  "def bad_positive_or_guard(allow: bool) -> None:\n    if sys.stdin.isatty() or allow:\n        typer.confirm(\"Continue?\")\n":
+    labels:
+    - source: typer.confirm("Continue?")
+      style: primary
+      start: 92
+      end: 118
+  "def bad_rich_confirm() -> bool:\n    return Confirm.ask(\"Continue?\")\n":
+    labels:
+    - source: Confirm.ask("Continue?")
+      style: primary
+      start: 43
+      end: 67
+  "def bad_rich_prompt() -> str:\n    return Confirm.ask(\"Continue?\")\n":
+    labels:
+    - source: Confirm.ask("Continue?")
+      style: primary
+      start: 41
+      end: 65
+  "def bad_rich_prompt() -> str:\n    return Prompt.ask(\"Label\")\n":
+    labels:
+    - source: Prompt.ask("Label")
+      style: primary
+      start: 41
+      end: 60
+  "def bad_typer_prompt() -> str:\n    return typer.prompt(\"Target name\")\n":
+    labels:
+    - source: typer.prompt("Target name")
+      style: primary
+      start: 42
+      end: 69
+  "def bad_wrong_stream() -> None:\n    if sys.stderr.isatty():\n        click.confirm(\"Continue?\")\n":
+    labels:
+    - source: click.confirm("Continue?")
+      style: primary
+      start: 68
+      end: 94

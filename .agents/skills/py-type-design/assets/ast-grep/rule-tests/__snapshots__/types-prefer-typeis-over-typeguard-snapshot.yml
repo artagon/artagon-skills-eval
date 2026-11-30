@@ -1,0 +1,164 @@
+id: types-prefer-typeis-over-typeguard
+snapshots:
+  "def is_int(val: object) -> typing_extensions.TypeGuard[int]:\n    return isinstance(val, int) and not isinstance(val, bool)\n":
+    labels:
+    - source: typing_extensions.TypeGuard[int]
+      style: primary
+      start: 27
+      end: 59
+    - source: typing_extensions
+      style: secondary
+      start: 27
+      end: 44
+    - source: TypeGuard
+      style: secondary
+      start: 45
+      end: 54
+    - source: typing_extensions.TypeGuard
+      style: secondary
+      start: 27
+      end: 54
+    - source: typing_extensions
+      style: secondary
+      start: 27
+      end: 44
+    - source: typing_extensions
+      style: secondary
+      start: 27
+      end: 44
+    - source: typing_extensions.TypeGuard[int]
+      style: secondary
+      start: 27
+      end: 59
+  "def is_str_list(val: object) -> TypeGuard[list[str]]:\n    return isinstance(val, list) and all(isinstance(x, str) for x in val)\n":
+    labels:
+    - source: TypeGuard[list[str]]
+      style: primary
+      start: 32
+      end: 52
+    - source: TypeGuard
+      style: secondary
+      start: 32
+      end: 41
+    - source: TypeGuard[list[str]]
+      style: secondary
+      start: 32
+      end: 52
+  "def is_str_map(val: object) -> typing.TypeGuard[dict[str, str]]:\n    return isinstance(val, dict)\n":
+    labels:
+    - source: typing.TypeGuard[dict[str, str]]
+      style: primary
+      start: 31
+      end: 63
+    - source: typing
+      style: secondary
+      start: 31
+      end: 37
+    - source: TypeGuard
+      style: secondary
+      start: 38
+      end: 47
+    - source: typing.TypeGuard
+      style: secondary
+      start: 31
+      end: 47
+    - source: typing
+      style: secondary
+      start: 31
+      end: 37
+    - source: typing
+      style: secondary
+      start: 31
+      end: 37
+    - source: typing.TypeGuard[dict[str, str]]
+      style: secondary
+      start: 31
+      end: 63
+  "from typing import TypeGuard as TG\n\ndef is_int_alias(val: object) -> TG[int]:\n    return isinstance(val, int) and not isinstance(val, bool)\n":
+    labels:
+    - source: TG[int]
+      style: primary
+      start: 69
+      end: 76
+    - source: TG
+      style: secondary
+      start: 69
+      end: 71
+    - source: typing
+      style: secondary
+      start: 5
+      end: 11
+    - source: TypeGuard
+      style: secondary
+      start: 19
+      end: 28
+    - source: TG
+      style: secondary
+      start: 32
+      end: 34
+    - source: TypeGuard as TG
+      style: secondary
+      start: 19
+      end: 34
+    - source: from typing import TypeGuard as TG
+      style: secondary
+      start: 0
+      end: 34
+    - source: |
+        from typing import TypeGuard as TG
+        
+        def is_int_alias(val: object) -> TG[int]:
+            return isinstance(val, int) and not isinstance(val, bool)
+      style: secondary
+      start: 0
+      end: 140
+    - source: TG[int]
+      style: secondary
+      start: 69
+      end: 76
+  "import typing as t\n\ndef is_bytes(val: object) -> t.TypeGuard[bytes]:\n    return isinstance(val, bytes)\n":
+    labels:
+    - source: t.TypeGuard[bytes]
+      style: primary
+      start: 49
+      end: 67
+    - source: t
+      style: secondary
+      start: 49
+      end: 50
+    - source: TypeGuard
+      style: secondary
+      start: 51
+      end: 60
+    - source: t.TypeGuard
+      style: secondary
+      start: 49
+      end: 60
+    - source: typing
+      style: secondary
+      start: 7
+      end: 13
+    - source: t
+      style: secondary
+      start: 17
+      end: 18
+    - source: typing as t
+      style: secondary
+      start: 7
+      end: 18
+    - source: import typing as t
+      style: secondary
+      start: 0
+      end: 18
+    - source: |
+        import typing as t
+        
+        def is_bytes(val: object) -> t.TypeGuard[bytes]:
+            return isinstance(val, bytes)
+      style: secondary
+      start: 0
+      end: 103
+    - source: t.TypeGuard[bytes]
+      style: secondary
+      start: 49
+      end: 67

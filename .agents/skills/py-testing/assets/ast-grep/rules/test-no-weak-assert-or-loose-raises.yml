@@ -1,0 +1,62 @@
+id: test-no-weak-assert-or-loose-raises
+language: Python
+severity: error
+message: "Replace tautological asserts, argument-blind assert_called(), unanchored pytest.raises(Exception), and non-strict/reasonless xfail with exact assertions."
+note: "Weak assertions, unanchored broad raises, and non-strict xfail hide bugs and let relational/behavioral mutants survive."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: assert_statement
+      any:
+        - pattern: assert True
+        - pattern: assert True, $MSG
+        - pattern: assert not False
+        - pattern: assert $X == $X
+        - pattern: assert $X is $X
+    - pattern: $MOCK.assert_called()
+    - any:
+        - pattern: pytest.raises(Exception)
+        - pattern: pytest.raises(Exception, $$$)
+        - pattern: pytest.raises(BaseException)
+        - pattern: pytest.raises(BaseException, $$$)
+      not:
+        has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            stopBy: neighbor
+            has:
+              field: name
+              regex: '^match$'
+    - pattern: pytest.mark.xfail
+      not:
+        inside:
+          kind: call
+          field: function
+    - pattern: pytest.mark.xfail($$$)
+      not:
+        all:
+          - has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                stopBy: neighbor
+                has:
+                  field: name
+                  regex: '^reason$'
+          - has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                stopBy: neighbor
+                all:
+                  - has:
+                      field: name
+                      regex: '^strict$'
+                  - has:
+                      field: value
+                      regex: '^True$'

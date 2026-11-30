@@ -1,0 +1,25 @@
+id: rev-no-naive-datetime-now
+language: Python
+severity: error
+message: "Do not create naive UTC or local timestamps with datetime.now() or deprecated utcnow()/utcfromtimestamp(); pass datetime.UTC explicitly."
+note: "Naive datetimes cause subtle timezone comparison TypeErrors and DST bugs. Use datetime.now(UTC) or datetime.fromtimestamp(ts, tz=UTC). Files under **/domain/** are excluded here because arch-no-ambient-clock-uuid-in-domain bans all wall clocks in domain cores."
+files:
+  - "**/*.py"
+ignores:
+  - "**/domain/**"
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: datetime.now()
+    - pattern: datetime.datetime.now()
+    - pattern: datetime.now(None)
+    - pattern: datetime.datetime.now(None)
+    - pattern: datetime.now(tz=None)
+    - pattern: datetime.datetime.now(tz=None)
+    - pattern: datetime.utcnow()
+    - pattern: datetime.datetime.utcnow()
+    - pattern: datetime.utcfromtimestamp($$$ARGS)
+    - pattern: datetime.datetime.utcfromtimestamp($$$ARGS)

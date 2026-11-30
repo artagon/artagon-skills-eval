@@ -1,0 +1,59 @@
+id: types-no-runtime-checkable-protocol
+snapshots:
+  "@runtime_checkable\nclass Closer(Protocol):\n    def close(self) -> None: ...\n":
+    labels:
+    - source: |-
+        @runtime_checkable
+        class Closer(Protocol):
+            def close(self) -> None: ...
+      style: primary
+      start: 0
+      end: 75
+    - source: "@runtime_checkable"
+      style: secondary
+      start: 0
+      end: 18
+    - source: |-
+        class Closer(Protocol):
+            def close(self) -> None: ...
+      style: secondary
+      start: 19
+      end: 75
+  "@typing.runtime_checkable\nclass Sink[T](Protocol):\n    def send(self, item: T) -> None: ...\n":
+    labels:
+    - source: |-
+        @typing.runtime_checkable
+        class Sink[T](Protocol):
+            def send(self, item: T) -> None: ...
+      style: primary
+      start: 0
+      end: 91
+    - source: "@typing.runtime_checkable"
+      style: secondary
+      start: 0
+      end: 25
+    - source: |-
+        class Sink[T](Protocol):
+            def send(self, item: T) -> None: ...
+      style: secondary
+      start: 26
+      end: 91
+  "@typing_extensions.runtime_checkable\nclass Reader(Protocol):\n    def read(self) -> bytes: ...\n":
+    labels:
+    - source: |-
+        @typing_extensions.runtime_checkable
+        class Reader(Protocol):
+            def read(self) -> bytes: ...
+      style: primary
+      start: 0
+      end: 93
+    - source: "@typing_extensions.runtime_checkable"
+      style: secondary
+      start: 0
+      end: 36
+    - source: |-
+        class Reader(Protocol):
+            def read(self) -> bytes: ...
+      style: secondary
+      start: 37
+      end: 93

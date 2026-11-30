@@ -1,0 +1,20 @@
+id: sec-no-interpolated-sql
+valid:
+  - |
+    cur.execute("SELECT id FROM users WHERE email = %s", (email,))
+  - |
+    cur.execute("SELECT id FROM users WHERE lookup = %s", (f"usr:{uid}",))
+  - |
+    stmt = sql.SQL("SELECT id FROM {tbl} WHERE id = %s").format(tbl=sql.Identifier(table))
+    cur.execute(stmt, (row_id,))
+  - |
+    clause = sqlalchemy.text("SELECT 1")
+invalid:
+  - |
+    cur.execute(f"SELECT id FROM {table} WHERE email = '{email}'")
+  - |
+    stmt = text(f"SET LOCAL app.tenant_id = '{tenant_id}'")
+  - |
+    stmt = sqlalchemy.text("SELECT id FROM " + table)
+  - |
+    cur.fetchrow("SELECT id FROM {}".format(table))

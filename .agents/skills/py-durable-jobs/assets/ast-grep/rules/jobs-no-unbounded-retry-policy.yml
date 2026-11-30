@@ -1,0 +1,489 @@
+id: jobs-no-unbounded-retry-policy
+language: Python
+severity: error
+message: "Bound broker task retries explicitly; never set max_retries=None or autoretry_for=(Exception,) on worker tasks."
+note: "Unbounded worker retries (max_retries=None) or broad autoretry_for=(Exception,) policies poison queues on permanent payload bugs and intercept Celery SoftTimeLimitExceeded (an Exception subclass). Specify an explicit integer max_retries cap and narrow transient exception tuple on broker decorators and bound task .retry() calls."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  has-broker-import:
+    inside:
+      stopBy: end
+      any:
+        - kind: module
+        - kind: block
+          inside:
+            field: body
+            kind: function_definition
+            stopBy: neighbor
+      has:
+        stopBy:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+        any:
+          - kind: import_statement
+            regex: '\b(celery|dramatiq|huey|taskiq)\b'
+          - kind: import_from_statement
+            has:
+              field: module_name
+              regex: '^(celery|dramatiq|huey|taskiq)(\.|$)'
+  is-broker-app-assign-stmt:
+    kind: assignment
+    all:
+      - has:
+          field: left
+          pattern: $APP
+      - has:
+          field: right
+          kind: call
+          has:
+            field: function
+            regex: '(?:^|\.)(?:Celery|[A-Za-z]*Huey|[A-Za-z]*Broker)$'
+  is-broker-mod-alias-stmt:
+    kind: import_statement
+    has:
+      kind: aliased_import
+      stopBy: neighbor
+      all:
+        - has:
+            field: name
+            regex: '^(celery|dramatiq|huey|taskiq)$'
+        - has:
+            field: alias
+            pattern: $APP
+  is-broker-alias-import-stmt:
+    kind: import_from_statement
+    all:
+      - has:
+          field: module_name
+          regex: '^(celery|dramatiq|huey|taskiq)(\.|$)'
+      - has:
+          kind: aliased_import
+          stopBy: neighbor
+          all:
+            - has:
+                field: name
+                regex: '^(shared_task|actor|task)$'
+            - has:
+                field: alias
+                pattern: $ALIAS
+  has-broker-app-body-shadow:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $APP
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $APP
+        - kind: assignment
+          all:
+            - has:
+                field: left
+                kind: identifier
+                pattern: $APP
+            - not:
+                has:
+                  field: right
+                  kind: call
+                  has:
+                    field: function
+                    regex: '(?:^|\.)(?:Celery|[A-Za-z]*Huey|[A-Za-z]*Broker)$'
+  is-clean-broker-app-assign-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-broker-app-assign-stmt
+      - not:
+          matches: has-broker-app-body-shadow
+  is-clean-broker-mod-alias-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-broker-mod-alias-stmt
+      - not:
+          matches: has-broker-app-body-shadow
+  is-shadowed-broker-app-assign:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy:
+        matches: is-clean-broker-app-assign-block
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $APP
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $APP
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $APP
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $APP
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $APP
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $APP
+        - has:
+            field: body
+            matches: has-broker-app-body-shadow
+  is-shadowed-broker-mod-alias:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy:
+        matches: is-clean-broker-mod-alias-block
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $APP
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $APP
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $APP
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $APP
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $APP
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $APP
+        - has:
+            field: body
+            matches: has-broker-app-body-shadow
+  has-broker-alias-body-shadow:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $ALIAS
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $ALIAS
+        - kind: assignment
+          has:
+            field: left
+            kind: identifier
+            pattern: $ALIAS
+        - kind: import_from_statement
+          all:
+            - not:
+                has:
+                  field: module_name
+                  regex: '^(celery|dramatiq|huey|taskiq)(\.|$)'
+            - has:
+                stopBy: neighbor
+                any:
+                  - kind: dotted_name
+                    has:
+                      kind: identifier
+                      stopBy: neighbor
+                      pattern: $ALIAS
+                  - kind: aliased_import
+                    has:
+                      field: alias
+                      pattern: $ALIAS
+  is-clean-broker-alias-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-broker-alias-import-stmt
+      - not:
+          matches: has-broker-alias-body-shadow
+  is-shadowed-broker-alias:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy:
+        matches: is-clean-broker-alias-block
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $ALIAS
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $ALIAS
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $ALIAS
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $ALIAS
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $ALIAS
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $ALIAS
+        - has:
+            field: body
+            matches: has-broker-alias-body-shadow
+  is-broker-decorator-call:
+    kind: call
+    inside:
+      kind: decorator
+      stopBy: neighbor
+    any:
+      - has:
+          field: function
+          kind: identifier
+          regex: '^shared_task$'
+      - all:
+          - has:
+              field: function
+              kind: identifier
+              pattern: $ALIAS
+          - inside:
+              stopBy: end
+              any:
+                - kind: module
+                - kind: block
+                  inside:
+                    field: body
+                    kind: function_definition
+                    stopBy: neighbor
+                  not:
+                    matches: has-broker-alias-body-shadow
+              has:
+                stopBy:
+                  any:
+                    - kind: function_definition
+                    - kind: class_definition
+                matches: is-broker-alias-import-stmt
+          - not:
+              matches: is-shadowed-broker-alias
+      - has:
+          field: function
+          kind: attribute
+          all:
+            - has:
+                field: attribute
+                regex: '^(task|actor)$'
+            - any:
+                - has:
+                    field: object
+                    regex: '(?i)^(celery|celery_app|current_app|dramatiq|huey|taskiq|broker|worker)$'
+                - all:
+                    - has:
+                        field: object
+                        pattern: $APP
+                    - matches: has-broker-import
+                    - inside:
+                        stopBy: end
+                        any:
+                          - kind: module
+                          - kind: block
+                            inside:
+                              field: body
+                              kind: function_definition
+                              stopBy: neighbor
+                            not:
+                              matches: has-broker-app-body-shadow
+                        has:
+                          stopBy:
+                            any:
+                              - kind: function_definition
+                              - kind: class_definition
+                          matches: is-broker-app-assign-stmt
+                    - not:
+                        matches: is-shadowed-broker-app-assign
+                - all:
+                    - has:
+                        field: object
+                        pattern: $APP
+                    - inside:
+                        stopBy: end
+                        any:
+                          - kind: module
+                          - kind: block
+                            inside:
+                              field: body
+                              kind: function_definition
+                              stopBy: neighbor
+                            not:
+                              matches: has-broker-app-body-shadow
+                        has:
+                          stopBy:
+                            any:
+                              - kind: function_definition
+                              - kind: class_definition
+                          matches: is-broker-mod-alias-stmt
+                    - not:
+                        matches: is-shadowed-broker-mod-alias
+  has-max-retries-none:
+    has:
+      field: arguments
+      has:
+        kind: keyword_argument
+        stopBy: neighbor
+        all:
+          - has:
+              field: name
+              regex: '^max_retries$'
+          - has:
+              field: value
+              regex: '^(?:\(\s*(?:#[^\n]*\n\s*)*)*None(?:\s*(?:#[^\n]*\n\s*)*\))*$'
+rule:
+  any:
+    - all:
+        - matches: is-broker-decorator-call
+        - any:
+            - matches: has-max-retries-none
+            - all:
+                - has:
+                    field: arguments
+                    has:
+                      kind: keyword_argument
+                      stopBy: neighbor
+                      has:
+                        field: name
+                        regex: '^autoretry_for$'
+                - any:
+                    - not:
+                        has:
+                          field: arguments
+                          has:
+                            kind: keyword_argument
+                            stopBy: neighbor
+                            has:
+                              field: name
+                              regex: '^max_retries$'
+                    - has:
+                        field: arguments
+                        has:
+                          kind: keyword_argument
+                          stopBy: neighbor
+                          all:
+                            - has:
+                                field: name
+                                regex: '^autoretry_for$'
+                            - has:
+                                field: value
+                                has:
+                                  kind: identifier
+                                  regex: '^(Exception|BaseException)$'
+                                  stopBy: end
+    - all:
+        - pattern: $SELF.retry($$$ARGS)
+        - matches: has-max-retries-none
+        - any:
+            - inside:
+                kind: decorated_definition
+                stopBy:
+                  kind: class_definition
+                has:
+                  kind: decorator
+                  stopBy: neighbor
+                  has:
+                    matches: is-broker-decorator-call
+                    stopBy: neighbor
+            - inside:
+                kind: function_definition
+                stopBy:
+                  kind: function_definition
+                has:
+                  field: parameters
+                  has:
+                    kind: typed_parameter
+                    stopBy: neighbor
+                    all:
+                      - has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $SELF
+                      - has:
+                          field: type
+                          regex: '(?:^|\.)(?:Celery)?Task$'
+            - inside:
+                kind: class_definition
+                stopBy:
+                  kind: class_definition
+                has:
+                  field: superclasses
+                  regex: '\bTask\b'

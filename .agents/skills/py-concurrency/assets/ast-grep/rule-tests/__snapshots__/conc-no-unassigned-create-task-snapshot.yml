@@ -1,0 +1,50 @@
+id: conc-no-unassigned-create-task
+snapshots:
+  "async def leak_asyncio_create_task() -> None:\n    asyncio.create_task(emit_telemetry())\n":
+    labels:
+    - source: asyncio.create_task(emit_telemetry())
+      style: primary
+      start: 50
+      end: 87
+    - source: asyncio.create_task(emit_telemetry())
+      style: secondary
+      start: 50
+      end: 87
+  "async def leak_imported_create_task() -> None:\n    create_task(emit_telemetry())\n":
+    labels:
+    - source: create_task(emit_telemetry())
+      style: primary
+      start: 51
+      end: 80
+    - source: create_task(emit_telemetry())
+      style: secondary
+      start: 51
+      end: 80
+  "async def leak_running_loop_task() -> None:\n    asyncio.get_running_loop().create_task(sync_cache())\n":
+    labels:
+    - source: asyncio.get_running_loop().create_task(sync_cache())
+      style: primary
+      start: 48
+      end: 100
+    - source: asyncio.get_running_loop().create_task(sync_cache())
+      style: secondary
+      start: 48
+      end: 100
+  "def leak_loop_var_task(loop: asyncio.AbstractEventLoop) -> None:\n    loop.create_task(sync_cache())\n":
+    labels:
+    - source: loop.create_task(sync_cache())
+      style: primary
+      start: 69
+      end: 99
+    - source: loop
+      style: secondary
+      start: 69
+      end: 73
+    - source: loop
+      style: secondary
+      start: 69
+      end: 73
+    - source: loop.create_task(sync_cache())
+      style: secondary
+      start: 69
+      end: 99

@@ -1,0 +1,137 @@
+id: cli-no-unguarded-interactive-prompt
+language: Python
+severity: error
+message: "Do not invoke interactive CLI prompts without a preceding positive sys.stdin.isatty() guard (or terminating negated guard) and an explicit --yes / --non-interactive flag."
+note: "Unguarded typer.confirm/prompt, click.confirm/prompt, Rich Prompt.ask/Confirm.ask, and typer.Option(prompt=...)—including prompts inside 'if not sys.stdin.isatty():' or after non-terminating guards—hang or crash in non-TTY CI pipelines and AI agent harnesses."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-positive-tty-atom:
+    all:
+      - pattern: sys.stdin.isatty()
+      - not:
+          inside:
+            stopBy:
+              kind: if_statement
+            not:
+              any:
+                - kind: parenthesized_expression
+                - kind: boolean_operator
+                  has:
+                    field: operator
+                    regex: '^and$'
+                - kind: if_statement
+  is-positive-tty-if:
+    kind: if_statement
+    has:
+      field: condition
+      any:
+        - matches: is-positive-tty-atom
+        - has:
+            matches: is-positive-tty-atom
+            stopBy: end
+  is-negated-tty-atom:
+    all:
+      - kind: not_operator
+      - has:
+          field: argument
+          regex: '^(?:\(\s*)*sys\.stdin\.isatty\(\)(?:\s*\))*$'
+      - not:
+          inside:
+            stopBy:
+              kind: if_statement
+            not:
+              any:
+                - kind: parenthesized_expression
+                - kind: boolean_operator
+                  has:
+                    field: operator
+                    regex: '^or$'
+                - kind: if_statement
+  is-negated-tty-if:
+    kind: if_statement
+    has:
+      field: condition
+      any:
+        - matches: is-negated-tty-atom
+        - has:
+            matches: is-negated-tty-atom
+            stopBy: end
+  is-terminating-negated-tty-if:
+    all:
+      - matches: is-negated-tty-if
+      - has:
+          field: consequence
+          kind: block
+          has:
+            stopBy: neighbor
+            any:
+              - kind: raise_statement
+              - kind: return_statement
+              - kind: expression_statement
+                has:
+                  stopBy: neighbor
+                  any:
+                    - pattern: sys.exit($$$)
+                    - pattern: exit($$$)
+  has-stdin-tty-guard:
+    any:
+      - inside:
+          field: consequence
+          matches: is-positive-tty-if
+          stopBy:
+            kind: function_definition
+      - inside:
+          kind: else_clause
+          stopBy:
+            kind: function_definition
+          inside:
+            matches: is-negated-tty-if
+            stopBy: neighbor
+      - follows:
+          matches: is-terminating-negated-tty-if
+          stopBy: end
+      - inside:
+          stopBy:
+            kind: function_definition
+          follows:
+            matches: is-terminating-negated-tty-if
+            stopBy: end
+rule:
+  any:
+    - all:
+        - any:
+            - pattern: typer.Option($$$ARGS)
+            - pattern: Option($$$ARGS)
+        - has:
+            field: arguments
+            has:
+              kind: keyword_argument
+              stopBy: neighbor
+              all:
+                - has:
+                    field: name
+                    regex: '^prompt$'
+                - has:
+                    field: value
+                    not:
+                      regex: '^False$'
+    - all:
+        - any:
+            - pattern: typer.confirm($$$ARGS)
+            - pattern: typer.prompt($$$ARGS)
+            - pattern: click.confirm($$$ARGS)
+            - pattern: click.prompt($$$ARGS)
+        - not:
+            matches: has-stdin-tty-guard
+    - all:
+        - any:
+            - pattern: Prompt.ask($$$ARGS)
+            - pattern: Confirm.ask($$$ARGS)
+        - not:
+            matches: has-stdin-tty-guard

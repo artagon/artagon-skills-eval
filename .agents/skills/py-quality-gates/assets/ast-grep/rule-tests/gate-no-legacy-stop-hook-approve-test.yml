@@ -1,0 +1,15 @@
+id: gate-no-legacy-stop-hook-approve
+valid:
+  - |
+    json.dump({"decision": "block", "reason": "ruff failed"}, sys.stdout)
+  - |
+    result = {"status": "approve", "count": 0}
+  - |
+    payload = {"action": "stop", "ok": True}
+invalid:
+  - |
+    json.dump({"decision": "approve"}, sys.stdout)
+  - |
+    print(json.dumps({"decision": "approve", "reason": "clean"}))
+  - |
+    payload = {"decision": "stop"}

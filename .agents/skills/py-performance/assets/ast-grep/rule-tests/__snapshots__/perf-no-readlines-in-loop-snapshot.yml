@@ -1,0 +1,68 @@
+id: perf-no-readlines-in-loop
+snapshots:
+  "for line in path.read_text(encoding=\"utf-8\").splitlines():\n    process_line(line)\n":
+    labels:
+    - source: |-
+        for line in path.read_text(encoding="utf-8").splitlines():
+            process_line(line)
+      style: primary
+      start: 0
+      end: 81
+    - source: path.read_text(encoding="utf-8").splitlines()
+      style: secondary
+      start: 12
+      end: 57
+  "for line in stream.read().splitlines():\n    process_line(line)\n":
+    labels:
+    - source: |-
+        for line in stream.read().splitlines():
+            process_line(line)
+      style: primary
+      start: 0
+      end: 62
+    - source: stream.read().splitlines()
+      style: secondary
+      start: 12
+      end: 38
+  "lines = [line.strip() for line in path.read_text(encoding=\"utf-8\").splitlines()]\n":
+    labels:
+    - source: for line in path.read_text(encoding="utf-8").splitlines()
+      style: primary
+      start: 22
+      end: 79
+    - source: path.read_text(encoding="utf-8").splitlines()
+      style: secondary
+      start: 34
+      end: 79
+  "records = tuple(parse_row(row) for row in stream.read().splitlines())\n":
+    labels:
+    - source: for row in stream.read().splitlines()
+      style: primary
+      start: 31
+      end: 68
+    - source: stream.read().splitlines()
+      style: secondary
+      start: 42
+      end: 68
+  "with path.open(\"r\", encoding=\"utf-8\") as fh:\n    cleaned = [line.strip() for line in fh.readlines() if line.strip()]\n":
+    labels:
+    - source: for line in fh.readlines()
+      style: primary
+      start: 73
+      end: 99
+    - source: fh.readlines()
+      style: secondary
+      start: 85
+      end: 99
+  "with path.open(\"r\", encoding=\"utf-8\") as fh:\n    for line in fh.readlines():\n        process_line(line)\n":
+    labels:
+    - source: |-
+        for line in fh.readlines():
+                process_line(line)
+      style: primary
+      start: 49
+      end: 103
+    - source: fh.readlines()
+      style: secondary
+      start: 61
+      end: 75

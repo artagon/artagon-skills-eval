@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-output-refinement-constraints",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Migrate legacy DSPy 2.5 code that uses `dspy.Assert` and `dspy.Suggest` (`assert_transform_module`) to DSPy 3.5.0 so our summary generator enforces valid JSON with <= 3 bullet points and <= 80 words.",
+      "expected_output": "A DSPy 3.5.0 migration removing deprecated `dspy.Assert`, `dspy.Suggest`, and `assert_transform_module` in favor of `dspy.Refine(module=..., N=3, reward_fn=..., threshold=1.0)` with a gradual `0.0–1.0` `reward_fn(args, pred)` that catches `json.JSONDecodeError` cleanly and returns `0.0` rather than raising.",
+      "files": [],
+      "expectations": [
+        "States that `dspy.Assert`, `dspy.Suggest`, and `assert_transform_module` were deprecated/removed in DSPy 2.6+ / 3.x",
+        "Wraps the predictor in `dspy.Refine(module=..., N=3, reward_fn=..., threshold=1.0)` (and/or typed Pydantic `OutputField` schema constraints)",
+        "Writes `reward_fn(args, pred) -> float` with graduated partial-credit scoring (valid JSON, <= 3 bullets, <= 80 words) rather than raising assertions",
+        "Catches parsing/attribute exceptions inside `reward_fn` and returns `0.0` so `Refine` can generate `OfferFeedback` hints for the next attempt"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Explain the runtime difference, LM call cost, and best use cases between `dspy.BestOfN` and `dspy.Refine` in DSPy 3.5.0, including what `fail_count` controls.",
+      "expected_output": "A crisp comparison: `dspy.BestOfN(module=..., N=..., reward_fn=..., threshold=...)` runs independent rollouts with temperature/rollout diversity (`<= N` calls, stopping early once `reward >= threshold`), whereas `dspy.Refine` runs sequential attempts using an internal `OfferFeedback` LM call between failed attempts (`~2N - 1` LM calls worst case) to inject a corrective `hint_`, and `fail_count` caps tolerated adapter/module exceptions before raising.",
+      "files": [],
+      "expectations": [
+        "Contrasts independent sampling in `dspy.BestOfN` against sequential feedback-guided `hint_` retries in `dspy.Refine`",
+        "Accounts for `dspy.Refine`'s extra `OfferFeedback` LM calls between failed attempts compared to `BestOfN`",
+        "Explains that both stop early as soon as a candidate meets or exceeds `threshold`, and otherwise return the highest-scoring prediction seen",
+        "Correctly explains `fail_count` (defaults to `N`) as the cap on tolerated module execution exceptions during rollouts"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Write a citation-verifying `dspy.Refine` wrapper around a `ChainOfThought` QA predictor where every `[n]` bracket citation in `pred.answer` must map to a valid index in `args['passages']` and uncited claims are penalized.",
+      "expected_output": "A `reward_fn(args, pred) -> float` parsing `[n]` citations via regex against `len(args['passages'])`, awarding graduated credit for non-empty answer + valid citation bounds + absence of out-of-range `[n]` references, wrapped in `dspy.Refine(module=qa_cot, N=4, reward_fn=citation_reward, threshold=1.0)`.",
+      "files": [],
+      "expectations": [
+        "Uses the exact 2-argument `reward_fn(args, pred)` signature expected by `dspy.Refine` and `dspy.BestOfN`",
+        "Reads `args['passages']` to verify every `[n]` citation falls within valid passage indices",
+        "Returns a smooth `0.0–1.0` float so `BestOfN`/`Refine` can still pick the least-broken candidate if `N` attempts miss `threshold`",
+        "Wraps the `ChainOfThought` predictor in `dspy.Refine(..., N=..., reward_fn=..., threshold=...)`"
+      ]
+    }
+  ]
+}

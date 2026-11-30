@@ -1,0 +1,33 @@
+id: obs-no-unsealed-value-in-logs
+language: Python
+severity: error
+message: "Never call .get_secret_value(), .reveal(), or .unseal() inside logger, Console, or print arguments; pass wrapped SecretStr/SealedSecret or scrub via SecretVault."
+note: "Unsealing credentials inside log or print arguments produces plain str values that bypass SecretStr/SealedSecret masking and can evade key-name regex scrubbers."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-log-method:
+    pattern: $LOG.$METHOD($$$ARGS)
+    has:
+      field: function
+      has:
+        field: attribute
+        regex: '^(?:debug|info|warning|warn|error|exception|critical|fatal|log|msg|bind)$'
+rule:
+  any:
+    - matches: is-log-method
+    - pattern: $CONSOLE.print($$$ARGS)
+    - pattern: print($$$ARGS)
+  has:
+    field: arguments
+    has:
+      stopBy: end
+      any:
+        - pattern: $SEC.get_secret_value()
+        - pattern: $SEC.reveal($$$REV_ARGS)
+        - pattern: $SEC.unseal($$$UNSEAL_ARGS)

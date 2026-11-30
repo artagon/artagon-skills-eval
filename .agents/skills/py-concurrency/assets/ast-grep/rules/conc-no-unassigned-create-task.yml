@@ -1,0 +1,25 @@
+id: conc-no-unassigned-create-task
+language: Python
+severity: error
+message: "Do not discard create_task() handles; use asyncio.TaskGroup or store the Task in a strong-reference collection."
+note: "Event loops hold only weak references to standalone Tasks. Discarding the returned Task allows premature garbage collection mid-execution and hides unhandled exceptions."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  inside:
+    kind: expression_statement
+  any:
+    - pattern: asyncio.create_task($$$ARGS)
+    - pattern: create_task($$$ARGS)
+    - pattern: asyncio.get_running_loop().create_task($$$ARGS)
+    - pattern: $LOOP.create_task($$$ARGS)
+      has:
+        field: function
+        has:
+          field: object
+          regex: '^(loop|event_loop|_loop)$'

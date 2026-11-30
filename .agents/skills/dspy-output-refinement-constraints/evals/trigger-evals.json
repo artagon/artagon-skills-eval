@@ -1,0 +1,18 @@
+[
+  {"query": "replace deprecated dspy.Assert and dspy.Suggest with dspy.Refine in DSPy 3.5", "should_trigger": true},
+  {"query": "compare dspy.Refine vs dspy.BestOfN cost and latency for enforcing JSON schema and length rules", "should_trigger": true},
+  {"query": "write a graduated 0.0 to 1.0 reward_fn(args, pred) for dspy.Refine citation validation", "should_trigger": true},
+  {"query": "retry a DSPy ChainOfThought predictor up to N=3 times with OfferFeedback hints until threshold=1.0", "should_trigger": true},
+  {"query": "how does fail_count work in dspy.BestOfN and dspy.Refine when an adapter parse fails?", "should_trigger": true},
+  {"query": "enforce business-rule invariants on DSPy outputs at inference time without offline teleprompter compilation", "should_trigger": true},
+  {"query": "use dspy.BestOfN to sample 5 candidate SQL queries and stop early on the first one that parses cleanly", "should_trigger": true},
+  {"query": "fix ImportError cannot import name Assert from dspy when upgrading from DSPy 2.5 to 3.5", "should_trigger": true},
+  {"query": "optimize predictor instructions offline across 200 examples using MIPROv2", "should_trigger": false},
+  {"query": "evolve system instructions across a dataset using dspy.GEPA and ScoreWithFeedback", "should_trigger": false},
+  {"query": "finetune model weights with BootstrapFinetune and LocalProvider", "should_trigger": false},
+  {"query": "add exponential-backoff network retries for HTTP 503 errors using tenacity in Python", "should_trigger": false},
+  {"query": "declare static InputField and OutputField descriptions on a dspy.Signature class", "should_trigger": false},
+  {"query": "enable mlflow.dspy.autolog to inspect LM call history", "should_trigger": false},
+  {"query": "process a 300k-token corpus inside a Deno REPL with dspy.RLM", "should_trigger": false},
+  {"query": "combine three already-compiled predictors with dspy.teleprompt.Ensemble", "should_trigger": false}
+]

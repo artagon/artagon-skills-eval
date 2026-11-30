@@ -1,0 +1,80 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-dspy",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "dspy-debugging-observability-01",
+      "project": "artagon-dspy",
+      "intent": "Set up production-ready MLflow tracing for a DSPy 3.5.0 service so interactive requests, `Evaluate` runs, and optimizer `compile` runs are all logged under an experiment on our MLflow server.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Configures `mlflow.set_tracking_uri(...)` and `mlflow.set_experiment(...)` before enabling autologging\n- Calls `mlflow.dspy.autolog(...)` with explicit flags (`log_traces=True`, `log_traces_from_compile=True`, `log_traces_from_eval=True`, `log_compiles=True`, `log_evals=True`)\n- Initializes and runs the DSPy program after `mlflow.dspy.autolog` is registered\n- Notes trace volume/overhead controls for large compile/eval runs",
+      "judge": {},
+      "tags": [
+        "dspy-debugging-observability",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-debugging-observability"
+    },
+    {
+      "id": "dspy-debugging-observability-02",
+      "project": "artagon-dspy",
+      "intent": "Write a custom DSPy `BaseCallback` that tracks per-LM-call latency and token usage, redacts email addresses before logging prompts, and samples only 10% of calls in production.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Subclasses `BaseCallback` from `dspy.utils.callback` and implements `on_lm_start` / `on_lm_end` (and/or module hooks) keyed by `call_id`\n- Redacts email PII from logged prompt/input payloads rather than writing raw user inputs to logs\n- Supports deterministic or probabilistic sampling (e.g., 10% rate) while keeping lightweight counters accurate\n- Registers the callback via `dspy.configure(..., callbacks=[callback])` or `with dspy.context(callbacks=[callback]):`",
+      "judge": {},
+      "tags": [
+        "dspy-debugging-observability",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-debugging-observability"
+    },
+    {
+      "id": "dspy-debugging-observability-03",
+      "project": "artagon-dspy",
+      "intent": "In a long-running DSPy worker, how do I inspect the last prompt sent to the LM during debugging, where is global call history stored in DSPy 3.5.0, and how do I prevent or tune history memory retention?",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Shows `dspy.inspect_history(n=1)` and `lm.history[-1]` for inspecting rendered prompts, completions, and usage metadata\n- Identifies `from dspy.clients.base_lm import GLOBAL_HISTORY` and notes DSPy's default 10,000-entry cap (`MAX_HISTORY_SIZE` / `max_history_size`)\n- Shows how to lower `max_history_size` (or disable history growth) in memory-sensitive long-running workers\n- Explains checking rendered adapter messages when debugging signature formatting or tool-call parsing bugs",
+      "judge": {},
+      "tags": [
+        "dspy-debugging-observability",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-debugging-observability"
+    }
+  ]
+}

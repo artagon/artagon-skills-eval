@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-type-design",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "types-protocol-variance-and-typeis",
+      "critical": true,
+      "prompt": "Design a generic read-only repository Protocol that accepts frozen dataclasses covariantly, a zero-ignore list[str] narrowing predicate that narrows both if and else branches under mypy --strict and basedpyright strict, and a 3.12-compatible @contextmanager annotation.",
+      "expected_output": "Uses PEP 695 generic Protocol syntax with @property attributes (explaining why bare protocol attributes are invariant and reject frozen dataclasses), avoids @runtime_checkable, writes a PEP 742 TypeIs[list[str]] predicate using cast(list[object], val) with zero # type: ignore or # pyright: ignore, and annotates @contextmanager with 3-arg Generator[T, None, None] for 3.12 compatibility.",
+      "files": [],
+      "expectations": [
+        "Uses PEP 695 inline generics ([T]) and declares read-only Protocol attributes via @property so frozen dataclasses satisfy covariant protocols",
+        "Explains why @runtime_checkable is unsafe for behavioral Protocols (hasattr-only checks miss signatures and sync/async mismatches)",
+        "Implements PEP 742 TypeIs[list[str]] (preferring it over TypeGuard for else-branch narrowing) with cast(list[object], value) and zero ignore comments",
+        "Annotates @contextmanager return type as Generator[T, None, None] for Python 3.12 compatibility (explaining the PEP 696 3.13 1-arg difference)"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "types-witnesses-phantom-and-never",
+      "critical": true,
+      "prompt": "Prevent callers from invoking read_document with an unverified session or forging a verified session directly at runtime, and fix a match statement over Literal['fast', 'strict'] where a guarded case branch breaks exhaustiveness.",
+      "expected_output": "Combines phantom SessionHandle[Unverified] -> SessionHandle[Verified] transitions with a module-private _MINT_TOKEN: Final[object] = object() keyword-only constructor guard (plus branded NewType IDs), explains that guarded case branches do not subtract variants from exhaustiveness, adds the matching unguarded case branch before typing.assert_never(mode), and avoids catch-all case _:.",
+      "files": [],
+      "expectations": [
+        "Pairs phantom type-state parameters (Unverified/Verified) with a private _MINT_TOKEN guard so SessionHandle[Verified] cannot be forged directly at runtime",
+        "Uses branded NewType identifiers (and Tier-0 bool-as-int guards where applicable) with @final phantom markers",
+        "Explains why guarded case Variant if cond: never narrows exhaustiveness and provides the unguarded fallback case before typing.assert_never()",
+        "Bans unguarded catch-all case _: in domain match statements"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "types-literalstring-typeform-and-unpack",
+      "critical": true,
+      "prompt": "Eliminate explicit Any from a generic runtime schema inspector accepting union aliases, type a forwarding HTTP wrapper's **kwargs statically, and enforce compile-time SQL literal safety across mypy 2.4.1 and basedpyright.",
+      "expected_output": "Uses PEP 747 TypeForm[T] (typing_extensions>=4.13, mypy>=2.2) instead of Any, uses PEP 692 Unpack[TypedDict] with ReadOnly keys for typed **kwargs, uses PEP 675 LiteralString for SQL templates while explicitly noting that mypy 2.4.1 still accepts dynamic str into LiteralString so basedpyright strict (+ ast-grep) is required to enforce it, and verifies inferred types with bound typing.assert_type(...).",
+      "files": [],
+      "expectations": [
+        "Replaces Any in the generic schema inspector with PEP 747 TypeForm[T] from typing_extensions>=4.13",
+        "Uses PEP 692 Unpack[TypedDict] with PEP 705 ReadOnly keys for typed **kwargs (and notes PEP 728 closed=True dual-checker caveat on 3.12-3.14)",
+        "Uses PEP 675 LiteralString and explicitly notes the mypy 2.4.1 dynamic-str gap requiring basedpyright strict for enforcement",
+        "Binds typing.assert_type(...) results to a variable to satisfy basedpyright reportUnusedCallResult"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "types-annotationlib-and-checker-parity",
+      "critical": false,
+      "prompt": "Decide when to drop from __future__ import annotations on a Python 3.14-only library, how to inspect forward-ref annotations safely at runtime, and how to position ty or pyrefly alongside mypy and basedpyright.",
+      "expected_output": "Retains from __future__ import annotations for 3.12-3.13 packages while transitioning 3.14-only packages to native PEP 649/749 deferred __annotate__ evaluation inspected via annotationlib.get_annotations(..., format=Format.FORWARDREF), keeps mypy>=2.2 --strict and basedpyright>=1.39 strict as the dual CI gate, positions ty/pyrefly as separately versioned advisory checkers, and routes pyproject.toml TOML blocks to py-quality-gates.",
+      "files": [],
+      "expectations": [
+        "Distinguishes Python 3.12-3.13 (retain PEP 563 from __future__ import annotations) from >=3.14-only packages (native PEP 649/749 deferred annotations)",
+        "Uses stdlib annotationlib.get_annotations with Format.FORWARDREF/VALUE/STRING for Python 3.14+ runtime inspection",
+        "Positions mypy>=2.2 and basedpyright>=1.39 as the required dual gate and keeps ty/pyrefly separately versioned and advisory",
+        "Routes [tool.mypy]/[tool.basedpyright]/[tool.ty] TOML configuration to py-quality-gates without duplicating [tool.*] blocks"
+      ]
+    }
+  ]
+}

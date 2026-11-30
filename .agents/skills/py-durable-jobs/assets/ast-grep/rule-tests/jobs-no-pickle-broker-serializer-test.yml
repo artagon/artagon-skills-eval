@@ -1,0 +1,28 @@
+id: jobs-no-pickle-broker-serializer
+valid:
+  - |
+    celery_app.conf.update(
+        task_serializer="json",
+        result_serializer="json",
+        accept_content=["json"],
+    )
+  - |
+    @celery_app.task(serializer="json")
+    def dispatch_invoice(payload_json: str) -> None:
+        pass
+  - |
+    celery_app.conf.task_serializer = "json"
+    codec_doc = "never enable pickle in broker settings"
+invalid:
+  - |
+    celery_app.conf.update(task_serializer="pickle")
+  - |
+    celery_app.conf.update(accept_content=["json", "pickle"])
+  - |
+    celery_app.conf.result_serializer = "marshal"
+  - |
+    @celery_app.task(serializer="pickle")
+    def legacy_worker(raw: object) -> None:
+        pass
+  - |
+    celery_app.conf.accept_content = ["json", "yaml"]

@@ -1,0 +1,89 @@
+id: test-hypothesis-from-type-advisory
+valid:
+  - |
+    st.register_type_strategy(TenantId, st.from_regex(r"^[a-z]{3,12}$", fullmatch=True).map(TenantId))
+
+    @given(tid=st.from_type(TenantId))
+    def test_registered_newtype(tid: TenantId) -> None:
+        assert len(tid) >= 3
+  - |
+    strategies.register_type_strategy(CurrencyCode, strategies.sampled_from(["USD", "EUR"]))
+
+    @given(code=strategies.from_type(CurrencyCode))
+    def test_registered_strategies_alias(code: CurrencyCode) -> None:
+        assert len(code) == 3
+  - |
+    def test_inline_registered_before_use() -> None:
+        st.register_type_strategy(TenantId, st.just(TenantId("acme")))
+        sample = st.from_type(TenantId).example()
+        assert len(sample) >= 3
+  - |
+    st.register_type_strategy(TenantId, st.just(TenantId("acme")))
+    sample = st.from_type(TenantId).example()
+  - |
+    def draw() -> TenantId:
+        return st.from_type(TenantId).example()
+
+    st.register_type_strategy(TenantId, st.just(TenantId("acme")))
+    sample = draw()
+  - |
+    def draw_deferred_only() -> TenantId:
+        return st.from_type(TenantId).example()
+
+    def test_deferred_caller() -> None:
+        assert draw_deferred_only() is not None
+
+    st.register_type_strategy(TenantId, st.just(TenantId("acme")))
+  - |
+    @st.composite
+    def order_spec_st(draw: st.DrawFn) -> OrderSpec:
+        qty = draw(st.integers(min_value=1, max_value=100))
+        return OrderSpec(qty=qty)
+invalid:
+  - |
+    @given(spec=st.from_type(OrderSpec))
+    def test_unregistered_from_type(spec: OrderSpec) -> None:
+        assert spec.qty >= 0
+  - |
+    @given(spec=strategies.from_type(OrderSpec))
+    def test_unregistered_strategies_from_type(spec: OrderSpec) -> None:
+        assert spec.qty >= 0
+  - |
+    st.register_type_strategy(TypeA, st.just(TypeA()))
+
+    @given(item=st.from_type(TypeB))
+    def test_distinct_type_not_suppressed(item: TypeB) -> None:
+        assert item is not None
+  - |
+    def _register_elsewhere() -> None:
+        st.register_type_strategy(OrderSpec, order_spec_st())
+
+    @given(spec=st.from_type(OrderSpec))
+    def test_unrelated_nested_registration(spec: OrderSpec) -> None:
+        assert spec.qty >= 0
+  - |
+    def test_nested_def_does_not_suppress() -> None:
+        def _register_later() -> None:
+            st.register_type_strategy(OrderSpec, order_spec_st())
+        strat = st.from_type(OrderSpec)
+        assert strat is not None
+  - |
+    sample = st.from_type(OrderSpec).example()
+    st.register_type_strategy(OrderSpec, order_spec_st())
+  - |
+    @given(spec=st.from_type(OrderSpec))
+    def test_eager_decorator_before_registration(spec: OrderSpec) -> None:
+        assert spec.qty >= 0
+
+    st.register_type_strategy(OrderSpec, order_spec_st())
+  - |
+    def test_later_inline_registration_does_not_suppress() -> None:
+        sample = st.from_type(OrderSpec).example()
+        st.register_type_strategy(OrderSpec, order_spec_st())
+        assert sample is not None
+  - |
+    def draw() -> OrderSpec:
+        return st.from_type(OrderSpec).example()
+
+    draw()
+    st.register_type_strategy(OrderSpec, order_spec_st())

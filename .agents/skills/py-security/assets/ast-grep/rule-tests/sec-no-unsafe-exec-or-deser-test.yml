@@ -1,0 +1,42 @@
+id: sec-no-unsafe-exec-or-deser
+valid:
+  - |
+    subprocess.run(["git", "status", "--", rel_path], check=True, shell=False)
+  - |
+    doc = yaml.safe_load(raw_text)
+  - |
+    doc_kw = yaml.load(raw_text, Loader=yaml.SafeLoader)
+  - |
+    doc_pos = yaml.load(raw_text, yaml.CSafeLoader)
+  - |
+    model.eval()
+invalid:
+  - |
+    os.system(cmd_str)
+  - |
+    stream = os.popen(cmd_str)
+  - |
+    async def run_bad_shell(cmd_str: str) -> None:
+        await asyncio.create_subprocess_shell(cmd_str)
+  - |
+    res = eval(user_expr)
+  - |
+    exec(user_code)
+  - |
+    obj = pickle.loads(payload_bytes)
+  - |
+    obj_file = pickle.load(fh)
+  - |
+    raw_obj = marshal.loads(payload_bytes)
+  - |
+    raw_file = marshal.load(fh)
+  - |
+    db = shelve.open(db_path)
+  - |
+    subprocess.run(cmd_str, shell=True, check=True)
+  - |
+    proc = Popen(cmd_str, shell=True)
+  - |
+    doc_missing = yaml.load(raw_text)
+  - |
+    doc_unsafe = yaml.load(raw_text, Loader=yaml.FullLoader)

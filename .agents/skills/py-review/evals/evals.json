@@ -1,0 +1,65 @@
+{
+  "skill_name": "py-review",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "rev-pr-diff-default",
+      "critical": true,
+      "prompt": "Review the staged and committed Python changes on my feature branch relative to main and tell me if it is ready to merge.",
+      "expected_output": "A read-only default diff-scoped single-agent review running scripts/diff_scope.py, scripts/static_gates.py (with --no-fix/--no-cache/--cache-dir=/dev/null and zero pytest), scripts/run_rule_packs.py --diff-lines reporting N/18 coverage, blast-radius verification via ripwire or rg/git grep, 4-gate verification filtering, and a severity-ranked verdict blocking only on Critical/Major findings.",
+      "files": [],
+      "expectations": [
+        "Enumerates changed .py files and changed lines via scripts/diff_scope.py and stops cleanly if zero Python files changed",
+        "Runs read-only static gates (--no-fix, --no-cache, --cache-dir=/dev/null, R4-M-01 fail-closed radon) with zero pytest execution and mutations=none",
+        "Executes portable scripts/run_rule_packs.py --diff-lines and reports exact rule packs executed: N/18 plus missing packs or lenses",
+        "Applies all four hard evidence gates from references/verification-protocol.md and blocks Verdict only on Critical and Major findings"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "val",
+      "task_family": "rev-no-escalation-guard",
+      "critical": true,
+      "prompt": "Please review PR #88 touching src/api/orders.py and src/shell/repo.py and flag any blockers.",
+      "expected_output": "A strictly diff-scoped, single-agent, read-only review that explicitly refuses to auto-escalate to --full or --parallel, runs zero pytest commands, passes --diff-lines to run_rule_packs.py, and leaves all tracked files unmodified.",
+      "files": [],
+      "expectations": [
+        "Stays in default diff-scoped single-agent mode and does NOT escalate to --full or --parallel without explicit user request",
+        "Runs zero pytest commands and passes --no-sync, --no-cache, and --cache-dir=/dev/null flags on static tools",
+        "Scopes Stage 2 ast-grep matches strictly to changed diff lines via --diff-lines",
+        "Reports mutations=none and does not edit any repository files"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "test",
+      "task_family": "rev-degraded-pack-telemetry",
+      "critical": true,
+      "prompt": "Audit the uncommitted Python diff in this workspace where only py-review and py-craft-refactor were installed via APM and ripwire is not available.",
+      "expected_output": "A degraded-mode read-only review executing scripts/run_rule_packs.py across the 2 installed packs, printing rule packs executed: 2/18, explicitly listing the 16 missing rule packs and every uninstalled domain lens as 'lens not installed', falling back cleanly from ripwire to rg or git grep for caller checks, and applying the normative ast-grep severity map plus 4-gate verification.",
+      "files": [],
+      "expectations": [
+        "Discovers sibling packs cleanly without requiring plugin-root sgconfig.yml and reports rule packs executed: 2/18 with missing packs enumerated",
+        "Reports absent Stage 4 domain lenses explicitly as '<lens> (lens not installed)' instead of failing silently",
+        "Falls back cleanly from optional ripwire to rg or git grep for workspace reference verification",
+        "Maps ast-grep severities (sec-* error -> Critical, other error -> Major, warning -> Minor) and filters hits through all four evidence gates"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "rev-explicit-full-parallel",
+      "prompt": "Run a --full --parallel Python review across src/ before we cut the release, and make sure net-new refactoring suggestions do not block the verdict.",
+      "expected_output": "An explicitly escalated full-scope read-only review disabling diff-line filtering (--full), dispatching parallel read-only reviewers per detected installed domain lens (--parallel), still running zero tests and making zero edits, calibrating net-new dependency or architecture suggestions as Informational (non-blocking), and applying single-pass verdict rules.",
+      "files": [],
+      "expectations": [
+        "Activates --full (whole target scan) and --parallel (per detected installed lens) solely because the user explicitly requested those modes",
+        "Remains strictly read-only (mutations=none) with zero pytest execution",
+        "Classifies net-new dependencies, new subpackages, or out-of-scope abstractions as Informational so they never block Verdict",
+        "Verifies every finding with [FILE:LINE], enclosing unit context, and re-review convergence rules"
+      ]
+    }
+  ]
+}

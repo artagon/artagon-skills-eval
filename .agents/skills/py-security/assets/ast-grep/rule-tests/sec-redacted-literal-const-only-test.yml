@@ -1,0 +1,15 @@
+id: sec-redacted-literal-const-only
+valid:
+  - |
+    msg = static_redacted_literal("Invalid startup configuration; see stderr log")
+  - |
+    msg = primitives.static_redacted_literal("Request validation failed")
+  - |
+    msg = vault.scrub(f"Rejected dynamic input {user_value}")
+invalid:
+  - |
+    msg = static_redacted_literal(dynamic_error_text)
+  - |
+    msg = static_redacted_literal(f"Invalid header {raw_header}")
+  - |
+    msg = primitives.static_redacted_literal("Error: " + detail)

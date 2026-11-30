@@ -1,0 +1,32 @@
+id: cfg-no-os-environ-outside-boundary
+language: Python
+severity: error
+message: "Do not read os.environ, os.getenv(), or load_dotenv() outside settings/bootstrap modules; inject frozen BaseSettings via AppContext."
+note: "Ambient environment reads break Functional Core purity, bypass SecretStr/SealedSecret validation and prefix-typo checks, and leak across unit tests."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+  - "**/config.py"
+  - "**/settings.py"
+  - "**/bootstrap.py"
+  - "**/config/**/*.py"
+  - "**/shims/**/*.py"
+rule:
+  any:
+    - pattern: os.environ
+    - pattern: os.getenv($$$ARGS)
+    - pattern: getenv($$$ARGS)
+    - pattern: load_dotenv($$$ARGS)
+    - pattern: dotenv.load_dotenv($$$ARGS)
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: '^(os|dotenv)$'
+        - has:
+            field: name
+            regex: '^(environ|getenv|load_dotenv)$'

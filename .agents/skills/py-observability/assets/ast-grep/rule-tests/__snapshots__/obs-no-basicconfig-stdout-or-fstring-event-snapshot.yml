@@ -1,0 +1,64 @@
+id: obs-no-basicconfig-stdout-or-fstring-event
+snapshots:
+  "basicConfig(level=logging.INFO)\n":
+    labels:
+    - source: basicConfig(level=logging.INFO)
+      style: primary
+      start: 0
+      end: 31
+  "bind_contextvars(correlation_id=cid)\n":
+    labels:
+    - source: bind_contextvars(correlation_id=cid)
+      style: primary
+      start: 0
+      end: 36
+  "logger.info(f\"Processed order {oid} for {user_id}\")\n":
+    labels:
+    - source: logger.info(f"Processed order {oid} for {user_id}")
+      style: primary
+      start: 0
+      end: 51
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: "{oid}"
+      style: secondary
+      start: 30
+      end: 35
+    - source: f"Processed order {oid} for {user_id}"
+      style: secondary
+      start: 12
+      end: 50
+    - source: f"Processed order {oid} for {user_id}"
+      style: secondary
+      start: 12
+      end: 50
+  "logging.basicConfig(level=logging.INFO)\n":
+    labels:
+    - source: logging.basicConfig(level=logging.INFO)
+      style: primary
+      start: 0
+      end: 39
+  "structlog.configure(logger_factory=PrintLoggerFactory())\n":
+    labels:
+    - source: PrintLoggerFactory()
+      style: primary
+      start: 35
+      end: 55
+  "structlog.configure(logger_factory=structlog.PrintLoggerFactory())\n":
+    labels:
+    - source: structlog.PrintLoggerFactory()
+      style: primary
+      start: 35
+      end: 65
+  "structlog.contextvars.bind_contextvars(correlation_id=cid)\n":
+    labels:
+    - source: structlog.contextvars.bind_contextvars(correlation_id=cid)
+      style: primary
+      start: 0
+      end: 58

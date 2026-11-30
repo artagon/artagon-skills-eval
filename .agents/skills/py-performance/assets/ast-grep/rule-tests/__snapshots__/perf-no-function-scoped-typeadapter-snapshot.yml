@@ -1,0 +1,39 @@
+id: perf-no-function-scoped-typeadapter
+snapshots:
+  "async def handle_payload(raw: bytes) -> DomainEvent:\n    adapter = pydantic.TypeAdapter(DomainEvent)\n    return adapter.validate_json(raw)\n":
+    labels:
+    - source: pydantic.TypeAdapter(DomainEvent)
+      style: primary
+      start: 67
+      end: 100
+    - source: |-
+        async def handle_payload(raw: bytes) -> DomainEvent:
+            adapter = pydantic.TypeAdapter(DomainEvent)
+            return adapter.validate_json(raw)
+      style: secondary
+      start: 0
+      end: 138
+  "def decode_command(raw: bytes) -> WorkerCommand:\n    return TypeAdapter(WorkerCommand).validate_json(raw)\n":
+    labels:
+    - source: TypeAdapter(WorkerCommand)
+      style: primary
+      start: 60
+      end: 86
+    - source: |-
+        def decode_command(raw: bytes) -> WorkerCommand:
+            return TypeAdapter(WorkerCommand).validate_json(raw)
+      style: secondary
+      start: 0
+      end: 105
+  "def validate_many(batches: list[bytes]) -> list[WorkerCommand]:\n    return [TypeAdapter(WorkerCommand).validate_json(b) for b in batches]\n":
+    labels:
+    - source: TypeAdapter(WorkerCommand)
+      style: primary
+      start: 76
+      end: 102
+    - source: |-
+        def validate_many(batches: list[bytes]) -> list[WorkerCommand]:
+            return [TypeAdapter(WorkerCommand).validate_json(b) for b in batches]
+      style: secondary
+      start: 0
+      end: 137

@@ -1,0 +1,90 @@
+id: sec-no-interpolated-sql
+snapshots:
+  "cur.execute(f\"SELECT id FROM {table} WHERE email = '{email}'\")\n":
+    labels:
+    - source: cur.execute(f"SELECT id FROM {table} WHERE email = '{email}'")
+      style: primary
+      start: 0
+      end: 62
+    - source: execute
+      style: secondary
+      start: 4
+      end: 11
+    - source: cur.execute
+      style: secondary
+      start: 0
+      end: 11
+    - source: "{table}"
+      style: secondary
+      start: 29
+      end: 36
+    - source: f"SELECT id FROM {table} WHERE email = '{email}'"
+      style: secondary
+      start: 12
+      end: 61
+    - source: f"SELECT id FROM {table} WHERE email = '{email}'"
+      style: secondary
+      start: 12
+      end: 61
+  "cur.fetchrow(\"SELECT id FROM {}\".format(table))\n":
+    labels:
+    - source: cur.fetchrow("SELECT id FROM {}".format(table))
+      style: primary
+      start: 0
+      end: 47
+    - source: fetchrow
+      style: secondary
+      start: 4
+      end: 12
+    - source: cur.fetchrow
+      style: secondary
+      start: 0
+      end: 12
+    - source: "\"SELECT id FROM {}\""
+      style: secondary
+      start: 13
+      end: 32
+    - source: "\"SELECT id FROM {}\""
+      style: secondary
+      start: 13
+      end: 32
+    - source: "\"SELECT id FROM {}\".format(table)"
+      style: secondary
+      start: 13
+      end: 46
+    - source: "\"SELECT id FROM {}\".format(table)"
+      style: secondary
+      start: 13
+      end: 46
+  "stmt = sqlalchemy.text(\"SELECT id FROM \" + table)\n":
+    labels:
+    - source: sqlalchemy.text("SELECT id FROM " + table)
+      style: primary
+      start: 7
+      end: 49
+    - source: "\"SELECT id FROM \" + table"
+      style: secondary
+      start: 23
+      end: 48
+    - source: "\"SELECT id FROM \" + table"
+      style: secondary
+      start: 23
+      end: 48
+  "stmt = text(f\"SET LOCAL app.tenant_id = '{tenant_id}'\")\n":
+    labels:
+    - source: text(f"SET LOCAL app.tenant_id = '{tenant_id}'")
+      style: primary
+      start: 7
+      end: 55
+    - source: "{tenant_id}"
+      style: secondary
+      start: 41
+      end: 52
+    - source: f"SET LOCAL app.tenant_id = '{tenant_id}'"
+      style: secondary
+      start: 12
+      end: 54
+    - source: f"SET LOCAL app.tenant_id = '{tenant_id}'"
+      style: secondary
+      start: 12
+      end: 54

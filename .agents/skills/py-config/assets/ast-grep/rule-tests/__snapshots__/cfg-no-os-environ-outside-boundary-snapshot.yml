@@ -1,0 +1,46 @@
+id: cfg-no-os-environ-outside-boundary
+snapshots:
+  "dotenv.load_dotenv()\n":
+    labels:
+    - source: dotenv.load_dotenv()
+      style: primary
+      start: 0
+      end: 20
+  "from os import environ\n":
+    labels:
+    - source: from os import environ
+      style: primary
+      start: 0
+      end: 22
+    - source: os
+      style: secondary
+      start: 5
+      end: 7
+    - source: environ
+      style: secondary
+      start: 15
+      end: 22
+  "load_dotenv(\".env.local\")\n":
+    labels:
+    - source: load_dotenv(".env.local")
+      style: primary
+      start: 0
+      end: 25
+  "raw_cred = os.environ[\"EXAMPLE_API_CRED\"]\n":
+    labels:
+    - source: os.environ
+      style: primary
+      start: 11
+      end: 21
+  "raw_port = getenv(\"APP_PORT\")\n":
+    labels:
+    - source: getenv("APP_PORT")
+      style: primary
+      start: 11
+      end: 29
+  "timeout_s = os.getenv(\"REQUEST_TIMEOUT\", \"30\")\n":
+    labels:
+    - source: os.getenv("REQUEST_TIMEOUT", "30")
+      style: primary
+      start: 12
+      end: 46

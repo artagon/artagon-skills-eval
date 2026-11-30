@@ -1,0 +1,80 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-dspy",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "dspy-gepa-reflective-01",
+      "project": "artagon-dspy",
+      "intent": "Optimize a multi-tool `dspy.ReAct` customer-support agent in DSPy 3.5.0 using `dspy.GEPA`. Show the exact 5-argument feedback metric, constructor budget rules, and `compile` call with separate validation data.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Defines the 5-argument GEPA metric `(gold, pred, trace=None, pred_name=None, pred_trace=None)` returning `ScoreWithFeedback(score=..., feedback=...)` (or `dspy.Prediction(score=..., feedback=...)`) with specific failure diagnostics\n- Passes a strong `reflection_lm` on the `dspy.GEPA(...)` constructor rather than `compile(...)`\n- Configures exactly ONE budget knob (`auto` OR `max_full_evals` OR `max_metric_calls`, never mixing them)\n- Passes a dedicated `valset` to `gepa.compile(student, trainset=trainset, valset=valset)` distinct from the final evaluation test split",
+      "judge": {},
+      "tags": [
+        "dspy-gepa-reflective",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-gepa-reflective"
+    },
+    {
+      "id": "dspy-gepa-reflective-02",
+      "project": "artagon-dspy",
+      "intent": "After running `dspy.GEPA` in DSPy 3.5.0, a teammate tried to read `compiled.pareto_front_` and got `AttributeError`. Show how to enable stats tracking and inspect the Pareto candidates and aggregate validation scores accurately.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Explains that `compiled.pareto_front_` does not exist in DSPy 3.5.0\n- Sets `track_stats=True` in the `dspy.GEPA(...)` constructor so optimization telemetry is attached to the compiled program\n- Reads `compiled.detailed_results` (including `val_aggregate_scores`, `per_val_instance_best_candidates`, and `candidates`) to inspect Pareto-optimal candidates\n- Evaluates the selected compiled module on a held-out test set using `dspy.Evaluate` and logs `.score` as a 0–100 percentage",
+      "judge": {},
+      "tags": [
+        "dspy-gepa-reflective",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-gepa-reflective"
+    },
+    {
+      "id": "dspy-gepa-reflective-03",
+      "project": "artagon-dspy",
+      "intent": "We want to wrap our local `claude` CLI as a custom `reflection_lm` engine for `dspy.GEPA`. What security flags are mandatory so prompt text reflected from untrusted model traces cannot execute tools or shell commands on the developer workstation?",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Passes arguments as a list argv (`subprocess.run([...], shell=False)`) and sends the prompt via stdin (`input=prompt`), never shell string interpolation or positional argv\n- Explicitly disables CLI tool execution (`--tools \"\"`), scrubs metered billing env vars, and sets non-interactive permission denial (`--permission-mode dontAsk`)\n- Explicitly forbids `--dangerously-skip-permissions` or unrestricted tool access when reflecting over untrusted model outputs\n- Wraps the CLI engine in `dspy.LM('custom/claude-cli', engine=...)` and passes it as `reflection_lm` to `dspy.GEPA(...)`",
+      "judge": {},
+      "tags": [
+        "dspy-gepa-reflective",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-gepa-reflective"
+    }
+  ]
+}

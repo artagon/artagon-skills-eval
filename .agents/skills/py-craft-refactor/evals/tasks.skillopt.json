@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-craft-refactor-01",
+      "project": "artagon-python",
+      "intent": "Refactor this 140-line billing helper that mutates a list accumulator, pairs keys and amounts with bare zip(), uses a single Order class with status: str and three nullable datetime/str fields, and mutates fields via a setattr() loop.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Replaces bare zip() with zip(..., strict=True) and mutable accumulator loops with pure tuple or MappingProxyType expressions\n- Decomposes status plus nullable fields into closed frozen ADT variants with pure state-transition functions and exhaustive match\n- Eliminates setattr() in favor of dataclasses.replace(), copy.replace() on 3.13+, or validated evolve()\n- Keeps every refactored function at McCabe complexity <= 8 and uses zero explicit Any",
+      "judge": {},
+      "tags": [
+        "py-craft-refactor",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-craft-refactor",
+      "task_family": "craft-adt-pure-dataflow",
+      "critical": true
+    },
+    {
+      "id": "py-craft-refactor-02",
+      "project": "artagon-python",
+      "intent": "Clean up unused helpers, commented-out blocks, and module-level mutable registry dicts in our src/catalog/ package without breaking dynamically loaded pluggy hooks or public exports, and make module constants safe for free-threaded 3.14t.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Runs ruff F401/F841/ERA/PIE and vulture --min-confidence 80 while checking __all__, entry points, and pluggy hooks before deleting symbols\n- Uses optional ripwire for caller lookup with explicit rg or git grep fallback when ripwire is unavailable\n- Deletes ERA001 commented-out code and records legitimate dynamic hooks in vulture_whitelist.py\n- Replaces mutable module dicts/lists/sets with Final plus MappingProxyType, frozenset, or tuple (noting bare Final[list] still mutates on 3.13t/3.14t)",
+      "judge": {},
+      "tags": [
+        "py-craft-refactor",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-craft-refactor",
+      "task_family": "craft-dead-code-immutable-globals",
+      "critical": false
+    },
+    {
+      "id": "py-craft-refactor-03",
+      "project": "artagon-python",
+      "intent": "Break up a 620-line orders/service.py monolith that mixes SQL/HTTP calls with pricing rules, and explain how to safely migrate 45 legacy Optional[T] annotations (including quoted forward references like Optional[\"Node\"]) across the package using ast-grep.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Follows staged FCIS extraction: baseline metrics, caller blast-radius check (ripwire or rg/git grep), pure domain/ extraction, circular-import resolution, and import-linter lock-in\n- Establishes a Hypothesis differential equivalence oracle comparing legacy and extracted functions (citing py-testing)\n- Explains why ast-grep fix: must NOT be applied unconditionally to Optional[T] because Optional['Node'] -> 'Node' | None raises TypeError without deferred annotations\n- Uses ast-grep diff preview and targeted ruff UP007/UP045 verification plus mypy and basedpyright checks",
+      "judge": {},
+      "tags": [
+        "py-craft-refactor",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-craft-refactor",
+      "task_family": "craft-fcis-extraction-codemod",
+      "critical": true
+    },
+    {
+      "id": "py-craft-refactor-04",
+      "project": "artagon-python",
+      "intent": "We are raising requires-python from 3.12 to 3.14. Show how to upgrade os.walk loops, frozen dataclass updates, SQL template assembly, third-party zstandard calls, and a finally block that currently uses return.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Upgrades os.walk to Path.walk() and frozen dataclass/datetime copies to copy.replace() while warning not to replace validated Pydantic evolve()\n- Uses strictly typed PEP 750 Template t-strings (zero Any) and PEP 784 compression.zstd gated on Python 3.14+\n- Explains accurately that PEP 765 emits a SyntaxWarning on Python 3.14+ (requiring -W error or craft-no-control-flow-in-finally to fail closed) and removes return from finally\n- Cites py-type-design for PEP 649/749 annotationlib versus from __future__ import annotations policy",
+      "judge": {},
+      "tags": [
+        "py-craft-refactor",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-craft-refactor",
+      "task_family": "craft-python-314-upgrades",
+      "critical": false
+    }
+  ]
+}

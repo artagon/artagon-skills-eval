@@ -1,0 +1,12 @@
+id: adts-no-model-construct
+language: Python
+severity: error
+message: "Do not call .model_construct(...) in production code; validate via __init__, model_validate, or a cached TypeAdapter."
+note: 'model_construct bypasses all four Pydantic validation layers and extra="forbid", allowing unvalidated domain states.'
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  pattern: $CLS.model_construct($$$ARGS)

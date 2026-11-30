@@ -1,0 +1,44 @@
+id: err-no-flat-err-literal-match
+snapshots:
+  "match res:\n    case Err(error=\"timeout\"):\n        return \"retry\"\n":
+    labels:
+    - source: Err(error="timeout")
+      style: primary
+      start: 20
+      end: 40
+    - source: Err
+      style: secondary
+      start: 20
+      end: 23
+    - source: "\"timeout\""
+      style: secondary
+      start: 30
+      end: 39
+  "match res:\n    case Err(error=404):\n        return \"missing\"\n":
+    labels:
+    - source: Err(error=404)
+      style: primary
+      start: 20
+      end: 34
+    - source: Err
+      style: secondary
+      start: 20
+      end: 23
+    - source: "404"
+      style: secondary
+      start: 30
+      end: 33
+  "match res:\n    case Error(\"corrupt\"):\n        return \"bad\"\n":
+    labels:
+    - source: Error("corrupt")
+      style: primary
+      start: 20
+      end: 36
+    - source: Error
+      style: secondary
+      start: 20
+      end: 25
+    - source: "\"corrupt\""
+      style: secondary
+      start: 26
+      end: 35

@@ -1,0 +1,22 @@
+id: arch-no-global-statement
+valid:
+  - |
+    MAX_RETRIES: Final[int] = 3
+  - |
+    def increment(count: int) -> int:
+        return count + 1
+  - |
+    TABLE: Final[Mapping[str, int]] = MappingProxyType({"a": 1})
+invalid:
+  - |
+    def bump() -> None:
+        global _COUNT
+        _COUNT += 1
+  - |
+    def reset() -> None:
+        global CACHE, STATE
+        CACHE = {}
+  - |
+    async def set_client(client: object) -> None:
+        global _CLIENT
+        _CLIENT = client

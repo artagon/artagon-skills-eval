@@ -1,0 +1,53 @@
+id: craft-no-control-flow-in-finally
+valid:
+  - |
+    def load() -> int:
+        try:
+            return compute()
+        finally:
+            cleanup()
+  - |
+    def with_inner_helper() -> None:
+        try:
+            work()
+        finally:
+            def _helper() -> int:
+                return 0
+            _helper()
+  - |
+    def drain_all(queues: tuple[Queue, ...]) -> None:
+        try:
+            work()
+        finally:
+            for q in queues:
+                if q.empty():
+                    continue
+                q.close()
+  - |
+    async def drain_async(streams: tuple[AsyncStream, ...]) -> None:
+        try:
+            await work()
+        finally:
+            async for stream in iter_streams(streams):
+                if stream.closed:
+                    break
+                await stream.aclose()
+invalid:
+  - |
+    def swallow() -> int:
+        try:
+            raise RuntimeError("boom")
+        finally:
+            return -1
+  - |
+    for item in items:
+        try:
+            process(item)
+        finally:
+            break
+  - |
+    for item in items:
+        try:
+            process(item)
+        finally:
+            continue

@@ -1,0 +1,58 @@
+id: pkg-no-legacy-packaging-imports
+snapshots:
+  "blob = importlib.resources.read_binary(\"my_pkg.data\", \"schema.bin\")\n":
+    labels:
+    - source: importlib.resources.read_binary("my_pkg.data", "schema.bin")
+      style: primary
+      start: 7
+      end: 67
+  "ctx = importlib.resources.path(\"my_pkg.data\", \"schema.json\")\n":
+    labels:
+    - source: importlib.resources.path("my_pkg.data", "schema.json")
+      style: primary
+      start: 6
+      end: 60
+  "from distutils.util import strtobool\n":
+    labels:
+    - source: from distutils.util import strtobool
+      style: primary
+      start: 0
+      end: 36
+    - source: distutils.util
+      style: secondary
+      start: 5
+      end: 19
+  "handle = importlib.resources.open_text(\"my_pkg.data\", \"schema.json\")\n":
+    labels:
+    - source: importlib.resources.open_text("my_pkg.data", "schema.json")
+      style: primary
+      start: 9
+      end: 68
+  "import pkg_resources as pr\n":
+    labels:
+    - source: import pkg_resources as pr
+      style: primary
+      start: 0
+      end: 26
+    - source: pkg_resources
+      style: secondary
+      start: 7
+      end: 20
+  "items = importlib.resources.contents(\"my_pkg.data\")\n":
+    labels:
+    - source: importlib.resources.contents("my_pkg.data")
+      style: primary
+      start: 8
+      end: 51
+  "raw = importlib.resources.read_text(\"my_pkg.data\", \"schema.json\")\n":
+    labels:
+    - source: importlib.resources.read_text("my_pkg.data", "schema.json")
+      style: primary
+      start: 6
+      end: 65
+  "stream = importlib.resources.open_binary(\"my_pkg.data\", \"schema.bin\")\n":
+    labels:
+    - source: importlib.resources.open_binary("my_pkg.data", "schema.bin")
+      style: primary
+      start: 9
+      end: 69

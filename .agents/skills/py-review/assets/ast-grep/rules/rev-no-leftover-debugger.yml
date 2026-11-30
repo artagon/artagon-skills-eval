@@ -1,0 +1,22 @@
+id: rev-no-leftover-debugger
+language: Python
+severity: error
+message: "Remove leftover interactive debugger hooks (breakpoint, set_trace, debugpy) before merging."
+note: "Interactive debugger breakpoints hang non-interactive CI runners, workers, and production services."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: breakpoint($$$ARGS)
+    - pattern: set_trace($$$ARGS)
+    - pattern: $MOD.set_trace($$$ARGS)
+    - pattern: debugpy.breakpoint($$$ARGS)
+    - pattern: debugpy.wait_for_client($$$ARGS)
+constraints:
+  MOD:
+    regex: '^(pdb|ipdb|pudb|web_pdb)$'

@@ -1,0 +1,19 @@
+id: arch-no-ambient-clock-uuid-in-domain
+language: Python
+severity: error
+message: "Do not read wall clocks, os.environ, sleep, cwd, or random UUIDs inside domain/; accept explicit values or inject ClockPort / IdPort from shell/."
+note: "Allows pure datetime and UUID type annotations in domain/ while blocking nondeterministic ambient runtime calls."
+files:
+  - "**/domain/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        regex: '^(?:datetime\.(?:now|utcnow)|date\.today|time\.(?:time|sleep)|os\.getenv|uuid\.uuid[147]|uuid[147]|Path\.cwd)$'
+    - pattern: os.environ

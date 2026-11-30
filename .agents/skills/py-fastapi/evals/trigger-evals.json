@@ -1,0 +1,196 @@
+{
+  "skill_name": "py-fastapi",
+  "contract_version": "artagon/skill-evals/v2",
+  "triggers": [
+    {
+      "query": "Wire a FastAPI service startup and shutdown context manager that shares one httpx AsyncClient across request handlers",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "fastapi-trig-pos-lifespan-client",
+      "critical": true
+    },
+    {
+      "query": "Accept UUID, StrEnum, and tuple fields in a FastAPI POST JSON body without triggering 422 strict mode rejections",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "fastapi-trig-pos-wire-body-strictness",
+      "critical": true
+    },
+    {
+      "query": "Replace Starlette BaseHTTPMiddleware with a pure ASGI correlation wrapper that keeps SSE responses unbuffered",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "fastapi-trig-pos-pure-asgi-sse"
+    },
+    {
+      "query": "Bind a frozen Pydantic filter model to FastAPI GET query parameters using Annotated and Query while forbidding unknown keys",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "fastapi-trig-pos-query-model-forbid",
+      "critical": true
+    },
+    {
+      "query": "Verify EdDSA bearer tokens in FastAPI dependencies with PyJWT or joserfc instead of unmaintained python-jose",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "fastapi-trig-pos-pyjwt-joserfc-auth",
+      "critical": true
+    },
+    {
+      "query": "Format FastAPI RequestValidationError 422 responses as RFC 9457 application/problem+json without echoing secret inputs",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "fastapi-trig-pos-rfc9457-422"
+    },
+    {
+      "query": "Run async FastAPI endpoint integration checks in Python with LifespanManager and httpx AsyncClient over ASGITransport",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-asgi-transport-lifespan",
+      "critical": true
+    },
+    {
+      "query": "Prevent split Input and Output component schemas in FastAPI OpenAPI 3.1 docs when response_model contains immutable maps",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-openapi-persistent-map"
+    },
+    {
+      "query": "Stream Server-Sent Events from a FastAPI APIRouter endpoint with disconnect detection and clean cancellation",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-sse-disconnect"
+    },
+    {
+      "query": "Extract typed Header and Cookie DTOs on FastAPI routes using Annotated parameter declarations",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-header-cookie-dto"
+    },
+    {
+      "query": "Fix RuntimeError cannot reuse already awaited coroutine when caching an async FastAPI Depends route provider",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-async-lru-crash",
+      "critical": true
+    },
+    {
+      "query": "Choose between Starlette HTTP_422_UNPROCESSABLE_CONTENT and numeric 422 in a FastAPI exception_handler",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-starlette-422-const"
+    },
+    {
+      "query": "Mint a phantom SessionHandle witness inside a FastAPI HTTPBearer security dependency after validating JWT claims",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-session-handle-witness"
+    },
+    {
+      "query": "Expose a FastAPI APIRouter POST endpoint that maps domain railway results into 201 Created or 409 ProblemDetails",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-router-railway-status"
+    },
+    {
+      "query": "Yield a ReadOnly TypedDict from FastAPI lifespan so request.state provides typed database and HTTP clients",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "fastapi-trig-pos-lifespan-typeddict"
+    },
+    {
+      "query": "Configure SQLAlchemy 2.0 DeclarativeBase Mapped columns, lazy='raise' relationships, and selectinload eager queries in Python",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "fastapi-trig-neg-peer-persistence-orm",
+      "critical": true
+    },
+    {
+      "query": "Design frozen Pydantic v2 discriminated unions with @dataclass_transform, WrapValidator, and deep-validating PersistentSet",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "fastapi-trig-neg-peer-pydantic-adts"
+    },
+    {
+      "query": "Implement the canonical schema-walking public_validation_errors helper and railway Ok/Err monadic combinators in Python",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "fastapi-trig-neg-peer-errors-walker"
+    },
+    {
+      "query": "Write a zero-downtime Alembic migration using autocommit_block, CREATE INDEX CONCURRENTLY, and NOT VALID constraint checks",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "fastapi-trig-neg-peer-persistence-alembic",
+      "critical": true
+    },
+    {
+      "query": "Orchestrate a durable Taskiq or Temporal worker with a transactional outbox relay, IdempotencyKey claims, and SIGTERM drain",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "fastapi-trig-neg-peer-durable-jobs"
+    },
+    {
+      "query": "Review and deliver a severity-ranked verdict on our pull request diff across changed Python modules",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "fastapi-trig-neg-pr-diff-verdict"
+    },
+    {
+      "query": "Prevent PostgreSQL AB/BA transfer deadlocks in Python using SET LOCAL lock_timeout and sorted SELECT FOR UPDATE queries",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-peer-persistence-locks",
+      "critical": true
+    },
+    {
+      "query": "Enforce PostgreSQL multi-tenant row-level security with transaction-local set_config behind PgBouncer scram-sha-256 pools",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-peer-persistence-rls"
+    },
+    {
+      "query": "Build a frozen Pydantic v2 model hierarchy with FailFast sequences, StringConstraints, and cached module-level TypeAdapter",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-peer-adts-typeadapter"
+    },
+    {
+      "query": "Define closed DomainError sum types, OkEnvelope and ErrEnvelope wire records, and PEP 654 except* CancelledError handling",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-peer-errors-envelopes"
+    },
+    {
+      "query": "Process queued Celery and ARQ background commands with dead-letter routing and SoftTimeLimitExceeded handling",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-peer-jobs-celery",
+      "critical": true
+    },
+    {
+      "query": "Build a Typer CLI with LazyTyperGroup subcommands, Rich stderr tables, and deterministic sort_keys JSON on stdout",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-cli-typer"
+    },
+    {
+      "query": "Write a Hypothesis RuleBasedStateMachine with @precondition, consumes(), and mutmut 3.3 mutation checks in pytest",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-testing-stateful"
+    },
+    {
+      "query": "Configure ruff, mypy --strict, basedpyright, and 6 import-linter contracts inside pyproject.toml",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-quality-gates-toml"
+    },
+    {
+      "query": "Hash user passwords with argon2-cffi and seal raw API credentials inside SealedSecret with SecretUnsealKey",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "fastapi-trig-neg-security-argon2"
+    }
+  ]
+}

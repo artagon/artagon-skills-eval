@@ -1,0 +1,33 @@
+id: sec-redacted-literal-const-only
+language: Python
+severity: error
+message: "Pass only a single non-interpolated compile-time string literal to static_redacted_literal(); scrub dynamic strings through SecretVault.scrub()."
+note: "static_redacted_literal() bypasses runtime scrubbing and relies on compile-time constant provenance; variables, f-string interpolations, and string operators could leak unredacted inputs."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: static_redacted_literal($$$ARGS)
+    - pattern: $MOD.static_redacted_literal($$$ARGS)
+  not:
+    all:
+      - has:
+          field: arguments
+          has:
+            nthChild: 1
+            kind: string
+            not:
+              has:
+                kind: interpolation
+                stopBy: end
+      - not:
+          has:
+            field: arguments
+            has:
+              nthChild: 2
+              pattern: $EXTRA

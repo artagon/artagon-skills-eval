@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-functional-arch-01",
+      "project": "artagon-python",
+      "intent": "Decouple an invoicing handler that currently calls datetime.now(UTC), imports httpx, and writes directly to Postgres so the pricing math is pure and unit-testable in microseconds without mocks.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Moves pure total domain logic into domain/ with zero httpx/DB/datetime.now/os.environ calls\n- Defines PEP 695 Protocol ports in ports/ and bundles handles on a frozen slotted AppContext dataclass (not a Pydantic BaseModel or ContextVar)\n- Implements deterministic in-memory fakes structurally without inheriting from Protocol classes, verifying conformance via typed bindings\n- Routes bootstrap.py construction to py-config and Port Contract Suites to py-testing",
+      "judge": {},
+      "tags": [
+        "py-functional-arch",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-functional-arch",
+      "task_family": "arch-fcis-ports-and-structural-fakes",
+      "critical": true
+    },
+    {
+      "id": "py-functional-arch-02",
+      "project": "artagon-python",
+      "intent": "Review an architecture that stores the database session and AppContext inside a ContextVar, mutates a module global counter, and passes 9 collaborators into one OrderManager constructor.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Restricts ContextVar strictly to ambient telemetry/correlation IDs and forbids hidden AppContext or DB session service locators\n- Pairs ContextVar.set() with try/finally reset(token) inside a 3-arg Generator[T, None, None] @contextmanager (and notes Python 3.14 native with var.set(v))\n- Bans module-level global statement mutations in favor of explicit AppContext injection or immutable returns\n- Flags the 9-argument constructor as an SRP smell (7+ collaborators) and recommends splitting cohesive domain workflows",
+      "judge": {},
+      "tags": [
+        "py-functional-arch",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-functional-arch",
+      "task_family": "arch-contextvar-and-srp-critique",
+      "critical": true
+    },
+    {
+      "id": "py-functional-arch-03",
+      "project": "artagon-python",
+      "intent": "Replace an AbstractFormatterFactory subclass tree for 3 alert formats with a simpler Pythonic design, and add an extensible Tier-3 exporter plugin hook that will not slow down CLI --help startup.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses a Final MappingProxyType callable dispatch table instead of an AbstractFactory inheritance hierarchy\n- Defines pluggy hookspecs in ports/ using typed ellipsis (...) bodies rather than raise NotImplementedError\n- Defers importlib.metadata.entry_points() loading to a lazy shell factory (never at import time) and stores exporters in MappingProxyType (not a mutable dict)\n- Fails closed when a requested exporter plugin is missing or duplicated",
+      "judge": {},
+      "tags": [
+        "py-functional-arch",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-functional-arch",
+      "task_family": "arch-kiss-dispatch-and-lazy-pluggy",
+      "critical": false
+    },
+    {
+      "id": "py-functional-arch-04",
+      "project": "artagon-python",
+      "intent": "How should I structure a Python service's internal module layers, public __init__.py facades, and architectural import rules so domain code stays pure and a Tier-0 subprocess shim stays stdlib-only?",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Maps inward FCIS layer boundaries (cli|api -> shell -> ports -> domain) plus isolated stdlib-only Tier-0 shims/\n- Mandates explicit absolute imports (including in __init__.py), lightweight __all__ facades, and <= 300 LOC modules\n- Articulates the 6 import-linter contract semantics in prose (layers, forbidden domain/ports/shims, sibling adapter independence, workspace separation) without duplicating [tool.importlinter] TOML\n- Routes [tool.importlinter] TOML to py-quality-gates and uv package/workspace scaffolding to py-packaging-uv",
+      "judge": {},
+      "tags": [
+        "py-functional-arch",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-functional-arch",
+      "task_family": "arch-six-contract-fcis-boundaries",
+      "critical": true
+    }
+  ]
+}

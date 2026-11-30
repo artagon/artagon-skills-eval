@@ -1,0 +1,29 @@
+id: err-no-flat-err-literal-match
+valid:
+  - |
+    match res:
+        case Err(error=err):
+            match err:
+                case "timeout":
+                    return "retry"
+  - |
+    match expr:
+        case LitExpr(value="hello"):
+            return 1
+  - |
+    match res:
+        case Ok(value=200):
+            return "ok"
+invalid:
+  - |
+    match res:
+        case Err(error="timeout"):
+            return "retry"
+  - |
+    match res:
+        case Error("corrupt"):
+            return "bad"
+  - |
+    match res:
+        case Err(error=404):
+            return "missing"

@@ -1,0 +1,26 @@
+id: types-no-legacy-typevar-or-typealias
+language: Python
+severity: error
+message: "Use PEP 695 inline type parameters ([T], [**P], [*Ts]) and 'type Name = ...' aliases instead of legacy TypeVar/ParamSpec/TypeVarTuple/Generic/TypeAlias."
+note: "PEP 695 infers variance automatically, supports lazy recursive evaluation without string forward references, and removes module-level TypeVar clutter."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        regex: '^(?:typing\.)?(?:TypeVar|ParamSpec|TypeVarTuple)$'
+    - kind: subscript
+      has:
+        field: value
+        regex: '^(?:typing\.)?Generic$'
+    - pattern:
+        context: "X: TypeAlias = int"
+        selector: type
+    - pattern:
+        context: "X: typing.TypeAlias = int"
+        selector: type

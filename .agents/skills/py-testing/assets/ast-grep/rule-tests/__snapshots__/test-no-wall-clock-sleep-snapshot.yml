@@ -1,0 +1,20 @@
+id: test-no-wall-clock-sleep
+snapshots:
+  "async def test_anyio_wall_sleep() -> None:\n    await anyio.sleep(0.25)\n":
+    labels:
+    - source: anyio.sleep(0.25)
+      style: primary
+      start: 53
+      end: 70
+  "async def test_async_wall_sleep() -> None:\n    await asyncio.sleep(1)\n":
+    labels:
+    - source: asyncio.sleep(1)
+      style: primary
+      start: 53
+      end: 69
+  "def test_sync_sleep() -> None:\n    time.sleep(0.5)\n":
+    labels:
+    - source: time.sleep(0.5)
+      style: primary
+      start: 35
+      end: 50

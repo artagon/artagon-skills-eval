@@ -1,0 +1,56 @@
+id: gate-no-legacy-stop-hook-approve
+snapshots:
+  "json.dump({\"decision\": \"approve\"}, sys.stdout)\n":
+    labels:
+    - source: "{\"decision\": \"approve\"}"
+      style: primary
+      start: 10
+      end: 33
+    - source: "\"decision\""
+      style: secondary
+      start: 11
+      end: 21
+    - source: "\"approve\""
+      style: secondary
+      start: 23
+      end: 32
+    - source: "\"decision\": \"approve\""
+      style: secondary
+      start: 11
+      end: 32
+  "payload = {\"decision\": \"stop\"}\n":
+    labels:
+    - source: "{\"decision\": \"stop\"}"
+      style: primary
+      start: 10
+      end: 30
+    - source: "\"decision\""
+      style: secondary
+      start: 11
+      end: 21
+    - source: "\"stop\""
+      style: secondary
+      start: 23
+      end: 29
+    - source: "\"decision\": \"stop\""
+      style: secondary
+      start: 11
+      end: 29
+  "print(json.dumps({\"decision\": \"approve\", \"reason\": \"clean\"}))\n":
+    labels:
+    - source: "{\"decision\": \"approve\", \"reason\": \"clean\"}"
+      style: primary
+      start: 17
+      end: 59
+    - source: "\"decision\""
+      style: secondary
+      start: 18
+      end: 28
+    - source: "\"approve\""
+      style: secondary
+      start: 30
+      end: 39
+    - source: "\"decision\": \"approve\""
+      style: secondary
+      start: 18
+      end: 39

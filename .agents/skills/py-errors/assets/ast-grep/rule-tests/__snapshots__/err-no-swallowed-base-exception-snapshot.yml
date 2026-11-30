@@ -1,0 +1,183 @@
+id: err-no-swallowed-base-exception
+snapshots:
+  "def bad_break_before_raise(items: list[int], flag: bool) -> None:\n    for item in items:\n        try:\n            work(item)\n        except BaseException:\n            if flag:\n                break\n            raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+                    if flag:
+                        break
+                    raise
+      style: primary
+      start: 133
+      end: 215
+    - source: BaseException
+      style: secondary
+      start: 140
+      end: 153
+  "def bad_conditional_return_before_raise(flag: bool) -> None:\n    try:\n        work()\n    except BaseException:\n        if flag:\n            return\n        raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+                if flag:
+                    return
+                raise
+      style: primary
+      start: 89
+      end: 160
+    - source: BaseException
+      style: secondary
+      start: 96
+      end: 109
+  "def bad_continue_before_raise(items: list[int], flag: bool) -> None:\n    for item in items:\n        try:\n            work(item)\n        except BaseException:\n            if flag:\n                continue\n            raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+                    if flag:
+                        continue
+                    raise
+      style: primary
+      start: 136
+      end: 221
+    - source: BaseException
+      style: secondary
+      start: 143
+      end: 156
+  "def bad_inner_loop_else_break(items: list[int]) -> None:\n    for item in items:\n        try:\n            work(item)\n        except BaseException:\n            for _ in ():\n                pass\n            else:\n                break\n            raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+                    for _ in ():
+                        pass
+                    else:
+                        break
+                    raise
+      style: primary
+      start: 124
+      end: 249
+    - source: BaseException
+      style: secondary
+      start: 131
+      end: 144
+  "def bad_inner_while_else_continue(items: list[int]) -> None:\n    for item in items:\n        try:\n            work(item)\n        except BaseException:\n            while False:\n                pass\n            else:\n                continue\n            raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+                    while False:
+                        pass
+                    else:
+                        continue
+                    raise
+      style: primary
+      start: 128
+      end: 256
+    - source: BaseException
+      style: secondary
+      start: 135
+      end: 148
+  "def bad_same_try_finally_break(items: list[int]) -> None:\n    for item in items:\n        try:\n            work(item)\n        except BaseException:\n            raise\n        finally:\n            break\n":
+    labels:
+    - source: |-
+        except BaseException:
+                    raise
+      style: primary
+      start: 125
+      end: 164
+    - source: BaseException
+      style: secondary
+      start: 132
+      end: 145
+  "def bad_same_try_finally_return() -> int:\n    try:\n        raise KeyboardInterrupt()\n    except BaseException:\n        raise\n    finally:\n        return 42\n":
+    labels:
+    - source: |-
+        except BaseException:
+                raise
+      style: primary
+      start: 89
+      end: 124
+    - source: BaseException
+      style: secondary
+      start: 96
+      end: 109
+  "def bad_unconditional_return_before_raise() -> None:\n    try:\n        work()\n    except BaseException:\n        return\n        raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+                return
+                raise
+      style: primary
+      start: 81
+      end: 131
+    - source: BaseException
+      style: secondary
+      start: 88
+      end: 101
+  "try:\n    await work()\nexcept asyncio.CancelledError:\n    if propagate:\n        raise\n":
+    labels:
+    - source: |-
+        except asyncio.CancelledError:
+            if propagate:
+                raise
+      style: primary
+      start: 22
+      end: 84
+    - source: asyncio.CancelledError
+      style: secondary
+      start: 29
+      end: 51
+  "try:\n    await work()\nexcept asyncio.CancelledError:\n    return None\n":
+    labels:
+    - source: |-
+        except asyncio.CancelledError:
+            return None
+      style: primary
+      start: 22
+      end: 68
+    - source: asyncio.CancelledError
+      style: secondary
+      start: 29
+      end: 51
+  "try:\n    run_loop()\nexcept KeyboardInterrupt:\n    return 0\n":
+    labels:
+    - source: |-
+        except KeyboardInterrupt:
+            return 0
+      style: primary
+      start: 20
+      end: 58
+    - source: KeyboardInterrupt
+      style: secondary
+      start: 27
+      end: 44
+  "try:\n    work()\nexcept BaseException as exc:\n    logger.error(\"failed\", exc=exc)\n":
+    labels:
+    - source: |-
+        except BaseException as exc:
+            logger.error("failed", exc=exc)
+      style: primary
+      start: 16
+      end: 80
+    - source: BaseException as exc
+      style: secondary
+      start: 23
+      end: 43
+  "try:\n    work()\nexcept BaseException:\n    if should_reraise:\n        raise\n":
+    labels:
+    - source: |-
+        except BaseException:
+            if should_reraise:
+                raise
+      style: primary
+      start: 16
+      end: 74
+    - source: BaseException
+      style: secondary
+      start: 23
+      end: 36
+  "try:\n    work()\nexcept:\n    pass\n":
+    labels:
+    - source: |-
+        except:
+            pass
+      style: primary
+      start: 16
+      end: 32

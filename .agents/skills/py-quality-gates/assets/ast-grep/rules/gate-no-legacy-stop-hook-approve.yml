@@ -1,0 +1,26 @@
+id: gate-no-legacy-stop-hook-approve
+language: Python
+severity: error
+message: 'Do not emit legacy {"decision": "approve"} or invalid {"decision": "stop"} in Claude Code Stop hooks; emit empty stdout (exit 0) on pass and {"decision": "block", "reason": ...} on failure.'
+note: "Modern Claude Code Stop hooks define only decision='block' and allow stopping by exiting 0 with empty stdout."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: dictionary
+  has:
+    kind: pair
+    stopBy: neighbor
+    all:
+      - has:
+          field: key
+          kind: string
+          regex: '^["'']decision["'']$'
+      - has:
+          field: value
+          kind: string
+          regex: '^["''](?:approve|stop)["'']$'

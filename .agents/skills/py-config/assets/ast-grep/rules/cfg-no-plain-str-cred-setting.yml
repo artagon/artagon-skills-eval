@@ -1,0 +1,35 @@
+id: cfg-no-plain-str-cred-setting
+language: Python
+severity: error
+message: "Do not declare credential fields as plain str on BaseSettings; wrap credentials in SealedSecret or SecretStr."
+note: "Plain str credential fields on BaseSettings leak raw values via repr(), str(), and model_dump(). Public identifiers such as api_key_id or page_token remain unaffected."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: assignment
+  inside:
+    kind: expression_statement
+    stopBy: neighbor
+    inside:
+      kind: block
+      stopBy: neighbor
+      inside:
+        kind: class_definition
+        stopBy: neighbor
+        has:
+          field: superclasses
+          has:
+            regex: '\bBaseSettings\b'
+            stopBy: end
+  all:
+    - has:
+        field: left
+        regex: '^(?:.*_)?(?:password|passwd|secret|signing_key|private_key|api_key|access_token|refresh_token|client_secret|auth_token|bearer_token|webhook_secret)$'
+    - has:
+        field: type
+        regex: '^(?:str(?:\s*\|\s*None)?|None\s*\|\s*str|(?:typing\.)?Optional\[str\])$'

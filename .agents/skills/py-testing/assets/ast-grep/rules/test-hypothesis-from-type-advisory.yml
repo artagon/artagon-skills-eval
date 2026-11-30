@@ -1,0 +1,124 @@
+id: test-hypothesis-from-type-advisory
+language: Python
+severity: warning
+message: "Avoid unregistered st.from_type() on domain models; register a type strategy for the exact target type with st.register_type_strategy(T, ...) or use @st.composite / st.builds()."
+note: "Advisory warning: st.from_type(T) ignores cross-field Pydantic validators and fails on MappingProxyType unless T itself is registered via st.register_type_strategy(T, ...) before eager module-level use, at module scope for deferred function bodies, or earlier in the same block."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-register-type-strategy:
+    any:
+      - pattern: st.register_type_strategy($T, $$$)
+      - pattern: strategies.register_type_strategy($T, $$$)
+      - pattern: register_type_strategy($T, $$$)
+  is-eager-helper-call-before-reg:
+    all:
+      - precedes:
+          kind: expression_statement
+          stopBy: end
+          has:
+            stopBy: neighbor
+            matches: is-register-type-strategy
+      - not:
+          follows:
+            kind: expression_statement
+            stopBy: end
+            has:
+              stopBy: neighbor
+              matches: is-register-type-strategy
+      - has:
+          stopBy:
+            any:
+              - kind: lambda
+              - kind: block
+                inside:
+                  field: body
+                  kind: function_definition
+                  stopBy: neighbor
+          kind: call
+          has:
+            field: function
+            any:
+              - kind: identifier
+                pattern: $HELPER
+              - kind: parenthesized_expression
+                has:
+                  stopBy:
+                    not:
+                      kind: parenthesized_expression
+                  kind: identifier
+                  pattern: $HELPER
+rule:
+  all:
+    - any:
+        - pattern: st.from_type($T)
+        - pattern: strategies.from_type($T)
+    - not:
+        any:
+          - inside:
+              stopBy: end
+              inside:
+                kind: module
+                stopBy: neighbor
+              follows:
+                kind: expression_statement
+                stopBy: end
+                has:
+                  stopBy: neighbor
+                  matches: is-register-type-strategy
+          - all:
+              - inside:
+                  field: body
+                  kind: function_definition
+                  stopBy: end
+              - inside:
+                  kind: module
+                  stopBy: end
+                  has:
+                    kind: expression_statement
+                    stopBy: neighbor
+                    has:
+                      stopBy: neighbor
+                      matches: is-register-type-strategy
+              - not:
+                  inside:
+                    field: body
+                    kind: function_definition
+                    stopBy: end
+                    all:
+                      - has:
+                          field: name
+                          pattern: $HELPER
+                      - any:
+                          - all:
+                              - inside:
+                                  kind: module
+                                  stopBy: neighbor
+                              - precedes:
+                                  stopBy: end
+                                  matches: is-eager-helper-call-before-reg
+                          - inside:
+                              kind: decorated_definition
+                              stopBy: neighbor
+                              all:
+                                - inside:
+                                    kind: module
+                                    stopBy: neighbor
+                                - precedes:
+                                    stopBy: end
+                                    matches: is-eager-helper-call-before-reg
+          - inside:
+              stopBy:
+                kind: function_definition
+              inside:
+                kind: block
+                stopBy: neighbor
+              follows:
+                kind: expression_statement
+                stopBy: end
+                has:
+                  stopBy: neighbor
+                  matches: is-register-type-strategy

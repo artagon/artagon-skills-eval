@@ -1,0 +1,46 @@
+id: perf-no-quadratic-str-concat-in-loop
+language: Python
+severity: warning
+message: "Avoid quadratic '+=' string or bytes concatenation inside loops; append chunks to a list and call ''.join(...) or b''.join(...)."
+note: "Repeated '+=' on str or bytes inside a loop reallocates and copies buffers on repeated growth steps (degrading to O(N^2) when references alias or buffers grow large). Collect chunks in list[str] / list[bytes] and join once in O(N)."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: augmented_assignment
+  pattern: $BUF += $RHS
+  inside:
+    any:
+      - kind: for_statement
+      - kind: while_statement
+    stopBy:
+      kind: function_definition
+  any:
+    - has:
+        field: right
+        any:
+          - kind: string
+          - kind: concatenated_string
+          - pattern: str($$$ARGS)
+          - pattern: $OBJ.decode($$$ARGS)
+          - pattern: $OBJ.encode($$$ARGS)
+    - inside:
+        kind: block
+        stopBy:
+          kind: function_definition
+        has:
+          kind: expression_statement
+          stopBy: neighbor
+          has:
+            kind: assignment
+            all:
+              - has:
+                  field: left
+                  pattern: $BUF
+              - has:
+                  field: right
+                  kind: string

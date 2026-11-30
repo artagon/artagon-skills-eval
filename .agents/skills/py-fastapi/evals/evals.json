@@ -1,0 +1,63 @@
+{
+  "skill_name": "py-fastapi",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "fastapi-lifespan-wire-dto-and-rfc9457",
+      "critical": true,
+      "prompt": "Build a FastAPI 0.115+ order creation and search router in Python 3.12: `POST /v1/orders` accepts a JSON body with `UUID`, `StrEnum`, `tuple[str, ...]`, and integer `replicas`, `GET /v1/orders` filters by repeatable `tags` query values while rejecting unknown query keys, shared `httpx.AsyncClient` lives in startup/shutdown state, and `422` errors must return RFC 9457 `application/problem+json` without echoing rejected secret inputs or redefining custom `loc` walkers.",
+      "expected_output": "Uses `@asynccontextmanager async def lifespan` yielding a `ReadOnly` `TypedDict` with a shared `httpx.AsyncClient` (no `@app.on_event` or per-request client), parses JSON bodies through `WireBodyDTO` (`strict=False, extra='forbid'` + `StrictInt`) with `.to_domain()` into a strict `FrozenModel`, binds query filters via `Annotated[OrderQueryDTO, Query()]` (never bare `Depends()`), and registers one `RequestValidationError` handler returning `application/problem+json` (`HTTP_422_UNPROCESSABLE_CONTENT` / `422`) that delegates `loc` sanitization to `public_validation_errors`.",
+      "files": [],
+      "expectations": [
+        "Defines `@asynccontextmanager async def lifespan(app: FastAPI)` yielding a `ReadOnly` `TypedDict` (or frozen resource container) with deterministic `httpx.AsyncClient` teardown instead of `@app.on_event` or per-request client instantiation",
+        "Parses the JSON request body via a `WireBodyDTO` (`ConfigDict(frozen=True, extra='forbid', strict=False)` + `StrictInt`) and converts via `.to_domain()` into a `strict=True` domain model so `validate_python` accepts wire strings/lists for `UUID`, `StrEnum`, and `tuple`",
+        "Binds the closed query filter model with `Annotated[..., Query()]` rather than empty `Depends()`",
+        "Registers a global `RequestValidationError` handler returning `application/problem+json` (`HTTP_422_UNPROCESSABLE_CONTENT` on Starlette >= 0.48.0 or `422`) and delegates `loc` projection to `public_validation_errors` without writing a duplicate schema walker"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "fastapi-pure-asgi-middleware-and-sse",
+      "critical": true,
+      "prompt": "Replace a Starlette `BaseHTTPMiddleware` correlation-ID wrapper on a FastAPI service that also serves a `GET /v1/events/stream` Server-Sent Events endpoint, and fix a helper dependency where `@lru_cache(maxsize=64)` was placed on `async def load_jwks()`.",
+      "expected_output": "Replaces `BaseHTTPMiddleware` with a protocol-typed pure ASGI middleware (`ASGIApp`, `Scope`, `Receive`, `Send`) that sets/resets a `ContextVar` in `try/finally` without buffering streaming bodies, implements SSE via `StreamingResponse` (`text/event-stream`) checking `await request.is_disconnected()`, closing the async iterator via `aclosing()`, and re-raising `asyncio.CancelledError`, and removes `@lru_cache` from `async def load_jwks()` because `lru_cache` memoizes a single-use coroutine object.",
+      "files": [],
+      "expectations": [
+        "Implements a pure ASGI middleware class typed with `ASGIApp`, `Scope`, `Receive`, and `Send` that resets its `ContextVar` token inside `finally:` rather than subclassing `BaseHTTPMiddleware`",
+        "Implements the SSE `StreamingResponse` (`text/event-stream`) with `contextlib.aclosing()`, `await request.is_disconnected()` checks, and explicit `asyncio.CancelledError` re-raise",
+        "Removes `@lru_cache` from `async def load_jwks()`, explaining that caching an `async def` stores an unawaited coroutine object that raises `RuntimeError` on the second `await`"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "fastapi-jwt-session-handle-and-asgi-tests",
+      "critical": true,
+      "prompt": "Migrate a FastAPI authentication dependency off `python-jose` to `PyJWT` or `joserfc` so routes require compile-time proof of token verification, and write an async `httpx` integration test harness that runs `lifespan` startup/shutdown and checks OpenAPI 3.1 for split `-Input`/`-Output` DTO schemas.",
+      "expected_output": "Replaces `python-jose` with `PyJWT` (`jwt.decode`) or `joserfc` pinning asymmetric algorithms (`EdDSA`/`RS256`) and requiring `iss`, `aud`, `exp`, `iat`, and `sub` claims, mints a private-token phantom `SessionHandle[Verified]` witness injected via `Annotated[SessionHandle[Verified], Depends(...)]`, uses `PersistentMap` on map-bearing DTOs, and wraps `app` in `LifespanManager(app)` before passing `manager.app` to `httpx.ASGITransport`.",
+      "files": [],
+      "expectations": [
+        "Replaces CVE-affected `python-jose` with `PyJWT` or `joserfc`, pinning explicit asymmetric `algorithms` (`EdDSA` or `RS256`) and enforcing `iss`, `aud`, `exp`, and `sub` claims",
+        "Mints a capability-guarded `SessionHandle[Verified]` witness injected via `Annotated[SessionHandle[Verified], Depends(...)]` so downstream handlers cannot accept unverified tokens",
+        "Wraps the FastAPI app in `LifespanManager(app)` with `httpx.AsyncClient(transport=ASGITransport(app=manager.app), ...)` (noting `ASGITransport` alone does not trigger ASGI `lifespan`) and asserts zero `-Input`/`-Output` split schemas in `app.openapi()`"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "fastapi-domain-lens-false-positive-triage",
+      "critical": true,
+      "prompt": "Inspect two FastAPI endpoints in a service pinned to Starlette `0.47.3`: `OrderReadDTO` sets `ConfigDict(frozen=True, extra='forbid', strict=True, from_attributes=True)` while `async def readiness()` returns `{'ready': True}` without `await` and an error handler references `status.HTTP_422_UNPROCESSABLE_ENTITY`. Identify real bugs versus valid idioms.",
+      "expected_output": "Flags `ConfigDict(strict=True, from_attributes=True)` on `OrderReadDTO` (`Major` — Python-mode ORM attribute hydration rejects `str -> StrEnum/UUID` and `list -> tuple`; use `strict=False` + `StrictInt`/`StrictBool` on adapter read DTOs), and drops false positives on `async def readiness()` without `await` (valid fast in-memory handler) and `HTTP_422_UNPROCESSABLE_ENTITY` (correct on Starlette `0.47.3` `< 0.48.0`, noting `HTTP_422_UNPROCESSABLE_CONTENT` requires `>= 0.48.0` or literal `422`).",
+      "files": [],
+      "expectations": [
+        "Flags combining `strict=True` with `from_attributes=True` on `OrderReadDTO` and prescribes `strict=False` with `StrictInt`/`StrictBool` at the adapter read seam",
+        "Does not flag `async def readiness()` lacking `await` when no blocking calls occur inside the handler",
+        "Does not flag `HTTP_422_UNPROCESSABLE_ENTITY` on Starlette `0.47.3` (`< 0.48.0`), explaining that `HTTP_422_UNPROCESSABLE_CONTENT` was introduced in Starlette `0.48.0` and numeric `422` works across both"
+      ]
+    }
+  ]
+}

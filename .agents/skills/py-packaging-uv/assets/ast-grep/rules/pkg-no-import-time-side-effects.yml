@@ -1,0 +1,42 @@
+id: pkg-no-import-time-side-effects
+language: Python
+severity: error
+message: "Do not execute dotenv, logging.basicConfig, entry_points, DB engine, HTTP client, or *Settings() construction at module import time; move inside a lazy factory or lifespan."
+note: "Import-time I/O and settings instantiation break pytest collection without env vars and violate <100 ms CLI --help startup budgets."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: load_dotenv($$$)
+    - pattern: dotenv.load_dotenv($$$)
+    - pattern: logging.basicConfig($$$)
+    - pattern: entry_points($$$)
+    - pattern: importlib.metadata.entry_points($$$)
+    - pattern: create_engine($$$)
+    - pattern: sqlalchemy.create_engine($$$)
+    - pattern: create_async_engine($$$)
+    - pattern: httpx.Client($$$)
+    - pattern: httpx.AsyncClient($$$)
+    - kind: call
+      has:
+        field: function
+        kind: identifier
+        regex: '^[A-Z][A-Za-z0-9_]*Settings$'
+  not:
+    inside:
+      stopBy: end
+      any:
+        - kind: function_definition
+        - kind: class_definition
+        - kind: lambda
+        - kind: if_statement
+          has:
+            field: condition
+            any:
+              - pattern: __name__ == "__main__"
+              - pattern: "__name__ == '__main__'"

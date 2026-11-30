@@ -1,0 +1,38 @@
+id: craft-no-control-flow-in-finally
+snapshots:
+  "def swallow() -> int:\n    try:\n        raise RuntimeError(\"boom\")\n    finally:\n        return -1\n":
+    labels:
+    - source: return -1
+      style: primary
+      start: 87
+      end: 96
+    - source: |-
+        finally:
+                return -1
+      style: secondary
+      start: 70
+      end: 96
+  "for item in items:\n    try:\n        process(item)\n    finally:\n        break\n":
+    labels:
+    - source: break
+      style: primary
+      start: 71
+      end: 76
+    - source: |-
+        finally:
+                break
+      style: secondary
+      start: 54
+      end: 76
+  "for item in items:\n    try:\n        process(item)\n    finally:\n        continue\n":
+    labels:
+    - source: continue
+      style: primary
+      start: 71
+      end: 79
+    - source: |-
+        finally:
+                continue
+      style: secondary
+      start: 54
+      end: 79

@@ -1,0 +1,31 @@
+id: test-no-unconditional-skip
+valid:
+  - |
+    @pytest.mark.xfail(reason="Upstream issue #412", strict=True)
+    def test_known_edge_case() -> None:
+        assert compute(0) == 1
+  - |
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX O_NOFOLLOW only")
+    def test_dir_fd_confinement() -> None:
+        assert check_path("safe.txt") is True
+  - |
+    @pytest.mark.parametrize(
+        "val",
+        [pytest.param("bad", marks=pytest.mark.xfail(reason="Issue #9", strict=True))],
+    )
+    def test_param_xfail(val: str) -> None:
+        assert val == "ok"
+invalid:
+  - |
+    @pytest.mark.skip
+    def test_bare_skip() -> None:
+        assert compute(1) == 2
+  - |
+    @pytest.mark.skip(reason="flaky on CI")
+    def test_called_skip() -> None:
+        assert compute(1) == 2
+  - |
+    def test_runtime_skip() -> None:
+        pytest.skip("not implemented yet")
+  - |
+    opt_pkg = pytest.importorskip("optional_dep")

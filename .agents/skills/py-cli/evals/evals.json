@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-cli",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "cli-dual-channel-json-and-sigpipe",
+      "critical": true,
+      "prompt": "Build a Python 3.12 Typer and Rich CLI subcommand `validate` supporting `--format text|json|jsonl` that writes machine-readable envelopes to stdout without Rich wrapping or ANSI corruption, prints human diagnostics with untrusted paths safely on stderr, handles `head -n 1` downstream pipe closure with exit code 141, and guards a `--fix` confirmation prompt in non-interactive CI.",
+      "expected_output": "Configures typer.Typer(add_completion=False, no_args_is_help=True), writes deterministic json.dumps(..., indent=2, sort_keys=True) and compact NDJSON directly via sys.stdout.write bypassing Rich Console, catches BrokenPipeError redirecting stdout to os.devnull and exiting 141, routes human errors to Console(stderr=True, highlight=False) using markup=False or rich.markup.escape(), checks --yes and sys.stdin.isatty() before typer.confirm(), and exposes main(argv: Sequence[str] | None = None) -> int.",
+      "files": [],
+      "expectations": [
+        "Sets add_completion=False and no_args_is_help=True on typer.Typer and exposes main(argv: Sequence[str] | None = None) -> int",
+        "Emits JSON (indent=2, sort_keys=True) and NDJSON (separators=(',', ':')) directly via sys.stdout.write without Rich Console or print_json",
+        "Catches BrokenPipeError, redirects stdout fd to os.devnull, and exits with 128 + signal.SIGPIPE (141)",
+        "Uses Console(stderr=True, highlight=False) with markup=False or escape() for untrusted text and guards typer.confirm() with --yes plus sys.stdin.isatty()"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "cli-lazy-typer-group-and-unavailable-extra",
+      "critical": true,
+      "prompt": "Refactor a multi-group Python CLI whose `--help` takes 420 ms because importing the root app eagerly loads heavy optional adapters, ensure zero `Any` annotations on the lazy command loader, keep `@root_app.callback()` global options working, and return BSD sysexits 69 when an optional extra is not installed.",
+      "expected_output": "Implements a zero-Any click.Group subclass LazyTyperGroup wired via typer.Typer(cls=LazyTyperGroup, add_completion=False, no_args_is_help=True) preserving @root_app.callback() ctx.obj injection, defers heavy sub-app imports inside importlib.import_module on command resolution, catches ModuleNotFoundError for optional extras to emit an actionable install hint and exit EX_UNAVAILABLE = 69, and verifies sys.modules import isolation with Click 8.2+ CliRunner().",
+      "files": [],
+      "expectations": [
+        "Defines LazyTyperGroup(click.Group) without explicit Any annotations while preserving @root_app.callback() execution and ctx.obj state",
+        "Loads registered sub-apps lazily via importlib.import_module only when invoked or inspected",
+        "Maps missing optional feature dependencies to ExitCode.UNAVAILABLE = 69 instead of dumping an unhandled ImportError traceback",
+        "Tests --help latency/isolation with Click 8.2+ CliRunner() without passing the removed mix_stderr keyword"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "cli-tier0-stdlib-shim-and-descriptor",
+      "critical": true,
+      "prompt": "Author a Tier-0 `<50 ms` Python hook shim executable under `python3 -I -S -B` with zero third-party imports (no Typer, Rich, Pydantic, or msgspec) that parses `--format text|json|jsonl` with stdlib `argparse`, declares a frozen `HotPathShimDescriptor` documenting why the hot-path exemption exists, and handles SIGPIPE cleanly.",
+      "expected_output": "Uses stdlib argparse.ArgumentParser, IntEnum ExitCode, and StrEnum OutputFormat only (zero third-party imports including zero msgspec), defines a @dataclass(frozen=True, slots=True, kw_only=True) HotPathShimDescriptor with shim_id, p99_budget_ms <= 50, isolated_flags=('-I', '-S', '-B'), owner, and rationale, writes raw json.dumps to sys.stdout with BrokenPipeError -> 141 handling, and routes diagnostics to sys.stderr.",
+      "files": [],
+      "expectations": [
+        "Uses pure Python stdlib only (argparse, json, sys, os, signal, dataclasses, enum) with zero third-party dependencies and zero msgspec",
+        "Defines frozen slotted HotPathShimDescriptor validating p99_budget_ms <= 50 and non-empty owner/rationale",
+        "Separates deterministic stdout JSON/NDJSON from stderr diagnostics and maps BrokenPipeError to exit code 141",
+        "Notes that non-CLI Tier-0 stdlib utility modules omit argparse"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "cli-clirunner-five-contract-suite",
+      "critical": true,
+      "prompt": "Write a comprehensive Click 8.2+ `CliRunner` test suite for a dual-channel Typer CLI verifying `FORCE_COLOR=1` and `NO_COLOR=1` JSON parseability on long path strings (>120 chars), stdout/stderr channel separation on validation errors, non-TTY prompt refusal, and subcommand import isolation.",
+      "expected_output": "Uses typer.testing.CliRunner() without mix_stderr, asserts json.loads(result.stdout) succeeds on >120-char strings under both FORCE_COLOR='1' and NO_COLOR='1' with result.stderr == '', verifies text-mode errors write to result.stderr while JSON-mode errors emit structured JSON on result.stdout with matching non-zero exit_code, tests non-TTY confirmation exit without --yes, and checks heavy adapter modules stay absent from sys.modules during --help.",
+      "files": [],
+      "expectations": [
+        "Instantiates CliRunner() without the removed Click 8.2+ mix_stderr parameter",
+        "Verifies json.loads(result.stdout) round-trips >120-character values under both FORCE_COLOR=1 and NO_COLOR=1 without line-wrap corruption",
+        "Verifies stdout/stderr channel separation across text and json failure modes plus non-zero exit codes",
+        "Asserts non-interactive prompt safety and sys.modules lazy import isolation on --help"
+      ]
+    }
+  ]
+}

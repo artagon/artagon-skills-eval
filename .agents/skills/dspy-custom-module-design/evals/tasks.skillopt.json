@@ -1,0 +1,80 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-dspy",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "dspy-custom-module-design-01",
+      "project": "artagon-dspy",
+      "intent": "Design a reusable custom `dspy.Module` called `CachedEntityExtractor` with a bounded FIFO in-memory cache (`max_cache_size=128`), defensive empty-input handling that never crashes `Evaluate`, and full compatibility with DSPy optimizers.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Calls `super().__init__()` and assigns sub-predictors on `self` during `__init__` so `.named_predictors()` and teleprompters find them\n- Handles empty or malformed input inside `forward()` by returning a well-formed default `dspy.Prediction` rather than raising an unhandled exception\n- Implements bounded FIFO eviction (`max_cache_size=128`) so repeated queries reuse `dspy.Prediction` results without unbounded memory growth\n- Invokes sub-modules via `self.predictor(...)` rather than `.forward(...)` so DSPy trace hooks remain active",
+      "judge": {},
+      "tags": [
+        "dspy-custom-module-design",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-custom-module-design"
+    },
+    {
+      "id": "dspy-custom-module-design-02",
+      "project": "artagon-dspy",
+      "intent": "Explain how to save and reload a compiled custom `dspy.Module` in DSPy 3.5.0 across three scenarios: standard JSON state deployment, whole-program archival, and reloading trusted custom LM engine state.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Recommends state-only `module.save('...json')` paired with `MyModule().load('...json')` as the default safe production persistence pattern\n- Contrasts `save_program=True` directory serialization loaded via `dspy.load(..., allow_pickle=True)` and warns about pickle code-execution risk on untrusted files\n- Documents `allow_unsafe_lm_state=True` for cases where trusted custom LM engine state is intentionally persisted/restored\n- Verifies that calling the reloaded module produces identical predictor instructions and demos",
+      "judge": {},
+      "tags": [
+        "dspy-custom-module-design",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-custom-module-design"
+    },
+    {
+      "id": "dspy-custom-module-design-03",
+      "project": "artagon-dspy",
+      "intent": "Audit a custom `dspy.Module` whose author creates `dspy.ChainOfThought('text -> summary')` inside `forward()`, mutates a shared list stored on the class definition, and returns a raw Python `dict` instead of `dspy.Prediction`.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Flags instantiating `dspy.ChainOfThought` inside `forward()` because teleprompters cannot discover or persist dynamically created predictors\n- Moves mutable class-level state into `__init__` instance attributes (and notes thread safety under `Evaluate(num_threads=...)`)\n- Replaces the raw `dict` return with `dspy.Prediction(...)` so DSPy metrics, traces, and downstream modules access attributes consistently\n- Ensures `super().__init__()` is called first in `__init__`",
+      "judge": {},
+      "tags": [
+        "dspy-custom-module-design",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-custom-module-design"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+id: adts-no-open-or-arbitrary-config
+language: Python
+severity: error
+message: 'Domain ConfigDict must not enable arbitrary_types_allowed=True or extra="allow"/"ignore"; keep domain ADTs closed with extra="forbid".'
+note: 'arbitrary_types_allowed=True crashes JSON Schema / OpenAPI on bare MappingProxyType and leaks runtime handles; extra="allow"/"ignore" accepts unknown keys.'
+files:
+  - "**/domain/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: keyword_argument
+  inside:
+    kind: argument_list
+    stopBy: neighbor
+    inside:
+      pattern: ConfigDict($$$CFG)
+      stopBy: neighbor
+  any:
+    - all:
+        - has:
+            field: name
+            regex: '^arbitrary_types_allowed$'
+        - has:
+            field: value
+            pattern: "True"
+    - all:
+        - has:
+            field: name
+            regex: '^extra$'
+        - has:
+            field: value
+            kind: string
+            regex: '^["''](?:allow|ignore)["'']$'

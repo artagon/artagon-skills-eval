@@ -1,0 +1,112 @@
+id: fastapi-no-from-attributes-in-domain
+snapshots:
+  "class BrokenReadDTO(BaseModel):\n    model_config = ConfigDict(frozen=True, extra=\"forbid\", strict=True, from_attributes=True)\n":
+    labels:
+    - source: ConfigDict(frozen=True, extra="forbid", strict=True, from_attributes=True)
+      style: primary
+      start: 51
+      end: 125
+    - source: from_attributes
+      style: secondary
+      start: 104
+      end: 119
+    - source: "True"
+      style: secondary
+      start: 120
+      end: 124
+    - source: from_attributes=True
+      style: secondary
+      start: 104
+      end: 124
+    - source: from_attributes=True
+      style: secondary
+      start: 104
+      end: 124
+    - source: strict
+      style: secondary
+      start: 91
+      end: 97
+    - source: "True"
+      style: secondary
+      start: 98
+      end: 102
+    - source: strict=True
+      style: secondary
+      start: 91
+      end: 102
+    - source: strict=True
+      style: secondary
+      start: 91
+      end: 102
+  "class CoupledCommand(DomainCommand):\n    model_config = ConfigDict(extra=\"forbid\", from_attributes=True)\n":
+    labels:
+    - source: ConfigDict(extra="forbid", from_attributes=True)
+      style: primary
+      start: 56
+      end: 104
+    - source: from_attributes
+      style: secondary
+      start: 83
+      end: 98
+    - source: "True"
+      style: secondary
+      start: 99
+      end: 103
+    - source: from_attributes=True
+      style: secondary
+      start: 83
+      end: 103
+    - source: from_attributes=True
+      style: secondary
+      start: 83
+      end: 103
+    - source: DomainCommand
+      style: secondary
+      start: 21
+      end: 34
+    - source: DomainCommand
+      style: secondary
+      start: 21
+      end: 34
+    - source: |-
+        class CoupledCommand(DomainCommand):
+            model_config = ConfigDict(extra="forbid", from_attributes=True)
+      style: secondary
+      start: 0
+      end: 104
+  "class LeakedDomainOrder(FrozenModel):\n    model_config = ConfigDict(frozen=True, from_attributes=True)\n":
+    labels:
+    - source: ConfigDict(frozen=True, from_attributes=True)
+      style: primary
+      start: 57
+      end: 102
+    - source: from_attributes
+      style: secondary
+      start: 81
+      end: 96
+    - source: "True"
+      style: secondary
+      start: 97
+      end: 101
+    - source: from_attributes=True
+      style: secondary
+      start: 81
+      end: 101
+    - source: from_attributes=True
+      style: secondary
+      start: 81
+      end: 101
+    - source: FrozenModel
+      style: secondary
+      start: 24
+      end: 35
+    - source: FrozenModel
+      style: secondary
+      start: 24
+      end: 35
+    - source: |-
+        class LeakedDomainOrder(FrozenModel):
+            model_config = ConfigDict(frozen=True, from_attributes=True)
+      style: secondary
+      start: 0
+      end: 102

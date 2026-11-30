@@ -1,0 +1,20 @@
+id: gate-no-pragma-no-cover-in-domain
+snapshots:
+  "if amount < 0:  # pragma: no cover\n    raise ValueError(\"negative\")\n":
+    labels:
+    - source: "# pragma: no cover"
+      style: primary
+      start: 16
+      end: 34
+  "if amount == 0:  # pragma: no branch\n    return 0\n":
+    labels:
+    - source: "# pragma: no branch"
+      style: primary
+      start: 17
+      end: 36
+  "if amount > limit:  # pragma: no mutate\n    return limit\n":
+    labels:
+    - source: "# pragma: no mutate"
+      style: primary
+      start: 20
+      end: 39

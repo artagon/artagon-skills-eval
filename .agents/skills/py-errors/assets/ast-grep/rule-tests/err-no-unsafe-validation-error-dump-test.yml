@@ -1,0 +1,17 @@
+id: err-no-unsafe-validation-error-dump
+valid:
+  - |
+    payload = exc.json(include_url=False, include_input=False, include_context=False)
+  - |
+    body = resp.json()
+  - |
+    safe = public_validation_errors(exc, WebhookRegistration)
+invalid:
+  - |
+    body = json.dumps(exc.errors())
+  - |
+    body = exc.json(include_url=False)
+  - |
+    body = err.json(include_input=False)
+  - |
+    body = validation_err.json(include_context=False)

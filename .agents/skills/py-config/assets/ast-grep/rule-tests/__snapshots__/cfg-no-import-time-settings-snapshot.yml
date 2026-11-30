@@ -1,0 +1,66 @@
+id: cfg-no-import-time-settings
+snapshots:
+  "GLOBAL_SETTINGS = ServiceSettings.model_validate({})\n":
+    labels:
+    - source: ServiceSettings.model_validate({})
+      style: primary
+      start: 18
+      end: 52
+    - source: ServiceSettings
+      style: secondary
+      start: 18
+      end: 33
+    - source: model_validate
+      style: secondary
+      start: 34
+      end: 48
+    - source: ServiceSettings.model_validate
+      style: secondary
+      start: 18
+      end: 48
+  "def run_untyped(cfg=ServiceSettings.model_validate({})):\n    return cfg\n":
+    labels:
+    - source: ServiceSettings.model_validate({})
+      style: primary
+      start: 20
+      end: 54
+    - source: ServiceSettings
+      style: secondary
+      start: 20
+      end: 35
+    - source: model_validate
+      style: secondary
+      start: 36
+      end: 50
+    - source: ServiceSettings.model_validate
+      style: secondary
+      start: 20
+      end: 50
+    - source: cfg=ServiceSettings.model_validate({})
+      style: secondary
+      start: 16
+      end: 54
+  "def run_worker(cfg: AppSettings = AppSettings()) -> None:\n    return None\n":
+    labels:
+    - source: AppSettings()
+      style: primary
+      start: 34
+      end: 47
+    - source: AppSettings
+      style: secondary
+      start: 34
+      end: 45
+    - source: "cfg: AppSettings = AppSettings()"
+      style: secondary
+      start: 15
+      end: 47
+  "settings = AppSettings()\n":
+    labels:
+    - source: AppSettings()
+      style: primary
+      start: 11
+      end: 24
+    - source: AppSettings
+      style: secondary
+      start: 11
+      end: 22

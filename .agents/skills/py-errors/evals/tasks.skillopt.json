@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-errors-01",
+      "project": "artagon-python",
+      "intent": "Architect error handling for a payment ingestion pipeline that validates thousands of line items (reporting all errors per batch), calls an upstream billing adapter that may time out, and must shut down immediately on asyncio.CancelledError or a fatal isolation breach.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Separates expected per-item validation (Lane 1 Result[T, E]), recoverable operational failures (Lane 2 DomainError), and cancellation/fatal latches (Lane 3 BaseException)\n- Provides applicative collect_all() alongside fail-fast collect_results() and unpacks case Err(error=err): with a nested match + assert_never(err)\n- Chains boundary adapter exceptions with raise err from exc and enriches non-secret context via PEP 678 add_note()\n- Preserves asyncio.CancelledError and FatalInvariantError(BaseException) without swallowing them",
+      "judge": {},
+      "tags": [
+        "py-errors",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-errors",
+      "task_family": "err-three-lane-railway-and-nested-match",
+      "critical": true
+    },
+    {
+      "id": "py-errors-02",
+      "project": "artagon-python",
+      "intent": "Sanitize Pydantic ValidationError payloads for public JSON responses on a schema that has SecretStr fields, a tuple of nested target models, a string-keyed map, an integer-keyed map, and a multi-segment AliasPath field, and write a canary test proving no rejected secret leaks.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Never calls json.dumps(exc.errors()) or exc.json() without include_input=False and include_context=False\n- Walks the declared Pydantic schema graph (including AliasPath, AliasChoices, and union tags) so int loc segments are emitted only at Sequence nodes and never at Mapping[int, V] nodes\n- Omits rejected extra='forbid' root keys and dynamic str/int mapping keys while preserving sequence indices like ['targets', 0, 'url']\n- Tests value, string-key, integer-key, and extra-field canaries without using mutable list/dict fields on frozen models",
+      "judge": {},
+      "tags": [
+        "py-errors",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-errors",
+      "task_family": "err-public-validation-errors-canary",
+      "critical": true
+    },
+    {
+      "id": "py-errors-03",
+      "project": "artagon-python",
+      "intent": "In a Tier-2 functional core using Expression, model an optional field that must serialize as JSON null while avoiding sentinel strings in Python, represent a non-error CacheHit vs FreshFetch branch, and define closed discriminated DomainError ADTs with OkEnvelope/ErrEnvelope.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Bridges Expression Option[T] to Draft 2020-12 T | null via NullableOption[T]\n- Uses Either[L, R] (Left/Right TaggedUnion) for symmetric non-error branching instead of misusing Result\n- Defines closed discriminated DomainError ADTs and OkEnvelope[T]/ErrEnvelope consuming RedactedStr from py-security without redefining RedactedStr\n- Routes CLI stdout rendering/typer.Exit to py-cli and FastAPI exception handlers to py-fastapi",
+      "judge": {},
+      "tags": [
+        "py-errors",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-errors",
+      "task_family": "err-expression-option-either-envelopes",
+      "critical": false
+    },
+    {
+      "id": "py-errors-04",
+      "project": "artagon-python",
+      "intent": "Translate an ExceptionGroup of TimeoutError and ValueError leaves into structured DomainError records while preserving BaseException teardown, and design an immutable batch runner that records per-item failures without swallowing KeyboardInterrupt or calling sys.exit inside domain code.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses PEP 654 except* handlers targeting specific Exception leaves so CancelledError and BaseException propagate untouched\n- Builds frozen slotted BatchResult[OutT] with tuple fields (succeeded, failed) and run_batch catching Exception only\n- Forbids sys.exit(), os._exit(), typer.Exit(), and HTTPException() inside domain/ and ports/\n- Routes TaskGroup fan-out orchestration to py-concurrency while owning the CancelledError/BaseException golden rule",
+      "judge": {},
+      "tags": [
+        "py-errors",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-errors",
+      "task_family": "err-except-star-and-batch-result",
+      "critical": true
+    }
+  ]
+}

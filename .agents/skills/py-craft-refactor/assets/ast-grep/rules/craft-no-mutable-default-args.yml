@@ -1,0 +1,25 @@
+id: craft-no-mutable-default-args
+language: Python
+severity: error
+message: "Do not use mutable list, dict, or set default arguments; use None, (), frozenset(), or MappingProxyType."
+note: "Default arguments are evaluated once at function definition time and shared across all calls. Use immutable defaults or None with a local copy inside the body."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: default_parameter
+    - kind: typed_default_parameter
+  has:
+    field: value
+    any:
+      - kind: list
+      - kind: dictionary
+      - kind: set
+      - pattern: list($$$)
+      - pattern: dict($$$)
+      - pattern: set($$$)

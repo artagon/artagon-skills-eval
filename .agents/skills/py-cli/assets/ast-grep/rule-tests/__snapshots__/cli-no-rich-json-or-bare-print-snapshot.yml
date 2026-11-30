@@ -1,0 +1,48 @@
+id: cli-no-rich-json-or-bare-print
+snapshots:
+  "Console().print(envelope.model_dump_json(indent=2))\n":
+    labels:
+    - source: Console().print(envelope.model_dump_json(indent=2))
+      style: primary
+      start: 0
+      end: 51
+    - source: envelope.model_dump_json(indent=2)
+      style: secondary
+      start: 16
+      end: 50
+    - source: envelope.model_dump_json(indent=2)
+      style: secondary
+      start: 16
+      end: 50
+  "Console().print_json(data=payload)\n":
+    labels:
+    - source: Console().print_json(data=payload)
+      style: primary
+      start: 0
+      end: 34
+  "console.print(json.dumps(payload, sort_keys=True))\n":
+    labels:
+    - source: console.print(json.dumps(payload, sort_keys=True))
+      style: primary
+      start: 0
+      end: 50
+    - source: json.dumps(payload, sort_keys=True)
+      style: secondary
+      start: 14
+      end: 49
+    - source: json.dumps(payload, sort_keys=True)
+      style: secondary
+      start: 14
+      end: 49
+  "print(json.dumps(payload))\n":
+    labels:
+    - source: print(json.dumps(payload))
+      style: primary
+      start: 0
+      end: 26
+  "print_json(data=payload)\n":
+    labels:
+    - source: print_json(data=payload)
+      style: primary
+      start: 0
+      end: 24

@@ -1,0 +1,31 @@
+id: craft-no-mutable-module-globals
+language: Python
+severity: error
+message: "Freeze module-level collections with Final + tuple, frozenset, or MappingProxyType instead of mutable list, dict, or set."
+note: "Mutable module-level state breaks test isolation and Python 3.13t/3.14t free-threaded safety, even when annotated Final."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: assignment
+  inside:
+    kind: expression_statement
+    inside:
+      kind: module
+  not:
+    has:
+      field: left
+      pattern: __all__
+  has:
+    field: right
+    any:
+      - kind: dictionary
+      - kind: list
+      - kind: set
+      - pattern: dict($$$)
+      - pattern: list($$$)
+      - pattern: set($$$)

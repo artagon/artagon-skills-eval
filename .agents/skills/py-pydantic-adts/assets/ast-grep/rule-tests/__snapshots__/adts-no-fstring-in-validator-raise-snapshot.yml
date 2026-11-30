@@ -1,0 +1,88 @@
+id: adts-no-fstring-in-validator-raise
+snapshots:
+  "@field_validator(\"api_token\", mode=\"after\")\n@classmethod\ndef _check_token(cls, val: str) -> str:\n    raise ValueError(f\"Invalid token: {val!r}\")\n":
+    labels:
+    - source: "raise ValueError(f\"Invalid token: {val!r}\")"
+      style: primary
+      start: 101
+      end: 144
+    - source: "@field_validator(\"api_token\", mode=\"after\")"
+      style: secondary
+      start: 0
+      end: 43
+    - source: |-
+        @field_validator("api_token", mode="after")
+        @classmethod
+        def _check_token(cls, val: str) -> str:
+            raise ValueError(f"Invalid token: {val!r}")
+      style: secondary
+      start: 0
+      end: 144
+    - source: "{val!r}"
+      style: secondary
+      start: 135
+      end: 142
+  "@model_validator(mode=\"after\")\ndef _check_payload(self):\n    raise ValueError(f\"Rejected payload: {self.raw}\")\n":
+    labels:
+    - source: "raise ValueError(f\"Rejected payload: {self.raw}\")"
+      style: primary
+      start: 61
+      end: 110
+    - source: "@model_validator(mode=\"after\")"
+      style: secondary
+      start: 0
+      end: 30
+    - source: |-
+        @model_validator(mode="after")
+        def _check_payload(self):
+            raise ValueError(f"Rejected payload: {self.raw}")
+      style: secondary
+      start: 0
+      end: 110
+    - source: "{self.raw}"
+      style: secondary
+      start: 98
+      end: 108
+  "@pydantic.field_validator(\"slug\")\n@classmethod\ndef _check_slug(cls, val: str) -> str:\n    raise ValueError(f\"Bad slug {val}\")\n":
+    labels:
+    - source: raise ValueError(f"Bad slug {val}")
+      style: primary
+      start: 90
+      end: 125
+    - source: "@pydantic.field_validator(\"slug\")"
+      style: secondary
+      start: 0
+      end: 33
+    - source: |-
+        @pydantic.field_validator("slug")
+        @classmethod
+        def _check_slug(cls, val: str) -> str:
+            raise ValueError(f"Bad slug {val}")
+      style: secondary
+      start: 0
+      end: 125
+    - source: "{val}"
+      style: secondary
+      start: 118
+      end: 123
+  "@pydantic.model_validator(mode=\"after\")\ndef _check_bounds(self):\n    raise ValueError(f\"Bad range {self.low}..{self.high}\")\n":
+    labels:
+    - source: raise ValueError(f"Bad range {self.low}..{self.high}")
+      style: primary
+      start: 69
+      end: 123
+    - source: "@pydantic.model_validator(mode=\"after\")"
+      style: secondary
+      start: 0
+      end: 39
+    - source: |-
+        @pydantic.model_validator(mode="after")
+        def _check_bounds(self):
+            raise ValueError(f"Bad range {self.low}..{self.high}")
+      style: secondary
+      start: 0
+      end: 123
+    - source: "{self.low}"
+      style: secondary
+      start: 98
+      end: 108

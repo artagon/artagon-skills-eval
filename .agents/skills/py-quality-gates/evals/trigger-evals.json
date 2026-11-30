@@ -1,0 +1,196 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-quality-gates",
+  "triggers": [
+    {
+      "query": "Configure pyproject.toml ruff, mypy strict, and basedpyright settings for a Python monorepo",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "gate-trigger-train"
+    },
+    {
+      "query": "Add canonical PEP 735 dev tool version floors and pytest strict-config to pyproject.toml",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "gate-trigger-train"
+    },
+    {
+      "query": "Configure scoped Claude Code settings.local.json allow and deny permissions for Python gates",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "gate-trigger-train"
+    },
+    {
+      "query": "Set up prek local pre-commit hooks and a GitHub Actions 3.14t matrix for Python",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "gate-trigger-val"
+    },
+    {
+      "query": "Should my uv workspace use pyrightconfig.json or tool.basedpyright include in pyproject.toml?",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "gate-trigger-val"
+    },
+    {
+      "query": "Configure coverage exclude_also and mutmut 3.3 settings inside pyproject.toml",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "gate-trigger-val"
+    },
+    {
+      "query": "Write a six-contract import-linter section in pyproject.toml enforcing hexagonal layer boundaries",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Install a check-only Claude Code Stop hook script with a 180 second timeout and scoped permissions",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Add a workspace-safe radon cyclomatic complexity wrapper and advisory ty config to pyproject.toml",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Wire sgconfig.yml and ast-grep test plus scan into our Python pre-commit and GitHub Actions CI",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Enable mypy exhaustive-match, pydantic.mypy, and basedpyright reportMatchNotExhaustive in pyproject.toml",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Migrate our legacy PostToolUse ruff hook to a fail-closed check-only Stop hook script",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Update Ruff McCabe max-complexity to 8 and add PT, RET, BLE, TRY, and S lint rules in pyproject.toml",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Fix our Claude Code Stop hook script emitting legacy approve instead of empty pass",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "How do our tiered quality gates in pyproject.toml refine docs/python-architecture-rules.md?",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Write Hypothesis composite strategies and a RuleBasedStateMachine for our Python token ledger",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "gate-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "How should I structure a Python project folder layout with src, uv workspace packages, and py.typed?",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "gate-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "Refactor this 450-line legacy Python module into small pure functions with lower cyclomatic complexity",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "gate-trigger-train"
+    },
+    {
+      "query": "Add a pytest StashKey plugin for fail-on-skip with non-vacuous ExitCode tests",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "gate-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Build a non-root multi-stage Dockerfile using uv sync locked with PEP 639 license files",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "gate-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Audit our current git branch diff for security and architectural regressions before opening a PR",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "gate-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Help me write mutmut mutation tests and pytest-cov branch assertions for Python pricing logic",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Write deterministic async pytest tests using asyncio Event and Barrier without wall-clock sleeps",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Configure uv_build and PEP 639 SPDX wheel metadata with an OIDC PyPI publish workflow",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Run a PYTHONOPTIMIZE-safe zipfile audit verifying py.typed and license files in our built wheel",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Run a full read-only repository review of our Python codebase and rank findings by severity",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Split a complex 18-branch match dispatcher into literal-subset helpers under McCabe complexity 8",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Upgrade our Python 3.12 code to use PEP 784 compression.zstd and copy.replace",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Model a closed discriminated union in Pydantic v2 using PersistentMap and evolve()",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    },
+    {
+      "query": "Inspect the staged git diff in our FastAPI service and flag blocking defects",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "gate-trigger-test"
+    }
+  ]
+}

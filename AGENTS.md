@@ -14,19 +14,19 @@
 | [sgconfig.yml](sgconfig.yml) & [rules/python](rules/python) | Structural `ast-grep` lint rules and snapshot tests (`rule-tests/`). |
 | [openspec](openspec/project.md) | OpenSpec `2.1.0` configuration (`spec-driven-evidence` schema), promoted specs (`openspec/specs/`), and active changes (`openspec/changes/`). |
 | [skills](skills) & [apm.yml](apm.yml) | Exported portable evaluation Agent Skills (`harness-eval`, `harness-eval-author`, `harness-eval-trace`). |
-| `.agents/skills/` & `.claude/skills` | Project-local Python (`30`) and Shell (`8`) engineering skills wired via relative symlink `.claude/skills -> ../.agents/skills`. Excluded from the ADR-0006 Nix public source allowlist. |
+| `.agents/skills/` & `.claude/skills` | Project-local Python (`18` orthogonal `artagon-python v3.0.0` `py-*` skills, `Apache-2.0 AND MIT`; notices in [.agents/THIRD_PARTY_NOTICES-artagon-python.md](.agents/THIRD_PARTY_NOTICES-artagon-python.md)), Shell (`8`), and Core DSPy/GEPA (`8`) engineering skills wired via relative symlink `.claude/skills -> ../.agents/skills` (DSPy MIT notices in [.agents/THIRD_PARTY_NOTICES-artagon-dspy.md](.agents/THIRD_PARTY_NOTICES-artagon-dspy.md)). Excluded from the ADR-0006 Nix public source allowlist. |
 
 ## First Checks
 
 - Run `git status --short --branch` before editing; preserve unrelated local changes.
 - Run `openspec list` before planning or implementing behavior changes; read [openspec/project.md](openspec/project.md) and [openspec/AGENTS.md](openspec/AGENTS.md) when touching specifications or change artifacts.
-- Never commit `.env`, credentials, tokens, scratch runs, holdout fixtures, machine-local home paths, or local file-scheme URIs.
+- Never commit `.env`, credentials, tokens, scratch runs, evaluation-campaign holdout fixtures (mirrored `artagon-python` skill-eval holdout projections under `.agents/skills/py-*/evals/{eval,trigger_tests}.holdout.yaml` are synced read-only from `artagon-scripts` and excluded from the ADR-0006 Nix source allowlist), machine-local home paths, or local file-scheme URIs.
 - Use repository-relative markdown links only in docs and guidance files.
 - Prefer `ast-grep` for structural searches and enforce structural invariants via [sgconfig.yml](sgconfig.yml).
 
 ## Python Style & Type System Contract
 
-This repository enforces a strict functional, immutable, typestate-driven Python `3.12+` style. Whenever a general Python skill example shows mutable `dict`/`list` records or bare exceptions, **this contract takes precedence**.
+This repository enforces a strict functional, immutable, typestate-driven Python `3.12+` style harmonized with the shared four-pillar Artagon architecture standard in [docs/python-architecture-rules.md](docs/python-architecture-rules.md) (ADTs, PEP 695 generic `Protocol`s & `@dataclass(frozen=True, slots=True)` envelopes, Typer + Rich CLI shells, and strict static/Hypothesis gates). Whenever a general Python skill example shows mutable `dict`/`list` records or bare exceptions, **this contract takes precedence**.
 
 ### 1. Strict Frozen Domain Models (`FrozenModel`)
 
@@ -77,7 +77,7 @@ Encode lifecycle, billing, split, and redaction invariants in the type system so
 - Ban `sys.path.insert` and global `sys.meta_path` mutation (`rules/python/no-sys-path-mutation.yml`).
 - Keep ADR-0012 hot-path shims (`artagon_eval_core.shims.*`, invoked with `-P -s -m`) restricted to stdlib plus optional `msgspec`.
 - Enforce all 6 `import-linter` contracts in [pyproject.toml](pyproject.toml): FCIS layers, pure domain, hot-path shims, core/adapter isolation, adapter mutual independence, and `skills-ref` isolation.
-- **Formatting & complexity budgets:** `from __future__ import annotations`, PEP 695 `type` aliases and generics, `line-length = 100`, target `<= 300 LOC` per module, target cyclomatic complexity `CC <= 8` (`ruff` `C90` `max-complexity = 8`, hard CI cap `<= 10`, zero Grade-C+ functions under `radon cc -n C`).
+- **Formatting, typing & complexity budgets:** `from __future__ import annotations`, PEP 695 `type` aliases and generic `Protocol`s, `@dataclass(frozen=True, slots=True)` internal envelopes (such as `AppContext`), zero `# type: ignore` comments in `src/`, Typer CLIs (`add_completion=False`, `no_args_is_help=True`, `Annotated` params, Rich `Console`/`Table` for text, raw deterministic JSON bypassing Rich on `stdout`), `line-length = 100`, target `<= 300 LOC` per module, target cyclomatic complexity `CC <= 8` (`ruff` `C90` `max-complexity = 8`, hard CI cap `<= 10`, zero Grade-C+ functions under `radon cc -n C`). See [docs/python-architecture-rules.md](docs/python-architecture-rules.md) for the full four-pillar standard and cross-repo alignment with `artagon-scripts`.
 
 ### 7. Prior-Art First (Do Not Reinvent)
 
@@ -111,23 +111,32 @@ Encode lifecycle, billing, split, and redaction invariants in the type system so
 - Declare the target dialect explicitly (`Bash 4.4+` or POSIX `sh`). Follow Google Shell Style (`lower_snake_case` locals/functions, `namespace::lower_snake_case` library functions, `readonly` `UPPER_SNAKE_CASE` constants, quoted expansions, separate `local` declaration from command substitution).
 - Never silence failing helpers or hide stderr/exit codes. Gate every touched shell script with `bash -n` and [.agents/skills/shell-gate/scripts/shell-gate.sh](.agents/skills/shell-gate/scripts/shell-gate.sh).
 
-## Installed Repo Python & Shell Skills
+## Installed Repo Python, Shell & DSPy Skills
 
-All `30` `artagon-python` skills and `8` `artagon-shell` skills are installed under `.agents/skills/` and exposed to Claude Code via `.claude/skills -> ../.agents/skills`. Read the matching `SKILL.md` before executing the corresponding task; apply every cited skill and never cite a skill without following it.
+All `18` orthogonal `artagon-python` (`v3.0.0`, `Apache-2.0 AND MIT`) `py-*` skills (carrying `76` CI-pinned Python `ast-grep` rules and Tier-0 stdlib review/Stop-hook scripts), `8` `artagon-shell` skills, and `8` Core `artagon-dspy` skills (`dspy>=3.5.0,<3.6`, `gepa>=0.1.4,<0.2`) are installed under `.agents/skills/` and exposed to Claude Code via `.claude/skills -> ../.agents/skills`. Read the matching `SKILL.md` before executing the corresponding task; apply every cited skill and never cite a skill without following it.
 
-### Core Python Workflow Routing
+### Core Python Workflow Routing (`artagon-python v3.0.0`)
 
 | Task | Required Installed Skills |
 | --- | --- |
-| Domain models, types, protocols, ADTs | [python-type-safety](.agents/skills/python-type-safety/SKILL.md), [python-design-patterns](.agents/skills/python-design-patterns/SKILL.md) |
-| Authoring & formatting Python code | [python-code-style](.agents/skills/python-code-style/SKILL.md), [python-anti-patterns](.agents/skills/python-anti-patterns/SKILL.md), [py-modernize](.agents/skills/py-modernize/SKILL.md) |
-| Error handling, structured logs, telemetry | [python-error-handling](.agents/skills/python-error-handling/SKILL.md), [python-observability](.agents/skills/python-observability/SKILL.md), [python-resilience](.agents/skills/python-resilience/SKILL.md), [python-resource-management](.agents/skills/python-resource-management/SKILL.md) |
-| Workspace layout, packaging, `uv`, config | [python-project-structure](.agents/skills/python-project-structure/SKILL.md), [python-packaging](.agents/skills/python-packaging/SKILL.md), [uv-package-manager](.agents/skills/uv-package-manager/SKILL.md), [python-configuration](.agents/skills/python-configuration/SKILL.md) |
-| Unit, fixture, and property tests | [python-testing-patterns](.agents/skills/python-testing-patterns/SKILL.md), [pytest-code-review](.agents/skills/pytest-code-review/SKILL.md), [py-test-quality](.agents/skills/py-test-quality/SKILL.md) |
-| Complexity, dead code, refactoring | [py-complexity](.agents/skills/py-complexity/SKILL.md), [py-code-health](.agents/skills/py-code-health/SKILL.md), [py-refactor](.agents/skills/py-refactor/SKILL.md), [python-performance-optimization](.agents/skills/python-performance-optimization/SKILL.md) |
-| Security, static gates, pre-commit hooks | [py-security](.agents/skills/py-security/SKILL.md), [py-quality-setup](.agents/skills/py-quality-setup/SKILL.md), [py-git-hooks](.agents/skills/py-git-hooks/SKILL.md) |
-| Code review & verification | [python-code-review](.agents/skills/python-code-review/SKILL.md), [review-python](.agents/skills/review-python/SKILL.md), [review-verification-protocol](.agents/skills/python-code-review/references/companion-skills/review-verification-protocol/guide.md) |
-| Async / jobs & specialized backend reviews | [async-python-patterns](.agents/skills/async-python-patterns/SKILL.md), [python-background-jobs](.agents/skills/python-background-jobs/SKILL.md), [fastapi-code-review](.agents/skills/fastapi-code-review/SKILL.md), [sqlalchemy-code-review](.agents/skills/sqlalchemy-code-review/SKILL.md), [postgres-code-review](.agents/skills/postgres-code-review/SKILL.md) |
+| Frozen Pydantic v2 ADTs, `PersistentMap`/`PersistentSet`, `evolve()` | [py-pydantic-adts](.agents/skills/py-pydantic-adts/SKILL.md) |
+| PEP 695–749 typing, `Protocol` variance, `TypeIs`, phantom/witness types | [py-type-design](.agents/skills/py-type-design/SKILL.md) |
+| FCIS layer boundaries, pure functions, `AppContext`, `ContextVar`, `pluggy` | [py-functional-arch](.agents/skills/py-functional-arch/SKILL.md) |
+| 3-lane failure algebra (`Ok`/`Err`, `Option`/`Either`), `ErrEnvelope`, `public_validation_errors` | [py-errors](.agents/skills/py-errors/SKILL.md) |
+| Typer + Rich CLI shells, `LazyTyperGroup`, JSON/NDJSON stdout, Tier-0 `argparse` shims | [py-cli](.agents/skills/py-cli/SKILL.md) |
+| Frozen `pydantic-settings`, env-prefix guards, 5-source precedence, `bootstrap.py` | [py-config](.agents/skills/py-config/SKILL.md) |
+| `SealedSecret`/`RedactedStr`, `ConfinedRoot` I/O, PEP 750 `t-strings`, SPDX & `PROVENANCE.json` | [py-security](.agents/skills/py-security/SKILL.md) |
+| Zero-`Any` stderr `structlog`, `ProcessorFormatter`, OTel/Prometheus factories, `traceparent` | [py-observability](.agents/skills/py-observability/SKILL.md) |
+| `TaskGroup`, `ExceptionGroup`, `asyncio.timeout`, AnyIO streams, `stamina`, `CircuitBreaker`, `ExitStack` | [py-concurrency](.agents/skills/py-concurrency/SKILL.md) |
+| Discriminated `WorkerCommand`, Transactional Outbox, `IdempotencyKey`, `Taskiq`/`Temporal`, `SIGTERM` | [py-durable-jobs](.agents/skills/py-durable-jobs/SKILL.md) |
+| Profiling (`scalene`/`memray`/`py-spy`), `-X importtime`, `3.13t`/`3.14t`, `zstd`, `InterpreterPoolExecutor` | [py-performance](.agents/skills/py-performance/SKILL.md) |
+| FastAPI `0.115+` typed `lifespan`, WireDTO -> RFC 9457 `ProblemDetails`, ASGI middleware, `ASGITransport` | [py-fastapi](.agents/skills/py-fastapi/SKILL.md) |
+| SQLAlchemy 2.0 `Mapped`/`AsyncUnitOfWorkPort`, `psycopg 3`/`asyncpg`, PostgreSQL 16–18, Alembic | [py-persistence](.agents/skills/py-persistence/SKILL.md) |
+| `pytest --fail-on-skip`, Hypothesis (`RuleBasedStateMachine`), Port Contract Suites, `mutmut>=3.3.0` | [py-testing](.agents/skills/py-testing/SKILL.md) |
+| `uv_build`/`hatchling`, workspaces, `--locked`, PEP 621/639/723/735, `@sha256` Dockerfiles, OIDC | [py-packaging-uv](.agents/skills/py-packaging-uv/SKILL.md) |
+| Canonical Tier 0–3 `pyproject.toml` (`[tool.*]`, `[tool.importlinter]`), `prek`/CI, Stop-hook `lint_gate.py` | [py-quality-gates](.agents/skills/py-quality-gates/SKILL.md) |
+| Pure idioms, ADT boolean-blindness refactoring, `vulture`, FCIS extraction, `ast-grep` codemods | [py-craft-refactor](.agents/skills/py-craft-refactor/SKILL.md) |
+| Read-only diff-scoped code review, portable `run_rule_packs.py` (`18/18`), 4-Gate Verification Protocol | [py-review](.agents/skills/py-review/SKILL.md) |
 
 ### Shell Workflow Routing
 
@@ -136,6 +145,20 @@ All `30` `artagon-python` skills and `8` `artagon-shell` skills are installed un
 | Authoring, refactoring, or hardening shell scripts | [shell-authoring](.agents/skills/shell-authoring/SKILL.md), [shell-defensive](.agents/skills/shell-defensive/SKILL.md) |
 | Dialect contracts (Bash / POSIX / Zsh) | [shell-bash](.agents/skills/shell-bash/SKILL.md), [shell-posix](.agents/skills/shell-posix/SKILL.md), [shell-zsh](.agents/skills/shell-zsh/SKILL.md) |
 | Static analysis, Bats/ShellSpec tests, quality gate | [shell-linting](.agents/skills/shell-linting/SKILL.md), [shell-testing](.agents/skills/shell-testing/SKILL.md), [shell-gate](.agents/skills/shell-gate/SKILL.md) |
+
+### DSPy & GEPA Workflow Routing
+
+Target optimizer pins for `packages/artagon-eval-dspy`: `dspy>=3.5.0,<3.6` and `gepa>=0.1.4,<0.2`. Subscription-only engines and `QuarantinedOptimizerCorpus` holdout quarantine take precedence over generic API-key examples.
+
+| Task | Required Installed Skills |
+| --- | --- |
+| Arbitrary text, `SKILL.md`, code, or multi-file optimization (`gepa.optimize_anything`, ASI, Pareto frontiers) | [dspy-optimize-anything](.agents/skills/dspy-optimize-anything/SKILL.md) |
+| DSPy reflective prompt/module evolution (`dspy.GEPA`, `ScoreWithFeedback`, custom subscription engines) | [dspy-gepa-reflective](.agents/skills/dspy-gepa-reflective/SKILL.md) |
+| DSPy evaluation harnesses, baselines, and task metrics (`dspy.Evaluate`) | [dspy-evaluation-suite](.agents/skills/dspy-evaluation-suite/SKILL.md) |
+| Typed DSPy contracts (`Signature`, `InputField`, `OutputField`) and core LM/module setup | [dspy-signature-designer](.agents/skills/dspy-signature-designer/SKILL.md), [dspy-fundamentals](.agents/skills/dspy-fundamentals/SKILL.md) |
+| Custom reusable `dspy.Module` components, state, and serialization | [dspy-custom-module-design](.agents/skills/dspy-custom-module-design/SKILL.md) |
+| Multi-attempt output validation and constraint enforcement (`dspy.Refine`, `dspy.BestOfN`) | [dspy-output-refinement-constraints](.agents/skills/dspy-output-refinement-constraints/SKILL.md) |
+| DSPy 3.5 tracing, `inspect_history`, `BaseCallback` (`dspy.lm15.Response`), and OTLP/MLflow/DuckDB correlation | [dspy-debugging-observability](.agents/skills/dspy-debugging-observability/SKILL.md) |
 
 ## OpenSpec Change Management
 

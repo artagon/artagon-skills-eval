@@ -1,0 +1,22 @@
+id: arch-no-io-framework-imports-in-domain
+language: Python
+severity: error
+message: "Pure domain/ modules must not import HTTP, CLI, ORM, subprocess, logging, or plugin frameworks; declare Protocol ports in ports/ and adapters in shell/."
+note: "Enforces Functional Core / Imperative Shell inward dependency direction at file-scan time alongside import-linter."
+files:
+  - "**/domain/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        kind: dotted_name
+        regex: '^(fastapi|starlette|typer|rich|click|sqlalchemy|httpx|requests|aiohttp|subprocess|socket|pluggy|structlog)(\.|$)'
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: '^(fastapi|starlette|typer|rich|click|sqlalchemy|httpx|requests|aiohttp|subprocess|socket|pluggy|structlog)(\.|$)'

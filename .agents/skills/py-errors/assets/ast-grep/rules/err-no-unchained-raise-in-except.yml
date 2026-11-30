@@ -1,0 +1,33 @@
+id: err-no-unchained-raise-in-except
+language: Python
+severity: error
+message: "Chain translated exceptions inside except blocks with 'raise new_err from exc' (or 'from None' when intentionally suppressing cause)."
+note: "Catches both inline 'raise DomainError(...)' and multi-line PEP 678 'err = DomainError(...); err.add_note(...); raise err' missing 'from exc'."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: raise_statement
+  all:
+    - has:
+        any:
+          - kind: call
+          - kind: identifier
+    - not:
+        has:
+          field: cause
+          pattern: $CAUSE
+    - inside:
+        kind: except_clause
+        has:
+          field: value
+          kind: as_pattern
+          has:
+            field: alias
+            pattern: $BOUND_EXC
+        stopBy:
+          kind: function_definition
+    - not:
+        pattern: raise $BOUND_EXC

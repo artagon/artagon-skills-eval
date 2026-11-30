@@ -1,18 +1,203 @@
-[
-  {"query": "scan our Python codebase with bandit and ruff --select S to fix SQL injection and command injection bugs", "should_trigger": true},
-  {"query": "replace hashlib.md5 password hashing and random token generation with argon2-cffi and secrets in Python", "should_trigger": true},
-  {"query": "audit Python subprocess shell=True, yaml.load, and pickle.loads calls for OWASP vulnerabilities", "should_trigger": true},
-  {"query": "remediate hardcoded credentials (S105/S106) in our Python modules and add pip-audit to CI", "should_trigger": true},
-  {"query": "safely parameterize dynamic PostgreSQL table names and WHERE values in psycopg without triggering S608", "should_trigger": true},
-  {"query": "fix path traversal and SSRF risks in our Python file-download and webhook fetcher utilities", "should_trigger": true},
-  {"query": "configure ruff flake8-bandit S rules in pyproject.toml while allowing assert statements in tests/", "should_trigger": true},
-  {"query": "triage Bandit medium-and-high severity findings across src/ and replace insecure cryptography", "should_trigger": true},
-  {"query": "measure cyclomatic complexity with radon cc and lizard", "should_trigger": false},
-  {"query": "find unused imports and dead functions with vulture", "should_trigger": false},
-  {"query": "run mutmut mutation testing to check pytest assertion strength", "should_trigger": false},
-  {"query": "migrate setup.py and requirements.txt to uv and Python 3.13 syntax", "should_trigger": false},
-  {"query": "harden Deno/Pyodide sandbox settings for dspy.RLM", "should_trigger": false},
-  {"query": "configure Tailscale Serve HTTPS for desktop-mcp", "should_trigger": false},
-  {"query": "profile Python CPU hotspots with cProfile and py-spy", "should_trigger": false},
-  {"query": "format docstrings to Google style and sort imports with ruff", "should_trigger": false}
-]
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-security",
+  "triggers": [
+    {
+      "query": "Build a ConfinedRoot O_NOFOLLOW file writer and SealedSecret unseal key in Python",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "sec-trig-confined-sealed",
+      "critical": true
+    },
+    {
+      "query": "Prevent SQL injection on Python database ports using PEP 675 LiteralString queries and allowlisted sort identifiers.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "sec-trig-literalstring-sql",
+      "critical": true
+    },
+    {
+      "query": "Hash user passwords with argon2-cffi PasswordHasher dummy-hash timing protection and mint 256-bit secrets.token_urlsafe tokens.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "sec-trig-argon2-csprng"
+    },
+    {
+      "query": "Export validation and serialization JSON Schema for an output-only RedactedStr witness on Pydantic 2.12 models.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "sec-trig-redactedstr-schema",
+      "critical": true
+    },
+    {
+      "query": "Evaluate compound AND/OR SPDX boolean policy expressions and audit dependency provenance hashes",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "sec-trig-spdx-boolean-eval",
+      "critical": true
+    },
+    {
+      "query": "Isolate Python subprocess execution with shell=False, '--' option terminators, start_new_session=True, and os.killpg timeout reaping.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "sec-trig-subprocess-killpg"
+    },
+    {
+      "query": "Implement SealedSecret with SecretUnsealKey, SecretVault.scrub(), and ConfinedRoot O_NOFOLLOW filesystem writes.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-sealed-vault-confined",
+      "critical": true
+    },
+    {
+      "query": "Compile Python 3.14 PEP 750 t-string SQL templates into positional placeholders while rejecting !r conversions.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-pep750-sql",
+      "critical": true
+    },
+    {
+      "query": "Verify PROVENANCE.json SHA-256 digests with hmac.compare_digest and block copyleft transitive licenses",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-provenance-spdx",
+      "critical": true
+    },
+    {
+      "query": "Audit uv.lock package tables to require sha256 digests on both sdist source tarballs and built wheel entries.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-uvlock-sdist-wheels"
+    },
+    {
+      "query": "Refuse named FIFO pipes and symlink traversal during confined file reads using O_NONBLOCK, O_DIRECTORY, and os.fstat.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-fifo-symlink-dirfd"
+    },
+    {
+      "query": "Ensure atomic 0o600 file replacement calls os.fsync on both the staged temp descriptor and the parent directory fd.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-atomic-dirfd-fsync"
+    },
+    {
+      "query": "Block runtime f-strings inside static_redacted_literal() calls and ban pickle.loads and yaml.load in untrusted code.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-unsafe-deser-literal"
+    },
+    {
+      "query": "Normalize PEP 639 License-Expression strings with packaging.licenses and handle Apache-2.0 WITH LLVM-exception.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-packaging-licenses-with"
+    },
+    {
+      "query": "Validate SafeRelPath inputs to reject URI schemes, Windows drive prefixes, backslashes, NUL bytes, and dot-dot segments.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "sec-trig-test-safe-rel-path"
+    },
+    {
+      "query": "Load 12-factor environment variables and /run/secrets files with frozen pydantic-settings and a prefix typo guard.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "sec-neg-config-12factor",
+      "critical": true
+    },
+    {
+      "query": "Configure structlog WriteLoggerFactory(file=sys.stderr) with post-dict_tracebacks SecretVault scrubbing and zero Any types.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "sec-neg-obs-structlog",
+      "critical": true
+    },
+    {
+      "query": "Initialize a Python 3.12 package with uv init, PEP 735 include-group dependencies, and exclude-newer",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "sec-neg-pkg-uv-init",
+      "critical": true
+    },
+    {
+      "query": "Override settings_customise_sources in BaseSettings for init kwargs, env vars, .env, TomlConfigSettingsSource, and SecretsSettingsSource.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "sec-neg-config-five-sources",
+      "critical": true
+    },
+    {
+      "query": "Bridge foreign uvicorn and sqlalchemy stdlib loggers through structlog ProcessorFormatter onto sys.stderr.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "sec-neg-obs-processor-formatter",
+      "critical": true
+    },
+    {
+      "query": "Build a non-root multi-stage Dockerfile using uv sync locked with PEP 639 license files",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "sec-neg-pkg-dockerfile",
+      "critical": true
+    },
+    {
+      "query": "Customize pydantic-settings five-source precedence across init kwargs, env vars, dotenv, TOML, and bootstrap.py wiring.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-config-bootstrap",
+      "critical": true
+    },
+    {
+      "query": "Propagate W3C traceparent and X-Correlation-ID headers on outbound httpx AsyncClient requests with OpenTelemetry spans.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-obs-traceparent",
+      "critical": true
+    },
+    {
+      "query": "Configure uv_build and PEP 639 SPDX wheel metadata with an OIDC PyPI publish workflow",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-pkg-oidc-publish",
+      "critical": true
+    },
+    {
+      "query": "Add PEP 740 Digital Attestations and SLSA build provenance to our PyPI release workflow",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-pkg-pep740-slsa",
+      "critical": true
+    },
+    {
+      "query": "Walk Pydantic AliasPath, AliasChoices, and union discriminator tags when redacting ValidationError loc paths.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-errors-aliaspath"
+    },
+    {
+      "query": "Combine phantom SessionHandle states with a private _MINT_TOKEN constructor guard so verified tokens cannot be forged.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-type-mint-token"
+    },
+    {
+      "query": "Register FastAPI route dependencies with Annotated Depends and return HTTP 422 ProblemDetails responses.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-fastapi-routes"
+    },
+    {
+      "query": "Run SQLAlchemy 2.0 async_sessionmaker with FOR UPDATE SKIP LOCKED and zero-downtime Alembic migrations.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-persistence-sql"
+    },
+    {
+      "query": "Pass a pre-built AppContext through typer.Context.obj and expose a testable main(argv: Sequence[str] | None) -> int entrypoint.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "sec-neg-test-cli-ctx"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+id: db-no-raw-savepoint-in-asyncpg
+language: Python
+severity: error
+message: "Never execute raw SAVEPOINT, RELEASE SAVEPOINT, or ROLLBACK TO SQL strings via .execute(); use nested async with conn.transaction(): (asyncpg/psycopg 3) or async with session.begin_nested(): (SQLAlchemy 2.0)."
+note: "Executing raw SAVEPOINT DDL behind asyncpg or SQLAlchemy AsyncSession desynchronizes the driver's internal transaction state machine and connection pool reset hooks."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: $CONN.execute($FIRST)
+    - pattern: $CONN.execute($FIRST, $$$REST)
+constraints:
+  FIRST:
+    any:
+      - kind: string
+        regex: '(?i)^\s*(?:[frbu]{0,2})[''"]{1,3}\s*(?:SAVEPOINT|RELEASE\s+SAVEPOINT|ROLLBACK\s+TO(?:\s+SAVEPOINT)?)\b'
+      - all:
+          - kind: call
+            has:
+              field: function
+              regex: '^(?:sa\.)?text$'
+          - has:
+              field: arguments
+              has:
+                stopBy: neighbor
+                kind: string
+                regex: '(?i)^\s*(?:[frbu]{0,2})[''"]{1,3}\s*(?:SAVEPOINT|RELEASE\s+SAVEPOINT|ROLLBACK\s+TO(?:\s+SAVEPOINT)?)\b'

@@ -1,0 +1,39 @@
+id: adts-no-fstring-in-validator-raise
+valid:
+  - |
+    @field_validator("api_token", mode="after")
+    @classmethod
+    def _check_token(cls, val: str) -> str:
+        if not val.startswith("tok_"):
+            raise ValueError("invalid_token_prefix")
+        return val
+  - |
+    def parse_port(port: int) -> int:
+        if port <= 0:
+            raise ValueError(f"port out of range: {port}")
+        return port
+  - |
+    @model_validator(mode="after")
+    def _check_unique(self):
+        if len(set(self.items)) != len(self.items):
+            raise ValueError("duplicate_items")
+        return self
+invalid:
+  - |
+    @field_validator("api_token", mode="after")
+    @classmethod
+    def _check_token(cls, val: str) -> str:
+        raise ValueError(f"Invalid token: {val!r}")
+  - |
+    @model_validator(mode="after")
+    def _check_payload(self):
+        raise ValueError(f"Rejected payload: {self.raw}")
+  - |
+    @pydantic.field_validator("slug")
+    @classmethod
+    def _check_slug(cls, val: str) -> str:
+        raise ValueError(f"Bad slug {val}")
+  - |
+    @pydantic.model_validator(mode="after")
+    def _check_bounds(self):
+        raise ValueError(f"Bad range {self.low}..{self.high}")

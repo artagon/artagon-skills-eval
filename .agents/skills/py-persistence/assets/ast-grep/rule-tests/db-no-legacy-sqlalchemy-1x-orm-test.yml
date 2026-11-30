@@ -1,0 +1,179 @@
+id: db-no-legacy-sqlalchemy-1x-orm
+valid:
+  - |
+    class OrderRow(Base):
+        __tablename__ = "orders"
+        id: Mapped[UUID] = mapped_column(primary_key=True)
+  - |
+    def upgrade() -> None:
+        op.add_column("orders", sa.Column("tenant_id", sa.UUID(), nullable=True))
+  - |
+    audit_table = sa.Table("audit_log", metadata, sa.Column("id", sa.BigInteger, primary_key=True))
+  - |
+    async def list_orders(session: AsyncSession) -> Sequence[OrderRow]:
+        return (await session.scalars(select(OrderRow))).all()
+  - |
+    def resolve_local_dns() -> object:
+        return dns.query("local")
+  - |
+    import sqlalchemy
+
+    def resolve_dns_with_sqlalchemy_imported() -> object:
+        return dns.query("local")
+  - |
+    from sqlalchemy.orm import Session
+
+    def filter_dataframe_with_sqlalchemy_imported(df: DataFrame) -> DataFrame:
+        return df.query("age > 30")
+  - |
+    def filter_dataframe(df: DataFrame) -> DataFrame:
+        return df.query("age > 30")
+  - |
+    from sqlalchemy.orm import Session
+
+    def make_session(engine: object) -> Session:
+        db = Session(engine)
+        return db
+
+    def filter_sibling_dataframe(db: DataFrame) -> DataFrame:
+        return db.query("a > 1")
+  - |
+    from sqlalchemy.orm import Session
+
+    db = Session(engine)
+
+    def filter_shadowed_dataframe(db: DataFrame) -> DataFrame:
+        return db.query("a > 1")
+  - |
+    def helper(engine: object) -> object:
+        from sqlalchemy.orm import Session
+
+        return Session(engine)
+
+    def other(client: object) -> object:
+        return Session(client).query("a > 1")
+  - |
+    from sqlalchemy.orm import Session
+
+    def setup(Session: object) -> object:
+        def query_outer_param(engine: object) -> object:
+            return Session(engine).query("a > 1")
+
+        return query_outer_param
+  - |
+    from sqlalchemy.orm import Session
+
+    db = Session(engine)
+
+    def setup(db: object) -> object:
+        def query_outer_db() -> object:
+            return db.query("a > 1")
+
+        return query_outer_db
+  - |
+    from sqlalchemy.orm import Session
+
+    def filter_rows_pandas_alias(rows: object) -> object:
+        from pandas import DataFrame as Session
+
+        db = Session(rows)
+        return db.query("a > 1")
+  - |
+    from sqlalchemy.orm import Session
+
+    def filter_rows_requests_session(rows: object) -> object:
+        from requests import Session
+
+        db = Session(rows)
+        return db.query("a > 1")
+invalid:
+  - |
+    def find_active(session: Session) -> list[UserRow]:
+        return session.query(UserRow).all()
+  - |
+    def find_active_dep(db: AsyncSession = Depends(get_db)) -> list[UserRow]:
+        return db.query(UserRow).all()
+  - |
+    import sqlalchemy
+
+    def find_imported_mod(db_session) -> list[UserRow]:
+        return db_session.query(UserRow).all()
+  - |
+    def find_local_imported_mod(db_session) -> list[UserRow]:
+        import sqlalchemy
+
+        return db_session.query(UserRow).all()
+  - |
+    from sqlalchemy.orm import Session
+
+    db = Session(engine)
+
+    def find_module_assigned_session() -> list[UserRow]:
+        return db.query(UserRow).all()
+  - |
+    from sqlalchemy.orm import Session
+
+    def find_assigned_session(engine: object) -> list[UserRow]:
+        db = Session(engine)
+        return db.query(UserRow).all()
+  - |
+    from sqlalchemy.orm import Session
+
+    def find_direct_session_ctor(engine: object) -> list[UserRow]:
+        return Session(engine).query(UserRow).all()
+  - |
+    from sqlalchemy.orm import Session as OrmSession
+
+    def find_direct_aliased_session_ctor(engine: object) -> list[UserRow]:
+        return OrmSession(engine).query(UserRow).all()
+  - |
+    def find_direct_local_session_ctor(engine: object) -> list[UserRow]:
+        from sqlalchemy.orm import Session
+
+        return Session(engine).query(UserRow).all()
+  - |
+    def setup_ctor_override(Session: object) -> object:
+        def query_inner(engine: object) -> list[UserRow]:
+            from sqlalchemy.orm import Session
+
+            return Session(engine).query(UserRow).all()
+
+        return query_inner
+  - |
+    from sqlalchemy.orm import Session
+
+    def setup_db_override(db: object) -> object:
+        def query_inner(engine: object) -> list[UserRow]:
+            db = Session(engine)
+            return db.query(UserRow).all()
+
+        return query_inner
+  - |
+    from sqlalchemy.orm import sessionmaker
+
+    def find_direct_sessionmaker(engine: object) -> list[UserRow]:
+        return sessionmaker(bind=engine)().query(UserRow).all()
+  - |
+    from sqlalchemy.orm import sessionmaker
+
+    def find_context_session(engine: object) -> list[UserRow]:
+        with sessionmaker(bind=engine)() as handle:
+            return handle.query(UserRow).all()
+  - |
+    def seed_rows(session: Session, rows: list[dict[str, object]]) -> None:
+        session.bulk_insert_mappings(UserRow, rows)
+  - |
+    def save_batch(session: Session, items: list[UserRow]) -> None:
+        session.bulk_save_objects(items)
+  - |
+    Base = declarative_base()
+  - |
+    LegacyBase = orm.declarative_base()
+  - |
+    class LegacyUser(Base):
+        __tablename__ = "users"
+        id = Column(Integer, primary_key=True)
+  - |
+    class LegacyAccount(Base):
+        __tablename__ = "accounts"
+        balance = sa.Column(sa.Numeric(19, 4), nullable=False)

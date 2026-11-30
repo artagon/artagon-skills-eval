@@ -1,0 +1,36 @@
+id: adts-no-mutable-domain-collections
+language: Python
+severity: error
+message: "Use tuple, frozenset, Sequence/Mapping inputs, FrozenMap, or PersistentMap/PersistentSet instead of mutable collection annotations in domain/."
+note: "Mutable container fields on frozen models remain mutatable in-place and break hashability and lock-free thread safety."
+files:
+  - "**/domain/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern:
+        context: "x: list[$$$ARGS]"
+        selector: generic_type
+    - pattern:
+        context: "x: dict[$$$ARGS]"
+        selector: generic_type
+    - pattern:
+        context: "x: set[$$$ARGS]"
+        selector: generic_type
+    - pattern:
+        context: "x: MutableSequence[$$$ARGS]"
+        selector: generic_type
+    - pattern:
+        context: "x: MutableMapping[$$$ARGS]"
+        selector: generic_type
+    - pattern:
+        context: "x: MutableSet[$$$ARGS]"
+        selector: generic_type
+  not:
+    inside:
+      pattern: cast($TYPE, $VAL)
+      stopBy: end

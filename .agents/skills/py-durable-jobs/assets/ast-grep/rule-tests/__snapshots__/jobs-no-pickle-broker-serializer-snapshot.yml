@@ -1,0 +1,80 @@
+id: jobs-no-pickle-broker-serializer
+snapshots:
+  "@celery_app.task(serializer=\"pickle\")\ndef legacy_worker(raw: object) -> None:\n    pass\n":
+    labels:
+    - source: serializer="pickle"
+      style: primary
+      start: 17
+      end: 36
+    - source: serializer
+      style: secondary
+      start: 17
+      end: 27
+    - source: "\"pickle\""
+      style: secondary
+      start: 28
+      end: 36
+  "celery_app.conf.accept_content = [\"json\", \"yaml\"]\n":
+    labels:
+    - source: celery_app.conf.accept_content = ["json", "yaml"]
+      style: primary
+      start: 0
+      end: 49
+    - source: celery_app.conf.accept_content
+      style: secondary
+      start: 0
+      end: 30
+    - source: "\"yaml\""
+      style: secondary
+      start: 42
+      end: 48
+    - source: "[\"json\", \"yaml\"]"
+      style: secondary
+      start: 33
+      end: 49
+  "celery_app.conf.result_serializer = \"marshal\"\n":
+    labels:
+    - source: celery_app.conf.result_serializer = "marshal"
+      style: primary
+      start: 0
+      end: 45
+    - source: celery_app.conf.result_serializer
+      style: secondary
+      start: 0
+      end: 33
+    - source: "\"marshal\""
+      style: secondary
+      start: 36
+      end: 45
+  "celery_app.conf.update(accept_content=[\"json\", \"pickle\"])\n":
+    labels:
+    - source: accept_content=["json", "pickle"]
+      style: primary
+      start: 23
+      end: 56
+    - source: accept_content
+      style: secondary
+      start: 23
+      end: 37
+    - source: "\"pickle\""
+      style: secondary
+      start: 47
+      end: 55
+    - source: "\"pickle\""
+      style: secondary
+      start: 47
+      end: 55
+  "celery_app.conf.update(task_serializer=\"pickle\")\n":
+    labels:
+    - source: task_serializer="pickle"
+      style: primary
+      start: 23
+      end: 47
+    - source: task_serializer
+      style: secondary
+      start: 23
+      end: 38
+    - source: "\"pickle\""
+      style: secondary
+      start: 39
+      end: 47

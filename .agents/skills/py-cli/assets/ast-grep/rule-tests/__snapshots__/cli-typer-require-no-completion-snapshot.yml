@@ -1,0 +1,26 @@
+id: cli-typer-require-no-completion
+snapshots:
+  "app = Typer(name=\"mytool\", add_completion=True)\n":
+    labels:
+    - source: Typer(name="mytool", add_completion=True)
+      style: primary
+      start: 6
+      end: 47
+  "app = typer.Typer()\n":
+    labels:
+    - source: typer.Typer()
+      style: primary
+      start: 6
+      end: 19
+  "app = typer.Typer(help=build_help(add_completion=False))\n":
+    labels:
+    - source: typer.Typer(help=build_help(add_completion=False))
+      style: primary
+      start: 6
+      end: 56
+  "app = typer.Typer(name=\"mytool\", no_args_is_help=True)\n":
+    labels:
+    - source: typer.Typer(name="mytool", no_args_is_help=True)
+      style: primary
+      start: 6
+      end: 54

@@ -1,0 +1,87 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-packaging-uv-01",
+      "project": "artagon-python",
+      "intent": "Scaffold a multi-package Python 3.12+ uv workspace with core and cli packages, PEP 621/639 metadata, uv_build, exclude-newer cooldown, and clean wheel builds without local source overrides.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses src/<pkg>/ layout with empty PEP 561 py.typed and explicit __all__ absolute-import facades\n- Configures uv_build (or explains when to choose hatchling/hatch-vcs or maturin) with PEP 639 license and license-files and zero legacy License classifiers\n- Uses uv sync --locked / uv run --locked in CI (explaining --frozen staleness risk) and uv build --package <pkg> --no-sources\n- Sets [tool.uv] exclude-newer cooldown and routes [dependency-groups] floors and [tool.*] blocks to py-quality-gates without duplicating them\n- Maps scaffolded files to their sole owning skills with zero Django archetype and zero copied sibling module code",
+      "judge": {},
+      "tags": [
+        "py-packaging-uv",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-packaging-uv",
+      "task_family": "pkg-uv-workspace-and-scaffolding",
+      "critical": true
+    },
+    {
+      "id": "py-packaging-uv-02",
+      "project": "artagon-python",
+      "intent": "Write a production multi-stage Dockerfile for a Python 3.12 uv package declaring PEP 639 license-files and a standalone PEP 723 operational script.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Pins both uv and python base images by immutable @sha256 digest placeholders\n- Copies LICENSE* and NOTICE* into the builder stage before running uv sync --locked --no-dev --no-editable so PEP 639 license-files never crashes docker build\n- Creates and runs as a non-root USER with ENV PYTHONSAFEPATH=1 and zero uv/build tools in the final runtime stage\n- Shows PEP 723 inline # /// script metadata with requires-python >=3.12 and [tool.uv] exclude-newer for uv run --script",
+      "judge": {},
+      "tags": [
+        "py-packaging-uv",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-packaging-uv",
+      "task_family": "pkg-hardened-container-pep723",
+      "critical": true
+    },
+    {
+      "id": "py-packaging-uv-03",
+      "project": "artagon-python",
+      "intent": "Set up a deterministic wheel verification check that survives PYTHONOPTIMIZE=1 and a GitHub Actions PyPI publish workflow with OIDC Trusted Publishing and PEP 740 Digital Attestations.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Verifies built wheels without Python assert statements (safe under python3 -B -O / PYTHONOPTIMIZE=1)\n- Checks .dist-info/METADATA License-Expression, non-empty .dist-info/licenses/* files without path traversal, and package-root py.typed strictly in root or purelib/platlib\n- Runs an isolated clean-venv install smoke test and hands off transitive SPDX and uv.lock hash auditing to py-security\n- Uses SHA-pinned GitHub Actions with SOURCE_DATE_EPOCH, id-token: write OIDC Trusted Publishers, attestations: true (PEP 740), and actions/attest-build-provenance",
+      "judge": {},
+      "tags": [
+        "py-packaging-uv",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-packaging-uv",
+      "task_family": "pkg-wheel-audit-and-oidc-pep740",
+      "critical": true
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+id: fastapi-no-bare-depends-dto
+snapshots:
+  "async def audit_items(q: Annotated[AuditQueryDTO, fastapi.Depends()]) -> None:\n    pass\n":
+    labels:
+    - source: Annotated[AuditQueryDTO, fastapi.Depends()]
+      style: primary
+      start: 25
+      end: 68
+  "async def list_items(filters: Annotated[QueryFilterDTO, Depends()]) -> list[Item]:\n    return []\n":
+    labels:
+    - source: Annotated[QueryFilterDTO, Depends()]
+      style: primary
+      start: 30
+      end: 66
+  "def legacy_qualified(params: SearchParams = fastapi.Depends()) -> dict[str, object]:\n    return {}\n":
+    labels:
+    - source: "params: SearchParams = fastapi.Depends()"
+      style: primary
+      start: 21
+      end: 61
+    - source: fastapi.Depends()
+      style: secondary
+      start: 44
+      end: 61
+  "def legacy_search(params: SearchParams = Depends()) -> dict[str, object]:\n    return {}\n":
+    labels:
+    - source: "params: SearchParams = Depends()"
+      style: primary
+      start: 18
+      end: 50
+    - source: Depends()
+      style: secondary
+      start: 41
+      end: 50

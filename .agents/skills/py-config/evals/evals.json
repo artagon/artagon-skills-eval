@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-config",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "cfg-frozen-settings-and-five-sources",
+      "critical": true,
+      "prompt": "Define a frozen `pydantic-settings` `AppSettings` schema for Python 3.12 (`pydantic>=2.12`) with `APP_` prefix, `__` nested delimiter, comma-separated `cors_origins` tuple, immutable string-to-string `labels` mapping, `SecretStr` / `SealedSecret` credentials, and deterministic 5-source precedence (`init`, `env`, `.env`, `config.toml`, hardened `/run/secrets`).",
+      "expected_output": "Uses SettingsConfigDict(frozen=True, extra='forbid', hide_input_in_errors=True, env_ignore_empty=True, env_prefix='APP_', env_nested_delimiter='__'), types cors_origins with Annotated[tuple[str, ...], NoDecode, BeforeValidator(...)] and labels with FrozenMap/MappingProxyType (never mutable list/dict), wraps credentials in SecretStr or SealedSecret, overrides settings_customise_sources for exact 5-source order, and validates /run/secrets directory permissions before enabling SecretsSettingsSource.",
+      "files": [],
+      "expectations": [
+        "Sets frozen=True, extra='forbid', hide_input_in_errors=True, and env_ignore_empty=True on SettingsConfigDict and nested BaseModel configs",
+        "Uses NoDecode tuple and FrozenMap/MappingProxyType instead of mutable list or dict fields, and wraps credentials in SecretStr or SealedSecret",
+        "Implements settings_customise_sources returning (init_settings, env_settings, dotenv_settings, TomlConfigSettingsSource, optional SecretsSettingsSource)",
+        "Never instantiates AppSettings() at module import time or caches it behind @lru_cache"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "cfg-low-cc-env-prefix-typo-guard",
+      "critical": true,
+      "prompt": "Catch misspelled `APP_*` OS environment variables such as `APP_DB__POORT=5433` that `pydantic-settings` silently ignores despite `extra='forbid'`, while keeping every helper at cyclomatic complexity `<= 6`, supporting nested models, dynamic `FrozenMap` keys (`APP_LABELS__REGION`), and `AliasChoices`/`AliasPath`, and never echoing secret values in errors.",
+      "expected_output": "Decomposes validate_prefixed_environ(settings_cls, environ) into small helpers (each Radon CC <= 6) walking BaseModel leaf paths, parent JSON object prefixes, open Mappingprefixes (APP_LABELS__*), and validation_alias/AliasChoices/AliasPath roots, invokes it from @model_validator(mode='after'), and reports only sorted unknown environment variable names (never values).",
+      "files": [],
+      "expectations": [
+        "Detects unknown APP_* environment variable names while admitting valid leaf keys, nested __ paths, parent JSON keys, and dynamic Mapping prefixes",
+        "Honors field alias and validation_alias (str, AliasPath, AliasChoices) without false positives",
+        "Keeps every helper function at Radon cyclomatic complexity <= 6 (zero Grade C functions)",
+        "Reports only unknown variable names and chains startup failures via SettingsStartupError from None without leaking secret values"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "cfg-fcis-bootstrap-composition-root",
+      "critical": true,
+      "prompt": "Write `bootstrap.py` as the sole Functional-Core / Imperative-Shell Composition Root supporting both synchronous CLI commands and async service lifespans: load `AppSettings`, mint `SecretUnsealKey`, register exact secrets in `SecretVault`, configure `stderr` logging, manage adapter lifecycles via `ExitStack` / `AsyncExitStack`, and yield a frozen `AppContext`.",
+      "expected_output": "Implements @contextmanager bootstrap_cli and @asynccontextmanager bootstrap_async inside bootstrap.py (the only module alongside config.py allowed to read os.environ or mint SecretUnsealKey), registers unsealed credentials into SecretVault before configuring stderr structlog, enters sync/async adapters on ExitStack/AsyncExitStack, and yields frozen AppContext with deterministic LIFO teardown.",
+      "files": [],
+      "expectations": [
+        "Confines os.environ access, AppSettings loading, and SecretUnsealKey minting to the startup boundary (config.py / bootstrap.py)",
+        "Registers unsealed credential strings in SecretVault before initializing stderr logging",
+        "Uses contextlib.ExitStack / AsyncExitStack to guarantee deterministic adapter cleanup on startup or runtime failure",
+        "Yields an immutable AppContext injected into CLI ctx.obj or ASGI app.state without global singletons"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "cfg-startup-redaction-and-monkeypatch-isolation",
+      "critical": true,
+      "prompt": "Write a startup loader `load_app_settings(environ)` that catches Pydantic `ValidationError` on invalid production config, logs only safe field paths without leaking rejected secret values, raises `SettingsStartupError` with `from None`, and prove complete `pytest` `monkeypatch` test isolation with no state bleed.",
+      "expected_output": "Catches ValidationError inside load_app_settings, formats safe field locations (using include_input=False, include_context=False or py-errors public_validation_errors) onto stderr, raises SettingsStartupError('Invalid startup configuration; see stderr log') from None so raw ValidationError frames are suppressed, and tests valid overrides, prefix typo rejection, and rejected-secret non-leakage using isolated environ mappings or monkeypatch.setenv.",
+      "files": [],
+      "expectations": [
+        "Suppresses raw ValidationError exception chaining via raise SettingsStartupError(...) from None",
+        "Never echoes rejected credential values or raw ValidationError.json() payloads to stdout or exception messages",
+        "Passes explicit environ mappings or uses pytest monkeypatch without @lru_cache.cache_clear() workarounds",
+        "Includes a canary test asserting a rejected short signing secret never appears in exception text or stderr"
+      ]
+    }
+  ]
+}

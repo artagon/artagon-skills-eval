@@ -1,0 +1,114 @@
+id: conc-no-blocking-call-in-async
+language: Python
+severity: error
+message: "Do not call blocking sleep, HTTP, or subprocess APIs directly inside async def; use async equivalents or pass a callable reference to await asyncio.to_thread(fn, ...)."
+note: "Synchronous time.sleep(), requests/urllib HTTP calls, and blocking subprocess helpers stall the entire event loop thread for all concurrent tasks—including when eagerly invoked as an argument like await asyncio.to_thread(time.sleep(2))."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+constraints:
+  SUBPROC_FN:
+    regex: '^(run|call|check_call|check_output)$'
+rule:
+  inside:
+    kind: function_definition
+    regex: '^async\b'
+    stopBy:
+      kind: function_definition
+  not:
+    inside:
+      field: body
+      kind: lambda
+      stopBy:
+        kind: function_definition
+      not:
+        inside:
+          field: function
+          kind: call
+          stopBy:
+            not:
+              kind: parenthesized_expression
+      any:
+        - inside:
+            any:
+              - pattern: asyncio.to_thread($$$)
+              - pattern: to_thread($$$)
+              - pattern: $LOOP.run_in_executor($$$)
+              - pattern: anyio.to_thread.run_sync($$$)
+              - pattern: to_thread.run_sync($$$)
+            stopBy:
+              kind: function_definition
+        - inside:
+            field: right
+            kind: assignment
+            stopBy:
+              not:
+                kind: parenthesized_expression
+            has:
+              field: left
+              kind: identifier
+              pattern: $CB
+            inside:
+              kind: function_definition
+              stopBy:
+                kind: function_definition
+              all:
+                - has:
+                    stopBy:
+                      kind: function_definition
+                    kind: call
+                    any:
+                      - all:
+                          - has:
+                              field: function
+                              any:
+                                - pattern: asyncio.to_thread
+                                - kind: identifier
+                                  regex: '^to_thread$'
+                                - pattern: anyio.to_thread.run_sync
+                                - pattern: to_thread.run_sync
+                          - has:
+                              field: arguments
+                              has:
+                                kind: identifier
+                                stopBy: neighbor
+                                pattern: $CB
+                      - all:
+                          - has:
+                              field: function
+                              kind: attribute
+                              has:
+                                field: attribute
+                                regex: '^run_in_executor$'
+                          - has:
+                              field: arguments
+                              has:
+                                kind: identifier
+                                stopBy: neighbor
+                                pattern: $CB
+                - not:
+                    has:
+                      stopBy:
+                        kind: function_definition
+                      kind: call
+                      has:
+                        field: function
+                        any:
+                          - kind: identifier
+                            pattern: $CB
+                          - kind: parenthesized_expression
+                            has:
+                              stopBy:
+                                not:
+                                  kind: parenthesized_expression
+                              kind: identifier
+                              pattern: $CB
+  any:
+    - pattern: time.sleep($$$ARGS)
+    - pattern: requests.$METHOD($$$ARGS)
+    - pattern: urllib.request.urlopen($$$ARGS)
+    - pattern: subprocess.$SUBPROC_FN($$$ARGS)

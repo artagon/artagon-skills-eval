@@ -1,0 +1,43 @@
+id: err-no-unchained-raise-in-except
+valid:
+  - |
+    try:
+        fetch()
+    except TimeoutError as exc:
+        err = UpstreamError("timeout")
+        err.add_note("attempt=1")
+        raise err from exc
+  - |
+    try:
+        parse()
+    except ValueError as exc:
+        raise DomainError("invalid") from None
+  - |
+    try:
+        fetch()
+    except TimeoutError as exc:
+        exc.add_note("stage=fetch")
+        raise
+  - |
+    try:
+        fetch()
+    except TimeoutError as exc:
+        raise exc
+invalid:
+  - |
+    try:
+        fetch()
+    except TimeoutError as exc:
+        raise UpstreamError("timeout")
+  - |
+    try:
+        fetch()
+    except TimeoutError as exc:
+        err = UpstreamError("timeout")
+        err.add_note("attempt=1")
+        raise err
+  - |
+    try:
+        read_file()
+    except OSError as e:
+        raise StorageError("disk_failed")

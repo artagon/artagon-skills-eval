@@ -1,0 +1,32 @@
+id: rev-no-assert-in-production
+valid:
+  - |
+    def ensure_positive(amount: int) -> int:
+        if amount <= 0:
+            raise ValueError("amount must be positive")
+        return amount
+  - |
+    def dispatch(mode: Literal["a"]) -> str:
+        match mode:
+            case "a":
+                return "ok"
+        assert_never(mode)
+  - |
+    def check_narrowing(val: str) -> str:
+        _checked = assert_type(val, str)
+        return _checked
+  - |
+    # assert statements belong only in pytest suites
+    label = "assert_guard"
+invalid:
+  - |
+    def parse_age(raw: int) -> int:
+        assert raw >= 0
+        return raw
+  - |
+    def require_admin(is_admin: bool) -> None:
+        assert is_admin, "admin required"
+  - |
+    def validate_payload(data: object) -> dict[str, object]:
+        assert isinstance(data, dict)
+        return data

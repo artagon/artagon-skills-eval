@@ -1,0 +1,34 @@
+id: conc-no-unmanaged-open
+language: Python
+severity: error
+message: "Enter open() handles via 'with ...:' or ExitStack.enter_context(...) so file descriptors close deterministically."
+note: "Bare open() assignments and inline open(...).read() expressions leak file descriptors on exceptions and delay closure until non-deterministic garbage collection."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: open($$$ARGS)
+    - pattern: io.open($$$ARGS)
+    - pattern: Path($$$P).open($$$ARGS)
+    - pattern: pathlib.Path($$$P).open($$$ARGS)
+  not:
+    any:
+      - inside:
+          kind: with_item
+      - inside:
+          kind: as_pattern
+          inside:
+            kind: with_item
+      - inside:
+          kind: argument_list
+          inside:
+            any:
+              - pattern: $STACK.enter_context($$$EC_ARGS)
+              - pattern: enter_context($$$EC_ARGS)
+              - pattern: closing($$$CL_ARGS)
+              - pattern: contextlib.closing($$$CL_ARGS)

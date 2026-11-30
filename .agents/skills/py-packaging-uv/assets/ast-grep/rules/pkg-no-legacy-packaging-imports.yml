@@ -1,0 +1,30 @@
+id: pkg-no-legacy-packaging-imports
+language: Python
+severity: error
+message: "Do not use legacy pkg_resources, distutils, imp, or deprecated importlib.resources helpers; use importlib.metadata and importlib.resources.files()."
+note: "pkg_resources scans every installed distribution at import time; distutils and imp were removed in Python 3.12; legacy importlib.resources helpers are superseded by files()."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        kind: dotted_name
+        stopBy: end
+        regex: '^(?:pkg_resources|distutils|imp)(?:\.|$)'
+    - kind: import_from_statement
+      has:
+        field: module_name
+        kind: dotted_name
+        regex: '^(?:pkg_resources|distutils|imp)(?:\.|$)'
+    - pattern: importlib.resources.read_text($$$)
+    - pattern: importlib.resources.open_text($$$)
+    - pattern: importlib.resources.read_binary($$$)
+    - pattern: importlib.resources.open_binary($$$)
+    - pattern: importlib.resources.contents($$$)
+    - pattern: importlib.resources.path($$$)

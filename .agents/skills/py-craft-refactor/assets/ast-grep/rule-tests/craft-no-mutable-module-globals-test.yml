@@ -1,0 +1,28 @@
+id: craft-no-mutable-module-globals
+valid:
+  - |
+    __all__ = ["Order", "parse_order"]
+  - |
+    SPECS: Final[Mapping[str, str]] = MappingProxyType({"csv": ","})
+    ALLOWED: Final[frozenset[str]] = frozenset({"csv", "tsv"})
+    DEFAULTS: Final[tuple[str, ...]] = ("csv", "tsv")
+  - |
+    def build_index() -> dict[str, int]:
+        local_cache: dict[str, int] = {}
+        return local_cache
+  - |
+    class Registry:
+        items: tuple[str, ...] = ()
+invalid:
+  - |
+    REGISTRY = {}
+  - |
+    ALLOWED_MODES: Final[list[str]] = ["fast", "strict"]
+  - |
+    SUPPORTED_TAGS = {"v1", "v2"}
+  - |
+    CACHE_MAP = dict()
+  - |
+    BUFFER_ITEMS = list()
+  - |
+    ACTIVE_TENANTS: set[str] = set()

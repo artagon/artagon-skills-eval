@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-errors",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "err-three-lane-railway-and-nested-match",
+      "critical": true,
+      "prompt": "Architect error handling for a payment ingestion pipeline that validates thousands of line items (reporting all errors per batch), calls an upstream billing adapter that may time out, and must shut down immediately on asyncio.CancelledError or a fatal isolation breach.",
+      "expected_output": "Partitions failures into 3 lanes: Lane 1 uses frozen slotted Ok[T]|Err[E] railway combinators (.map/.and_then) plus applicative collect_all() (unpacking case Err(error=err): before nested match + assert_never(err)), Lane 2 translates upstream exceptions via DomainError with IntEnum exit_code, StrEnum reason_code, raise ... from exc, and PEP 678 add_note(), and Lane 3 enforces the BaseException/CancelledError/FatalInvariantError golden rule (never swallowed; cleanup then bare raise).",
+      "files": [],
+      "expectations": [
+        "Separates expected per-item validation (Lane 1 Result[T, E]), recoverable operational failures (Lane 2 DomainError), and cancellation/fatal latches (Lane 3 BaseException)",
+        "Provides applicative collect_all() alongside fail-fast collect_results() and unpacks case Err(error=err): with a nested match + assert_never(err)",
+        "Chains boundary adapter exceptions with raise err from exc and enriches non-secret context via PEP 678 add_note()",
+        "Preserves asyncio.CancelledError and FatalInvariantError(BaseException) without swallowing them"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "err-public-validation-errors-canary",
+      "critical": true,
+      "prompt": "Sanitize Pydantic ValidationError payloads for public JSON responses on a schema that has SecretStr fields, a tuple of nested target models, a string-keyed map, an integer-keyed map, and a multi-segment AliasPath field, and write a canary test proving no rejected secret leaks.",
+      "expected_output": "Uses the sole canonical schema-walking public_validation_errors(exc, *schemas) projection (calling exc.errors(include_url=False, include_input=False, include_context=False), walking BaseModel fields, AliasPath/_AliasTail, AliasChoices, union tags, emitting int indices strictly at Sequence nodes while omitting dynamic str/int mapping keys and unknown extra fields) and verifies value, string-key, integer-key, extra-field, and AliasPath assertions on immutable models.",
+      "files": [],
+      "expectations": [
+        "Never calls json.dumps(exc.errors()) or exc.json() without include_input=False and include_context=False",
+        "Walks the declared Pydantic schema graph (including AliasPath, AliasChoices, and union tags) so int loc segments are emitted only at Sequence nodes and never at Mapping[int, V] nodes",
+        "Omits rejected extra='forbid' root keys and dynamic str/int mapping keys while preserving sequence indices like ['targets', 0, 'url']",
+        "Tests value, string-key, integer-key, and extra-field canaries without using mutable list/dict fields on frozen models"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "err-expression-option-either-envelopes",
+      "critical": false,
+      "prompt": "In a Tier-2 functional core using Expression, model an optional field that must serialize as JSON null while avoiding sentinel strings in Python, represent a non-error CacheHit vs FreshFetch branch, and define closed discriminated DomainError ADTs with OkEnvelope/ErrEnvelope.",
+      "expected_output": "Uses Expression Option[T] bridged via Draft 2020-12 NullableOption[T] (Some(v)/NOTHING <-> T | null), models non-error binary branching with @final @case Left/Right Either[L, R], defines closed discriminated DomainError ADTs with exhaustive assert_never exit-code projection, and defines OkEnvelope[T]/ErrEnvelope consuming RedactedStr from py-security (never redefining RedactedStr).",
+      "files": [],
+      "expectations": [
+        "Bridges Expression Option[T] to Draft 2020-12 T | null via NullableOption[T]",
+        "Uses Either[L, R] (Left/Right TaggedUnion) for symmetric non-error branching instead of misusing Result",
+        "Defines closed discriminated DomainError ADTs and OkEnvelope[T]/ErrEnvelope consuming RedactedStr from py-security without redefining RedactedStr",
+        "Routes CLI stdout rendering/typer.Exit to py-cli and FastAPI exception handlers to py-fastapi"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "err-except-star-and-batch-result",
+      "critical": true,
+      "prompt": "Translate an ExceptionGroup of TimeoutError and ValueError leaves into structured DomainError records while preserving BaseException teardown, and design an immutable batch runner that records per-item failures without swallowing KeyboardInterrupt or calling sys.exit inside domain code.",
+      "expected_output": "Uses PEP 654 except* TimeoutError and except* ValueError with PEP 678 add_note() so unhandled BaseException/CancelledError propagates untouched, implements frozen slotted BatchResult[OutT] and run_batch catching Exception (never BaseException), and forbids sys.exit/typer.Exit/HTTPException inside domain/ and ports/.",
+      "files": [],
+      "expectations": [
+        "Uses PEP 654 except* handlers targeting specific Exception leaves so CancelledError and BaseException propagate untouched",
+        "Builds frozen slotted BatchResult[OutT] with tuple fields (succeeded, failed) and run_batch catching Exception only",
+        "Forbids sys.exit(), os._exit(), typer.Exit(), and HTTPException() inside domain/ and ports/",
+        "Routes TaskGroup fan-out orchestration to py-concurrency while owning the CancelledError/BaseException golden rule"
+      ]
+    }
+  ]
+}

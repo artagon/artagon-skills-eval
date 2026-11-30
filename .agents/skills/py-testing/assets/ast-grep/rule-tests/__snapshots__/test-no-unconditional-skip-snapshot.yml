@@ -1,0 +1,26 @@
+id: test-no-unconditional-skip
+snapshots:
+  "@pytest.mark.skip\ndef test_bare_skip() -> None:\n    assert compute(1) == 2\n":
+    labels:
+    - source: pytest.mark.skip
+      style: primary
+      start: 1
+      end: 17
+  "@pytest.mark.skip(reason=\"flaky on CI\")\ndef test_called_skip() -> None:\n    assert compute(1) == 2\n":
+    labels:
+    - source: pytest.mark.skip(reason="flaky on CI")
+      style: primary
+      start: 1
+      end: 39
+  "def test_runtime_skip() -> None:\n    pytest.skip(\"not implemented yet\")\n":
+    labels:
+    - source: pytest.skip("not implemented yet")
+      style: primary
+      start: 37
+      end: 71
+  "opt_pkg = pytest.importorskip(\"optional_dep\")\n":
+    labels:
+    - source: pytest.importorskip("optional_dep")
+      style: primary
+      start: 10
+      end: 45

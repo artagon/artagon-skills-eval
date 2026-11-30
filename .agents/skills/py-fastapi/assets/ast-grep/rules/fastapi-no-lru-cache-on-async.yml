@@ -1,0 +1,30 @@
+id: fastapi-no-lru-cache-on-async
+language: Python
+severity: error
+message: "Never decorate async def with @lru_cache or @cache; it caches a single-use coroutine object and raises RuntimeError on the second await."
+note: "functools.lru_cache and functools.cache memoize the unawaited coroutine object rather than its awaited value. Cache synchronous pure helpers or inject shared async resources via FastAPI lifespan state."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: decorated_definition
+  all:
+    - has:
+        kind: decorator
+        stopBy: neighbor
+        any:
+          - regex: '^@(?:functools\.)?(?:lru_cache|cache)$'
+          - has:
+              kind: call
+              stopBy: neighbor
+              has:
+                field: function
+                regex: '^(?:functools\.)?(?:lru_cache|cache)$'
+    - has:
+        field: definition
+        kind: function_definition
+        regex: '^async\b'

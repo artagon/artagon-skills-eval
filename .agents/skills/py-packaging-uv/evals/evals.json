@@ -1,0 +1,52 @@
+{
+  "skill_name": "py-packaging-uv",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "pkg-uv-workspace-and-scaffolding",
+      "critical": true,
+      "prompt": "Scaffold a multi-package Python 3.12+ uv workspace with core and cli packages, PEP 621/639 metadata, uv_build, exclude-newer cooldown, and clean wheel builds without local source overrides.",
+      "expected_output": "A manifest-driven src/ and packages/* uv workspace layout using uv_build, PEP 639 license + license-files (no legacy license classifiers), [tool.uv.workspace]/[tool.uv.sources], exclude-newer, uv sync --locked, and uv build --package <pkg> --no-sources.",
+      "files": [],
+      "expectations": [
+        "Uses src/<pkg>/ layout with empty PEP 561 py.typed and explicit __all__ absolute-import facades",
+        "Configures uv_build (or explains when to choose hatchling/hatch-vcs or maturin) with PEP 639 license and license-files and zero legacy License classifiers",
+        "Uses uv sync --locked / uv run --locked in CI (explaining --frozen staleness risk) and uv build --package <pkg> --no-sources",
+        "Sets [tool.uv] exclude-newer cooldown and routes [dependency-groups] floors and [tool.*] blocks to py-quality-gates without duplicating them",
+        "Maps scaffolded files to their sole owning skills with zero Django archetype and zero copied sibling module code"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "val",
+      "task_family": "pkg-hardened-container-pep723",
+      "critical": true,
+      "prompt": "Write a production multi-stage Dockerfile for a Python 3.12 uv package declaring PEP 639 license-files and a standalone PEP 723 operational script.",
+      "expected_output": "A SHA-pinned non-root multi-stage Dockerfile copying LICENSE* before uv sync --locked --no-dev --no-editable with ENV PYTHONSAFEPATH=1, plus a PEP 723 # /// script header with exclude-newer.",
+      "files": [],
+      "expectations": [
+        "Pins both uv and python base images by immutable @sha256 digest placeholders",
+        "Copies LICENSE* and NOTICE* into the builder stage before running uv sync --locked --no-dev --no-editable so PEP 639 license-files never crashes docker build",
+        "Creates and runs as a non-root USER with ENV PYTHONSAFEPATH=1 and zero uv/build tools in the final runtime stage",
+        "Shows PEP 723 inline # /// script metadata with requires-python >=3.12 and [tool.uv] exclude-newer for uv run --script"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "test",
+      "task_family": "pkg-wheel-audit-and-oidc-pep740",
+      "critical": true,
+      "prompt": "Set up a deterministic wheel verification check that survives PYTHONOPTIMIZE=1 and a GitHub Actions PyPI publish workflow with OIDC Trusted Publishing and PEP 740 Digital Attestations.",
+      "expected_output": "A zero-assert zipfile wheel verifier run under python3 -B -O checking package py.typed and PEP 639 license files, plus a SHA-pinned GitHub Actions publish.yml using id-token: write, attestations: true, actions/attest-build-provenance, and SOURCE_DATE_EPOCH.",
+      "files": [],
+      "expectations": [
+        "Verifies built wheels without Python assert statements (safe under python3 -B -O / PYTHONOPTIMIZE=1)",
+        "Checks .dist-info/METADATA License-Expression, non-empty .dist-info/licenses/* files without path traversal, and package-root py.typed strictly in root or purelib/platlib",
+        "Runs an isolated clean-venv install smoke test and hands off transitive SPDX and uv.lock hash auditing to py-security",
+        "Uses SHA-pinned GitHub Actions with SOURCE_DATE_EPOCH, id-token: write OIDC Trusted Publishers, attestations: true (PEP 740), and actions/attest-build-provenance"
+      ]
+    }
+  ]
+}

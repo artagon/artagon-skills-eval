@@ -1,0 +1,202 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-cli",
+  "triggers": [
+    {
+      "query": "Wire a Typer command-line app with add_completion=False, Annotated options, and separate stdout JSON versus stderr Rich output.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "cli-trig-typer-dual-channel",
+      "critical": true
+    },
+    {
+      "query": "Prevent Rich Console from hard-wrapping JSON strings at 80 columns or injecting ANSI escape codes under FORCE_COLOR=1.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "cli-trig-rich-json-corruption",
+      "critical": true
+    },
+    {
+      "query": "Implement a Click Group subclass LazyTyperGroup so root --help stays under 100 ms while keeping @app.callback() working.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "cli-trig-lazy-typer-group"
+    },
+    {
+      "query": "Handle BrokenPipeError when piping NDJSON command output into head -n 1 and return POSIX exit status 141.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "cli-trig-sigpipe-ndjson",
+      "critical": true
+    },
+    {
+      "query": "Write a <50 ms Python stdlib argparse hook entrypoint for python3 -I -S -B with a HotPathShimDescriptor.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "cli-trig-tier0-argparse-shim",
+      "critical": true
+    },
+    {
+      "query": "Guard typer.confirm() and Prompt.ask() behind a --yes flag and sys.stdin.isatty() so headless CI pipelines never hang.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "cli-trig-tty-prompt-guard"
+    },
+    {
+      "query": "Fix Click 8.2 TypeError on CliRunner(mix_stderr=False) and assert result.stdout and result.stderr channel separation.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-clirunner-click82",
+      "critical": true
+    },
+    {
+      "query": "Pass a pre-built AppContext through typer.Context.obj and expose a testable main(argv: Sequence[str] | None) -> int entrypoint.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-ctx-obj-main",
+      "critical": true
+    },
+    {
+      "query": "Escape untrusted filenames Containing brackets in Rich stderr Console.print using markup=False and soft_wrap=True.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-rich-markup-escape",
+      "critical": true
+    },
+    {
+      "query": "Return BSD sysexits EX_UNAVAILABLE 69 from a lazy Typer subcommand when an optional dependency extra is missing.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-ex-unavailable-69"
+    },
+    {
+      "query": "Add an eager --version / -V option callback to a Typer root app that writes to stdout and exits 0 cleanly.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-eager-version-flag"
+    },
+    {
+      "query": "Stream compact newline-delimited JSON records from a Typer subcommand using sort_keys=True and explicit stdout flush.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-ndjson-streaming"
+    },
+    {
+      "query": "Map domain failure reason codes at the single Typer command boundary to IntEnum exit codes via typer.Exit.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-single-boundary-exit"
+    },
+    {
+      "query": "Write a pytest CliRunner check proving heavy subcommand modules stay out of sys.modules during root --help.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-import-isolation"
+    },
+    {
+      "query": "Support --format text, json, and jsonl via a StrEnum option on a Typer root callback without bare print() calls.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cli-trig-test-output-format-enum"
+    },
+    {
+      "query": "Design a 3-lane Python failure model separating Ok/Err railway results, DomainError exceptions, and BaseException latches.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "cli-neg-errors-three-lane",
+      "critical": true
+    },
+    {
+      "query": "Sanitize Pydantic ValidationError locations via public_validation_errors so dynamic str and int mapping keys never leak.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "cli-neg-errors-validation-projection",
+      "critical": true
+    },
+    {
+      "query": "Configure structlog WriteLoggerFactory(file=sys.stderr) with post-dict_tracebacks SecretVault scrubbing and zero Any types.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "cli-neg-obs-structlog-stderr",
+      "critical": true
+    },
+    {
+      "query": "Define closed discriminated DomainError ADTs and OkEnvelope/ErrEnvelope models consuming RedactedStr messages.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "cli-neg-errors-domain-envelopes",
+      "critical": true
+    },
+    {
+      "query": "Bridge foreign uvicorn and sqlalchemy stdlib loggers through structlog ProcessorFormatter onto sys.stderr.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "cli-neg-obs-processor-formatter",
+      "critical": true
+    },
+    {
+      "query": "Configure pydantic-settings SettingsConfigDict with env_ignore_empty, NoDecode tuples, and SecretStr credentials.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "cli-neg-config-settings"
+    },
+    {
+      "query": "Translate PEP 654 ExceptionGroup leaves with except* while preserving CancelledError and BaseException propagation.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-errors-except-star",
+      "critical": true
+    },
+    {
+      "query": "Walk Pydantic AliasPath, AliasChoices, and union discriminator tags when redacting ValidationError loc paths.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-errors-aliaspath",
+      "critical": true
+    },
+    {
+      "query": "Propagate W3C traceparent and X-Correlation-ID headers on outbound httpx AsyncClient requests with OpenTelemetry spans.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-obs-traceparent",
+      "critical": true
+    },
+    {
+      "query": "Inject an explicit Prometheus CollectorRegistry with bounded HTTP method and route template labels to prevent cardinality spikes.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-obs-prometheus",
+      "critical": true
+    },
+    {
+      "query": "Profile Python -X importtime cold-start bottlenecks and benchmark memray heap allocations on a batch parser.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-perf-importtime"
+    },
+    {
+      "query": "Declare PEP 621 project scripts, optional extras, and explicit __all__ exports in a src layout",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-pkg-scripts"
+    },
+    {
+      "query": "Wire Settings sources in bootstrap.py using ExitStack and SecretVault without @lru_cache global singletons.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-config-bootstrap"
+    },
+    {
+      "query": "Register FastAPI route dependencies with Annotated Depends and return HTTP 422 ProblemDetails responses.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-fastapi-depends"
+    },
+    {
+      "query": "Implement SealedSecret with SecretUnsealKey, SecretVault.scrub(), and ConfinedRoot O_NOFOLLOW filesystem writes.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cli-neg-test-sec-sealed"
+    }
+  ]
+}

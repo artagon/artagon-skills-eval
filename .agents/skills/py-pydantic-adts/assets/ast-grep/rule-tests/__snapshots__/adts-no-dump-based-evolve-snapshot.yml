@@ -1,0 +1,47 @@
+id: adts-no-dump-based-evolve
+snapshots:
+  "def _evolve(self, **updates: object):\n    return type(self).model_validate(self.model_dump() | updates)\n":
+    labels:
+    - source: type(self).model_validate(self.model_dump() | updates)
+      style: primary
+      start: 49
+      end: 103
+    - source: self.model_dump()
+      style: secondary
+      start: 75
+      end: 92
+    - source: self.model_dump()
+      style: secondary
+      start: 75
+      end: 92
+  "def evolve(self, **updates: object):\n    data = self.model_dump(mode=\"python\")\n    return type(self).model_validate({**data, **updates})\n":
+    labels:
+    - source: self.model_dump(mode="python")
+      style: primary
+      start: 48
+      end: 78
+    - source: evolve
+      style: secondary
+      start: 4
+      end: 10
+    - source: |-
+        def evolve(self, **updates: object):
+            data = self.model_dump(mode="python")
+            return type(self).model_validate({**data, **updates})
+      style: secondary
+      start: 0
+      end: 136
+  "def with_floor(policy: ThresholdPolicy, floor: float) -> ThresholdPolicy:\n    return ThresholdPolicy.model_validate({**policy.model_dump(mode=\"python\"), \"floor\": floor})\n":
+    labels:
+    - source: "ThresholdPolicy.model_validate({**policy.model_dump(mode=\"python\"), \"floor\": floor})"
+      style: primary
+      start: 85
+      end: 169
+    - source: policy.model_dump(mode="python")
+      style: secondary
+      start: 119
+      end: 151
+    - source: policy.model_dump(mode="python")
+      style: secondary
+      start: 119
+      end: 151

@@ -1,0 +1,20 @@
+id: pkg-no-wildcard-or-relative-imports
+valid:
+  - |
+    from __future__ import annotations
+    from my_pkg.domain.models import Order, OrderId
+    __all__ = ["Order", "OrderId"]
+  - |
+    import my_pkg.ports.storage as storage_ports
+  - |
+    def multiply(a: int, b: int) -> int:
+        return a * b
+invalid:
+  - |
+    from my_pkg.domain.models import *
+  - |
+    from .models import Order
+  - |
+    from ..ports.storage import OrderRepoPort
+  - |
+    from . import helpers

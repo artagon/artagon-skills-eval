@@ -1,0 +1,28 @@
+id: perf-no-readlines-in-loop
+language: Python
+severity: warning
+message: "Iterate over the file or stream handle directly instead of calling .readlines() or .read_text().splitlines() in a loop."
+note: "Calling .readlines() or .read_text().splitlines() materializes the entire file in memory as a list before iteration begins. Iterate directly over the open UTF-8 file handle for O(1) resident line streaming."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-eager-lines-call:
+    any:
+      - pattern: $FH.readlines($$$ARGS)
+      - pattern: $PATH.read_text($$$RARGS).splitlines($$$SARGS)
+      - pattern: $FH.read($$$RARGS).splitlines($$$SARGS)
+rule:
+  any:
+    - kind: for_statement
+      has:
+        field: right
+        matches: is-eager-lines-call
+    - kind: for_in_clause
+      has:
+        field: right
+        matches: is-eager-lines-call

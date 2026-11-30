@@ -1,0 +1,38 @@
+id: pkg-no-import-time-side-effects
+valid:
+  - |
+    def build_settings() -> AppSettings:
+        return AppSettings()
+  - |
+    def load_adapters():
+        return entry_points(group="my_pkg.adapters")
+  - |
+    if __name__ == "__main__":
+        load_dotenv()
+        logging.basicConfig(level="INFO")
+  - |
+    class ClientFactory:
+        default_cls = httpx.AsyncClient
+invalid:
+  - |
+    load_dotenv()
+  - |
+    dotenv.load_dotenv(".env")
+  - |
+    logging.basicConfig(level=logging.INFO)
+  - |
+    ADAPTERS = entry_points(group="my_pkg.adapters")
+  - |
+    PLUGINS = importlib.metadata.entry_points(group="my_pkg.plugins")
+  - |
+    SYNC_ENGINE = create_engine("sqlite:///:memory:")
+  - |
+    SA_ENGINE = sqlalchemy.create_engine("sqlite:///:memory:")
+  - |
+    ASYNC_ENGINE = create_async_engine("postgresql+asyncpg://localhost/app")
+  - |
+    HTTP_CLIENT = httpx.Client(timeout=5.0)
+  - |
+    ASYNC_HTTP = httpx.AsyncClient(timeout=5.0)
+  - |
+    SETTINGS = AppSettings()

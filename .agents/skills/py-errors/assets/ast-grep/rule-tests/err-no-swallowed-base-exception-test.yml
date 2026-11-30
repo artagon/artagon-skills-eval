@@ -1,0 +1,176 @@
+id: err-no-swallowed-base-exception
+valid:
+  - |
+    try:
+        await work()
+    except asyncio.CancelledError:
+        cleanup()
+        raise
+  - |
+    try:
+        write_tmp()
+    except BaseException:
+        unlink_tmp()
+        raise
+  - |
+    try:
+        parse(raw)
+    except ValueError as exc:
+        failures.append(str(exc))
+  - |
+    try:
+        await work()
+    except BaseException:
+        if needs_cleanup:
+            cleanup()
+        raise
+  - |
+    def outer() -> None:
+        try:
+            work()
+        except BaseException:
+            def helper() -> int:
+                return 1
+            helper()
+            raise
+  - |
+    def cleanup_loop(items: list[int]) -> None:
+        try:
+            work()
+        except BaseException:
+            for item in items:
+                if item == 0:
+                    continue
+                if item < 0:
+                    break
+                cleanup(item)
+            raise
+  - |
+    def valid_try_finally_cleanup() -> None:
+        try:
+            work()
+        except BaseException:
+            raise
+        finally:
+            cleanup()
+  - |
+    def valid_dead_return_after_raise() -> int:
+        try:
+            work()
+        except BaseException:
+            raise
+            return 1
+  - |
+    def valid_dead_conditional_break_after_raise(items: list[int], flag: bool) -> None:
+        for item in items:
+            try:
+                work(item)
+            except BaseException:
+                raise
+                if flag:
+                    break
+invalid:
+  - |
+    try:
+        work()
+    except:
+        pass
+  - |
+    try:
+        work()
+    except BaseException as exc:
+        logger.error("failed", exc=exc)
+  - |
+    try:
+        await work()
+    except asyncio.CancelledError:
+        return None
+  - |
+    try:
+        run_loop()
+    except KeyboardInterrupt:
+        return 0
+  - |
+    try:
+        work()
+    except BaseException:
+        if should_reraise:
+            raise
+  - |
+    try:
+        await work()
+    except asyncio.CancelledError:
+        if propagate:
+            raise
+  - |
+    def bad_conditional_return_before_raise(flag: bool) -> None:
+        try:
+            work()
+        except BaseException:
+            if flag:
+                return
+            raise
+  - |
+    def bad_unconditional_return_before_raise() -> None:
+        try:
+            work()
+        except BaseException:
+            return
+            raise
+  - |
+    def bad_break_before_raise(items: list[int], flag: bool) -> None:
+        for item in items:
+            try:
+                work(item)
+            except BaseException:
+                if flag:
+                    break
+                raise
+  - |
+    def bad_continue_before_raise(items: list[int], flag: bool) -> None:
+        for item in items:
+            try:
+                work(item)
+            except BaseException:
+                if flag:
+                    continue
+                raise
+  - |
+    def bad_same_try_finally_return() -> int:
+        try:
+            raise KeyboardInterrupt()
+        except BaseException:
+            raise
+        finally:
+            return 42
+  - |
+    def bad_same_try_finally_break(items: list[int]) -> None:
+        for item in items:
+            try:
+                work(item)
+            except BaseException:
+                raise
+            finally:
+                break
+  - |
+    def bad_inner_loop_else_break(items: list[int]) -> None:
+        for item in items:
+            try:
+                work(item)
+            except BaseException:
+                for _ in ():
+                    pass
+                else:
+                    break
+                raise
+  - |
+    def bad_inner_while_else_continue(items: list[int]) -> None:
+        for item in items:
+            try:
+                work(item)
+            except BaseException:
+                while False:
+                    pass
+                else:
+                    continue
+                raise

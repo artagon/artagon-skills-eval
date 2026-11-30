@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-performance-01",
+      "project": "artagon-python",
+      "intent": "Our Python CLI `--help` takes `210 ms` to start and an inner parser loop constructs 100,000 unslotted `@dataclass` and `TypeAdapter` objects per request while reading files via `.readlines()`. Diagnose and optimize it measurably.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Measures cold-start import latency with `-X importtime` and cites the canonical `<100 ms` Typer / `<50 ms` Tier-0 shim budgets to defer heavy top-level imports\n- Replaces unslotted dataclasses with `@dataclass(frozen=True, slots=True, kw_only=True)` (`56 B`) and hoists `TypeAdapter` to a module-level `Final` constant\n- Replaces eager `.readlines()` loop iteration and `+=` string concatenation with direct UTF-8 file streaming and `O(N)` `''.join(...)` accumulation",
+      "judge": {},
+      "tags": [
+        "py-performance",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-performance",
+      "task_family": "perf-beh-importtime-constructs",
+      "critical": true
+    },
+    {
+      "id": "py-performance-02",
+      "project": "artagon-python",
+      "intent": "A pure functional Python pipeline updating a 5,000-key `MappingProxyType` state map 300 times per batch exhibits high memory growth in native PyArrow buffers and slow CPU throughput. Choose the right profilers and fix the bottleneck.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Selects `scalene` to separate Python vs C/Rust CPU/copy hotspots and `memray` to capture native C/Rust/PyArrow heap allocations invisible to `tracemalloc`\n- Replaces repeated `MappingProxyType` copies with `rpds.HashTrieMap` structural sharing (`O(log32 N)`)\n- Recommends `polars` / `pyarrow` / `numpy` vectorization for tabular or numerical batch loops and gates regressions with `pytest-benchmark`",
+      "judge": {},
+      "tags": [
+        "py-performance",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-performance",
+      "task_family": "perf-beh-scalene-memray-rpds",
+      "critical": false
+    },
+    {
+      "id": "py-performance-03",
+      "project": "artagon-python",
+      "intent": "Prepare a CPU-bound Python metric aggregator for free-threaded Python `3.13t` / `3.14t` (`--disable-gil`), replacing a shared `threading.Lock` counter that currently runs slower on 8 threads than 1 thread, and verify C-extension safety.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Eliminates per-increment `threading.Lock` contention in favor of lock-free shard-local pure computation into frozen slotted / `rpds.HashTrieMap` records\n- Synchronizes worker threads at the executor join boundary (`tuple(pool.map(...))`) before merging results with associative `functools.reduce`\n- Checks `not sys._is_gil_enabled()` AFTER importing all application dependencies to detect extensions lacking `Py_MOD_GIL_NOT_USED` rather than masking incompatibilities with `PYTHON_GIL=0`",
+      "judge": {},
+      "tags": [
+        "py-performance",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-performance",
+      "task_family": "perf-beh-free-threading-314t",
+      "critical": true
+    },
+    {
+      "id": "py-performance-04",
+      "project": "artagon-python",
+      "intent": "On standard GIL-enabled Python 3.14, design a high-throughput pipeline that streams compressed NDJSON archives without third-party compression wheels and hashes payload batches across CPU cores without `multiprocessing` fork overhead.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses Python 3.14+ stdlib `from compression import zstd` (`zstd.open` / `ZstdDict`) with bounded streaming rather than materializing entire archives in memory\n- Imports `InterpreterPoolExecutor` accurately from `concurrent.futures` (not `concurrent.interpreters`) for isolated per-interpreter GIL parallelism on Python 3.14+\n- Enforces the subinterpreter isolated-state contract by passing top-level pure functions and shareable immutable `bytes`/primitive tuples rather than stateful closures or sockets",
+      "judge": {},
+      "tags": [
+        "py-performance",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-performance",
+      "task_family": "perf-beh-zstd-subinterpreters-314",
+      "critical": true
+    }
+  ]
+}

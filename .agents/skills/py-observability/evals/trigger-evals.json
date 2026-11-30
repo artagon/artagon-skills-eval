@@ -1,0 +1,202 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-observability",
+  "triggers": [
+    {
+      "query": "Configure structlog WriteLoggerFactory(file=sys.stderr) with post-dict_tracebacks SecretVault scrubbing and zero Any types.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "obs-trig-structlog-stderr-scrubber",
+      "critical": true
+    },
+    {
+      "query": "Bind request correlation_id and tenant_id with structlog bound_contextvars so async tasks inherit and unwind context cleanly.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "obs-trig-bound-contextvars",
+      "critical": true
+    },
+    {
+      "query": "Replace f-string logger calls and logging.basicConfig stdout handlers with LiteralString event slugs on stderr.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "obs-trig-literalstring-slugs"
+    },
+    {
+      "query": "Bridge foreign uvicorn and sqlalchemy stdlib loggers through structlog ProcessorFormatter onto sys.stderr.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "obs-trig-processor-formatter",
+      "critical": true
+    },
+    {
+      "query": "Manage an explicit OpenTelemetry TracerProvider with BatchSpanProcessor and shutdown() instead of SimpleSpanProcessor in prod.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "obs-trig-otel-batch-provider",
+      "critical": true
+    },
+    {
+      "query": "Write a pytest capsys test proving ExceptionGroup child tracebacks redact canary credentials in stderr JSON logs.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "obs-trig-exceptiongroup-redaction-test"
+    },
+    {
+      "query": "Propagate W3C traceparent and X-Correlation-ID headers on outbound httpx AsyncClient requests with OpenTelemetry spans.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-w3c-traceparent-httpx",
+      "critical": true
+    },
+    {
+      "query": "Inject an explicit Prometheus CollectorRegistry with bounded HTTP method and route template labels to prevent cardinality spikes.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-prometheus-bounded",
+      "critical": true
+    },
+    {
+      "query": "Attach active OpenTelemetry 32-hex trace_id and 16-hex span_id fields into structlog JSON events.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-trace-log-correlation",
+      "critical": true
+    },
+    {
+      "query": "Test OpenTelemetry span attributes offline in pytest using InMemorySpanExporter without network OTLP collectors.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-inmemory-span-exporter"
+    },
+    {
+      "query": "Bucket unmatched 404 ASGI paths to '__unmatched__' and non-standard HTTP verbs to 'OTHER' in Prometheus Histogram metrics.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-route-method-normalizer"
+    },
+    {
+      "query": "Quiet noisy httpx, httpcore, and sqlalchemy.engine INFO logs to WARNING so query-string tokens never hit stderr.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-quiet-foreign-loggers"
+    },
+    {
+      "query": "Log HTTP 4xx client rejections at INFO while reserving ERROR log levels for 5xx server faults.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-semantic-http-levels"
+    },
+    {
+      "query": "Write sync Generator and async AsyncGenerator timing context managers using time.perf_counter() to log duration_ms.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-perf-counter-timers"
+    },
+    {
+      "query": "Block .get_secret_value() and .unseal() calls inside logger.info and logger.error keyword arguments.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "obs-trig-test-no-unsealed-in-logs"
+    },
+    {
+      "query": "Wire a Typer command-line app with add_completion=False, Annotated options, and separate stdout JSON versus stderr Rich output.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "obs-neg-cli-typer-dual",
+      "critical": true
+    },
+    {
+      "query": "Prevent Rich Console from hard-wrapping JSON strings at 80 columns or injecting ANSI escape codes under FORCE_COLOR=1.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "obs-neg-cli-rich-json",
+      "critical": true
+    },
+    {
+      "query": "Build a ConfinedRoot O_NOFOLLOW file writer and SealedSecret unseal key in Python",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "obs-neg-sec-confined-sealed",
+      "critical": true
+    },
+    {
+      "query": "Handle BrokenPipeError when piping NDJSON command output into head -n 1 and return POSIX exit status 141.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "obs-neg-cli-sigpipe-ndjson",
+      "critical": true
+    },
+    {
+      "query": "Export validation and serialization JSON Schema for an output-only RedactedStr witness on Pydantic 2.12 models.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "obs-neg-sec-redactedstr-schema",
+      "critical": true
+    },
+    {
+      "query": "Profile Python memory allocations with memray and scalene and benchmark free-threaded 3.14t worker throughput.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "obs-neg-perf-memray-scalene"
+    },
+    {
+      "query": "Fix Click 8.2 TypeError on CliRunner(mix_stderr=False) and assert result.stdout and result.stderr channel separation.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-cli-clirunner",
+      "critical": true
+    },
+    {
+      "query": "Escape untrusted filenames Containing brackets in Rich stderr Console.print using markup=False and soft_wrap=True.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-cli-rich-escape",
+      "critical": true
+    },
+    {
+      "query": "Implement SealedSecret with SecretUnsealKey, SecretVault.scrub(), and ConfinedRoot O_NOFOLLOW filesystem writes.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-sec-sealed-vault",
+      "critical": true
+    },
+    {
+      "query": "Compile Python 3.14 PEP 750 t-string SQL templates into positional placeholders while rejecting !r conversions.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-sec-pep750-sql",
+      "critical": true
+    },
+    {
+      "query": "Wire Settings sources in bootstrap.py using ExitStack and SecretVault without @lru_cache global singletons.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-config-bootstrap"
+    },
+    {
+      "query": "Translate PEP 654 ExceptionGroup leaves with except* while preserving CancelledError and BaseException propagation.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-errors-except-star"
+    },
+    {
+      "query": "Register FastAPI route dependencies with Annotated Depends and return HTTP 422 ProblemDetails responses.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-fastapi-routes"
+    },
+    {
+      "query": "Compare Python 3.14 InterpreterPoolExecutor against compression.zstd and measure CLI -X importtime startup budgets.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-perf-importtime"
+    },
+    {
+      "query": "Scope ambient request correlation IDs with ContextVar try/finally reset tokens without hiding AppContext dependencies.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "obs-neg-test-arch-contextvar"
+    }
+  ]
+}

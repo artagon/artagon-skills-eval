@@ -1,0 +1,31 @@
+id: test-no-wall-clock-sleep
+language: Python
+severity: error
+message: "Do not call wall-clock time.sleep() or non-zero asyncio.sleep()/anyio.sleep() in tests; inject FakeClock, coordinate with Event/Barrier, or yield with sleep(0)."
+note: "Real wall-clock sleeps slow suites and introduce timing-dependent CI flakiness."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: time.sleep($$$)
+    - any:
+        - pattern: asyncio.sleep($$$)
+        - pattern: anyio.sleep($$$)
+      not:
+        any:
+          - pattern: asyncio.sleep(0)
+          - pattern: asyncio.sleep(0.0)
+          - pattern: anyio.sleep(0)
+          - pattern: anyio.sleep(0.0)
+          - inside:
+              kind: with_statement
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - pattern: asyncio.timeout($$$)
+                  - pattern: anyio.fail_after($$$)
+                  - pattern: anyio.move_on_after($$$)

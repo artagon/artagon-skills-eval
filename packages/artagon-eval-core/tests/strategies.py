@@ -45,6 +45,9 @@ _SAFE_ID_TAIL: Final[str] = string.ascii_letters + string.digits + "._-"
 _PATH_SEG_CHARS: Final[str] = string.ascii_letters + string.digits + "._-"
 _TOKEN_CHARS: Final[str] = string.ascii_letters + string.digits + "_-"
 _YAML_TEXT_CHARS: Final[str] = string.ascii_letters + string.digits + " .,/_-+()!@#$%&*=[]{}<>?;"
+_YAML_PROSE_NO_ANGLE_CHARS: Final[str] = (
+    string.ascii_letters + string.digits + " .,/_-+()!@#$%&*=[]{}?;"
+)
 _TOOL_NAME_CHARS: Final[str] = string.ascii_letters + string.digits + "_-:"
 _META_KEY_TAIL: Final[str] = string.ascii_lowercase + string.digits + "_-"
 _MUTATION_SCOPES: Final[tuple[MutationScope, ...]] = (
@@ -523,11 +526,58 @@ def _yaml_safe_non_empty(max_size: int) -> SearchStrategy[str]:
     )
 
 
+def _yaml_prose_no_angle(max_size: int) -> SearchStrategy[str]:
+    return (
+        st.text(alphabet=_YAML_PROSE_NO_ANGLE_CHARS, min_size=1, max_size=max_size)
+        .map(str.strip)
+        .filter(lambda s: 1 <= len(s) <= max_size)
+    )
+
+
+@st.composite
+def valid_skill_descriptions(draw: st.DrawFn, max_size: int = 120) -> str:
+    """Generate valid descriptions including comparison prose (<, <=, >, >=, ->) without XML tags."""
+    mode = draw(st.sampled_from(("plain", "comparison", "budget_arrow")))
+    if mode == "plain":
+        return draw(_yaml_prose_no_angle(max_size=max_size))
+    if mode == "comparison":
+        stem = draw(_yaml_prose_no_angle(max_size=max(8, max_size - 32)))
+        clause = draw(st.sampled_from(("a < b", "x <= 10", "n > 0", "0 < k <= 64 and m >= 1")))
+        return f"{stem} when {clause}"[:max_size].strip()
+    stem = draw(_yaml_prose_no_angle(max_size=max(8, max_size - 28)))
+    return f"{stem} (<100 ms, >=3.12 -> ok)"[:max_size].strip()
+
+
+@st.composite
+def invalid_xml_skill_descriptions(draw: st.DrawFn) -> str:
+    """Generate descriptions embedding XML/HTML tags (self-closing, namespaced, Unicode, paired)."""
+    prefix = draw(_yaml_prose_no_angle(max_size=24))
+    suffix = draw(_yaml_prose_no_angle(max_size=24))
+    tag = draw(
+        st.sampled_from(
+            (
+                "<br/>",
+                "<br />",
+                "<script>alert(1)</script>",
+                "<ns:tag>",
+                "<ns:tag/>",
+                "</ns:tag>",
+                "<xhtml:hr class='x'/>",
+                "<\u00fcber>",
+                "<\u03bb/>",
+                "<\u30bf\u30b0>v</\u30bf\u30b0>",
+                "<!-- xml comment -->",
+            )
+        )
+    )
+    return f"{prefix} {tag} {suffix}"
+
+
 @st.composite
 def valid_skill_doc_inputs(draw: st.DrawFn) -> SkillDocInput:
     """Generate valid SkillFrontmatter inputs covering all optional fields and BOM."""
     name = draw(valid_skill_ids())
-    description = draw(_yaml_safe_non_empty(max_size=120))
+    description = draw(valid_skill_descriptions(max_size=120))
     license_text = draw(st.one_of(st.none(), _yaml_safe_non_empty(max_size=32)))
     compatibility = draw(st.one_of(st.none(), _yaml_safe_non_empty(max_size=120)))
     tool_st = st.text(alphabet=_TOOL_NAME_CHARS, min_size=1, max_size=16)

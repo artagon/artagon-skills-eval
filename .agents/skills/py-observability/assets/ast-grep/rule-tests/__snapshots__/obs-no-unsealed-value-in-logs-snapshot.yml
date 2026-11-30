@@ -1,0 +1,52 @@
+id: obs-no-unsealed-value-in-logs
+snapshots:
+  "Console(stderr=True).print(settings.api_cred.unseal(unseal_cap))\n":
+    labels:
+    - source: Console(stderr=True).print(settings.api_cred.unseal(unseal_cap))
+      style: primary
+      start: 0
+      end: 64
+    - source: settings.api_cred.unseal(unseal_cap)
+      style: secondary
+      start: 27
+      end: 63
+    - source: settings.api_cred.unseal(unseal_cap)
+      style: secondary
+      start: 27
+      end: 63
+  "logger.info(\"auth_debug\", cred=str(settings.api_cred.get_secret_value()))\n":
+    labels:
+    - source: logger.info("auth_debug", cred=str(settings.api_cred.get_secret_value()))
+      style: primary
+      start: 0
+      end: 73
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: info
+      style: secondary
+      start: 7
+      end: 11
+    - source: settings.api_cred.get_secret_value()
+      style: secondary
+      start: 35
+      end: 71
+    - source: settings.api_cred.get_secret_value()
+      style: secondary
+      start: 35
+      end: 71
+  "print(vault_entry.reveal(unseal_cap), file=sys.stderr)\n":
+    labels:
+    - source: print(vault_entry.reveal(unseal_cap), file=sys.stderr)
+      style: primary
+      start: 0
+      end: 54
+    - source: vault_entry.reveal(unseal_cap)
+      style: secondary
+      start: 6
+      end: 36
+    - source: vault_entry.reveal(unseal_cap)
+      style: secondary
+      start: 6
+      end: 36

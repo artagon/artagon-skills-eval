@@ -1,0 +1,154 @@
+id: conc-no-blocking-call-in-async
+snapshots:
+  "async def bad_bound_lambda_default_to_thread() -> None:\n    cb = lambda t=time.sleep(2): t\n    await asyncio.to_thread(cb)\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 74
+      end: 87
+    - source: |-
+        async def bad_bound_lambda_default_to_thread() -> None:
+            cb = lambda t=time.sleep(2): t
+            await asyncio.to_thread(cb)
+      style: secondary
+      start: 0
+      end: 122
+  "async def bad_bound_lambda_direct_call() -> None:\n    cb = lambda: time.sleep(2)\n    cb()\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 67
+      end: 80
+    - source: |-
+        async def bad_bound_lambda_direct_call() -> None:
+            cb = lambda: time.sleep(2)
+            cb()
+      style: secondary
+      start: 0
+      end: 89
+  "async def bad_bound_lambda_eager_call_to_thread() -> None:\n    cb = lambda: time.sleep(2)\n    await asyncio.to_thread(cb())\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 76
+      end: 89
+    - source: |-
+        async def bad_bound_lambda_eager_call_to_thread() -> None:
+            cb = lambda: time.sleep(2)
+            await asyncio.to_thread(cb())
+      style: secondary
+      start: 0
+      end: 123
+  "async def bad_bound_lambda_nested_paren_call_before_to_thread() -> None:\n    cb = lambda: time.sleep(2)\n    ((cb))()\n    await asyncio.to_thread(cb)\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 90
+      end: 103
+    - source: |-
+        async def bad_bound_lambda_nested_paren_call_before_to_thread() -> None:
+            cb = lambda: time.sleep(2)
+            ((cb))()
+            await asyncio.to_thread(cb)
+      style: secondary
+      start: 0
+      end: 148
+  "async def bad_bound_lambda_paren_call_before_to_thread() -> None:\n    cb = lambda: time.sleep(2)\n    (cb)()\n    await asyncio.to_thread(cb)\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 83
+      end: 96
+    - source: |-
+        async def bad_bound_lambda_paren_call_before_to_thread() -> None:
+            cb = lambda: time.sleep(2)
+            (cb)()
+            await asyncio.to_thread(cb)
+      style: secondary
+      start: 0
+      end: 139
+  "async def bad_eager_to_thread() -> None:\n    await asyncio.to_thread(time.sleep(2))\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 69
+      end: 82
+    - source: |-
+        async def bad_eager_to_thread() -> None:
+            await asyncio.to_thread(time.sleep(2))
+      style: secondary
+      start: 0
+      end: 83
+  "async def bad_iife_lambda_to_thread() -> None:\n    await asyncio.to_thread((lambda: time.sleep(2))())\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 84
+      end: 97
+    - source: |-
+        async def bad_iife_lambda_to_thread() -> None:
+            await asyncio.to_thread((lambda: time.sleep(2))())
+      style: secondary
+      start: 0
+      end: 101
+  "async def bad_lambda_default_to_thread() -> None:\n    await asyncio.to_thread(lambda t=time.sleep(2): t)\n":
+    labels:
+    - source: time.sleep(2)
+      style: primary
+      start: 87
+      end: 100
+    - source: |-
+        async def bad_lambda_default_to_thread() -> None:
+            await asyncio.to_thread(lambda t=time.sleep(2): t)
+      style: secondary
+      start: 0
+      end: 104
+  "async def bad_requests(url: str) -> bytes:\n    return requests.get(url, timeout=3.0).content\n":
+    labels:
+    - source: requests.get(url, timeout=3.0)
+      style: primary
+      start: 54
+      end: 84
+    - source: |-
+        async def bad_requests(url: str) -> bytes:
+            return requests.get(url, timeout=3.0).content
+      style: secondary
+      start: 0
+      end: 92
+  "async def bad_sleep() -> None:\n    time.sleep(1.0)\n":
+    labels:
+    - source: time.sleep(1.0)
+      style: primary
+      start: 35
+      end: 50
+    - source: |-
+        async def bad_sleep() -> None:
+            time.sleep(1.0)
+      style: secondary
+      start: 0
+      end: 50
+  "async def bad_subprocess() -> None:\n    subprocess.run([\"git\", \"status\"], check=True)\n":
+    labels:
+    - source: subprocess.run(["git", "status"], check=True)
+      style: primary
+      start: 40
+      end: 85
+    - source: |-
+        async def bad_subprocess() -> None:
+            subprocess.run(["git", "status"], check=True)
+      style: secondary
+      start: 0
+      end: 85
+  "async def bad_urlopen(url: str) -> bytes:\n    with urllib.request.urlopen(url, timeout=3.0) as resp:\n        return resp.read()\n":
+    labels:
+    - source: urllib.request.urlopen(url, timeout=3.0)
+      style: primary
+      start: 51
+      end: 91
+    - source: |-
+        async def bad_urlopen(url: str) -> bytes:
+            with urllib.request.urlopen(url, timeout=3.0) as resp:
+                return resp.read()
+      style: secondary
+      start: 0
+      end: 127

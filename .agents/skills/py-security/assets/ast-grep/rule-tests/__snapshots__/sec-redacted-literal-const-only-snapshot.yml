@@ -1,0 +1,20 @@
+id: sec-redacted-literal-const-only
+snapshots:
+  "msg = primitives.static_redacted_literal(\"Error: \" + detail)\n":
+    labels:
+    - source: "primitives.static_redacted_literal(\"Error: \" + detail)"
+      style: primary
+      start: 6
+      end: 60
+  "msg = static_redacted_literal(dynamic_error_text)\n":
+    labels:
+    - source: static_redacted_literal(dynamic_error_text)
+      style: primary
+      start: 6
+      end: 49
+  "msg = static_redacted_literal(f\"Invalid header {raw_header}\")\n":
+    labels:
+    - source: static_redacted_literal(f"Invalid header {raw_header}")
+      style: primary
+      start: 6
+      end: 61

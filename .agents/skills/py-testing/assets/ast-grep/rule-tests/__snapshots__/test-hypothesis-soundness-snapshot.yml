@@ -1,0 +1,126 @@
+id: test-hypothesis-soundness
+snapshots:
+  "@given(spec=st.from_type(OrderSpec))\ndef test_unregistered_from_type(spec: OrderSpec) -> None:\n    assert spec.qty >= 0\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 12
+      end: 35
+  "@given(spec=strategies.from_type(OrderSpec))\ndef test_unregistered_strategies_from_type(spec: OrderSpec) -> None:\n    assert spec.qty >= 0\n":
+    labels:
+    - source: strategies.from_type(OrderSpec)
+      style: primary
+      start: 12
+      end: 43
+  "@hypothesis.settings(deadline=100)\n@given(x=st.integers())\ndef test_qualified_numeric_deadline(x: int) -> None:\n    assert isinstance(x, int)\n":
+    labels:
+    - source: hypothesis.settings(deadline=100)
+      style: primary
+      start: 1
+      end: 34
+    - source: deadline
+      style: secondary
+      start: 21
+      end: 29
+    - source: "100"
+      style: secondary
+      start: 30
+      end: 33
+    - source: deadline=100
+      style: secondary
+      start: 21
+      end: 33
+    - source: deadline=100
+      style: secondary
+      start: 21
+      end: 33
+  "@settings(deadline=(100))\n@given(x=st.integers())\ndef test_parenthesized_numeric_deadline(x: int) -> None:\n    assert isinstance(x, int)\n":
+    labels:
+    - source: settings(deadline=(100))
+      style: primary
+      start: 1
+      end: 25
+    - source: deadline
+      style: secondary
+      start: 10
+      end: 18
+    - source: (100)
+      style: secondary
+      start: 19
+      end: 24
+    - source: deadline=(100)
+      style: secondary
+      start: 10
+      end: 24
+    - source: deadline=(100)
+      style: secondary
+      start: 10
+      end: 24
+  "@settings(deadline=500)\n@given(x=st.integers())\ndef test_numeric_deadline(x: int) -> None:\n    assert isinstance(x, int)\n":
+    labels:
+    - source: settings(deadline=500)
+      style: primary
+      start: 1
+      end: 23
+    - source: deadline
+      style: secondary
+      start: 10
+      end: 18
+    - source: "500"
+      style: secondary
+      start: 19
+      end: 22
+    - source: deadline=500
+      style: secondary
+      start: 10
+      end: 22
+    - source: deadline=500
+      style: secondary
+      start: 10
+      end: 22
+  "hypothesis.settings.register_profile(\"dev\", deadline=timedelta(milliseconds=250))\n":
+    labels:
+    - source: >-
+        hypothesis.settings.register_profile("dev",
+        deadline=timedelta(milliseconds=250))
+      style: primary
+      start: 0
+      end: 81
+    - source: deadline
+      style: secondary
+      start: 44
+      end: 52
+    - source: timedelta(milliseconds=250)
+      style: secondary
+      start: 53
+      end: 80
+    - source: deadline=timedelta(milliseconds=250)
+      style: secondary
+      start: 44
+      end: 80
+    - source: deadline=timedelta(milliseconds=250)
+      style: secondary
+      start: 44
+      end: 80
+  "settings.register_profile(\"ci\", max_examples=100, deadline=200)\n":
+    labels:
+    - source: settings.register_profile("ci", max_examples=100, deadline=200)
+      style: primary
+      start: 0
+      end: 63
+    - source: deadline
+      style: secondary
+      start: 50
+      end: 58
+    - source: "200"
+      style: secondary
+      start: 59
+      end: 62
+    - source: deadline=200
+      style: secondary
+      start: 50
+      end: 62
+    - source: deadline=200
+      style: secondary
+      start: 50
+      end: 62

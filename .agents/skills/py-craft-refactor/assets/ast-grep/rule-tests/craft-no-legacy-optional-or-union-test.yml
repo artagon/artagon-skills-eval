@@ -1,0 +1,64 @@
+id: craft-no-legacy-optional-or-union
+valid:
+  - |
+    def find_user(user_id: str) -> User | None:
+        return None
+  - |
+    type ScalarValue = str | int | float | None
+  - |
+    Optional = {"key": 1}
+    resolved = Optional["key"]
+  - |
+    def wrap(item: custom_types.Optional[str]) -> str:
+        return item.unwrap()
+  - |
+    class Optional[T]:
+        def __init__(self, value: T) -> None:
+            self.value = value
+
+    def unwrap_local(item: Optional[int]) -> int:
+        return item.value
+  - |
+    from custom_types import Optional, Union
+
+    def wrap_imported(item: Optional[int], other: Union[int, str]) -> int:
+        return 0
+  - |
+    from typing import Optional as Opt
+
+    def use_shadowed_param(Opt: type[object]) -> None:
+        local_val: Opt[int]
+  - |
+    import typing as t
+
+    def use_shadowed_mod(t: object) -> None:
+        local_val: t.Optional[int]
+invalid:
+  - |
+    def find_user(user_id: str) -> Optional[User]:
+        return None
+  - |
+    def link_parent(node: Optional["Node"]) -> None:
+        pass
+  - |
+    type Payload = Union[str, int]
+  - |
+    from typing import Optional as Opt
+
+    def find_aliased(user_id: str) -> Opt[User]:
+        return None
+  - |
+    from typing_extensions import Union as U
+
+    type AliasedPayload = U[str, int]
+  - |
+    def decode(raw: typing.Optional[bytes]) -> str:
+        return ""
+  - |
+    def parse(raw: typing_extensions.Union[str, bytes]) -> str:
+        return ""
+  - |
+    import typing as t
+
+    def decode_mod_alias(raw: t.Optional[bytes]) -> str:
+        return ""

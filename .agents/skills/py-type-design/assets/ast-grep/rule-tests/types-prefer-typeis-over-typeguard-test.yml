@@ -1,0 +1,52 @@
+id: types-prefer-typeis-over-typeguard
+valid:
+  - |
+    def is_str_list(val: object) -> TypeIs[list[str]]:
+        return isinstance(val, list) and all(isinstance(x, str) for x in val)
+  - |
+    def is_positive(val: int) -> bool:
+        return val > 0
+  - |
+    def is_str_map(val: object) -> typing_extensions.TypeIs[dict[str, str]]:
+        return isinstance(val, dict)
+  - |
+    class TypeGuard[T]:
+        pass
+
+    def check_local(val: object) -> TypeGuard[int]:
+        return TypeGuard()
+  - |
+    from custom_types import TypeGuard
+
+    def check_custom(val: object) -> TypeGuard[str]:
+        return TypeGuard()
+  - |
+    from typing import TypeGuard as TG
+
+    def check_shadowed_param(TG: type[object]) -> None:
+        local_val: TG[int]
+  - |
+    import typing as t
+
+    def check_shadowed_mod(t: object) -> None:
+        local_val: t.TypeGuard[int]
+invalid:
+  - |
+    def is_str_list(val: object) -> TypeGuard[list[str]]:
+        return isinstance(val, list) and all(isinstance(x, str) for x in val)
+  - |
+    from typing import TypeGuard as TG
+
+    def is_int_alias(val: object) -> TG[int]:
+        return isinstance(val, int) and not isinstance(val, bool)
+  - |
+    def is_str_map(val: object) -> typing.TypeGuard[dict[str, str]]:
+        return isinstance(val, dict)
+  - |
+    def is_int(val: object) -> typing_extensions.TypeGuard[int]:
+        return isinstance(val, int) and not isinstance(val, bool)
+  - |
+    import typing as t
+
+    def is_bytes(val: object) -> t.TypeGuard[bytes]:
+        return isinstance(val, bytes)

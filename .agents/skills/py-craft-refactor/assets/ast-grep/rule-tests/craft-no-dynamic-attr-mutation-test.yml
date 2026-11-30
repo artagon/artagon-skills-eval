@@ -1,0 +1,17 @@
+id: craft-no-dynamic-attr-mutation
+valid:
+  - |
+    updated = replace(cfg, host="db.internal")
+  - |
+    evolved = policy.evolve(threshold=0.9)
+  - |
+    current = getattr(cfg, "host", "localhost")
+  - |
+    copied = copy.replace(window, high=20)
+invalid:
+  - |
+    setattr(cfg, field_name, resolved_value)
+  - |
+    setattr(user, "email", cleaned_email)
+  - |
+    delattr(session, "cached_token")

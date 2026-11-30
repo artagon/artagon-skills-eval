@@ -1,0 +1,48 @@
+id: sec-no-insecure-temp-or-weak-hash
+language: Python
+severity: error
+message: "Do not use tempfile.mktemp(), unflagged MD5/SHA1 digests, or non-cryptographic random PRNGs for security tokens; use ConfinedRoot/mkstemp, sha256/blake2b/argon2-cffi, and secrets."
+note: "mktemp() is vulnerable to symlink races, MD5/SHA1 without usedforsecurity=False fail FIPS/collision safety, and random.* uses predictable Mersenne Twister state."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - any:
+        - pattern: tempfile.mktemp($$$ARGS)
+        - pattern: mktemp($$$ARGS)
+    - all:
+        - any:
+            - pattern: hashlib.md5($$$ARGS)
+            - pattern: hashlib.sha1($$$ARGS)
+            - pattern: md5($$$ARGS)
+            - pattern: sha1($$$ARGS)
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                stopBy: neighbor
+                all:
+                  - has:
+                      field: name
+                      regex: '^usedforsecurity$'
+                  - has:
+                      field: value
+                      regex: '^False$'
+    - kind: assignment
+      all:
+        - has:
+            field: left
+            regex: '^(?:.*_)?(?:token|nonce|otp|salt|api_key|secret_key|reset_code|session_id)$'
+        - has:
+            field: right
+            any:
+              - pattern: random.$FN($$$ARGS)
+              - has:
+                  pattern: random.$FN($$$ARGS)
+                  stopBy: end

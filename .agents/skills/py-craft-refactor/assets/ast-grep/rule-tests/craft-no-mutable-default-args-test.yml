@@ -1,0 +1,34 @@
+id: craft-no-mutable-default-args
+valid:
+  - |
+    def collect(items: tuple[str, ...] = ()) -> tuple[str, ...]:
+        buf: list[str] = []
+        return items + tuple(buf)
+  - |
+    def merge(extra: dict[str, int] | None = None, tags: frozenset[str] = frozenset()) -> int:
+        return len(tags) + (0 if extra is None else len(extra))
+  - |
+    async def fetch(headers: Mapping[str, str] = MappingProxyType({})) -> None:
+        pass
+  - |
+    def parse_defaults(names: Sequence[str] = ("a", "b")) -> tuple[str, ...]:
+        return tuple(names)
+invalid:
+  - |
+    def add_tag(tag: str, tags: list[str] = []) -> list[str]:
+        return tags
+  - |
+    def configure(opts = {}) -> None:
+        pass
+  - |
+    def collect_seen(seen: set[str] = {"init"}) -> set[str]:
+        return seen
+  - |
+    async def run_batch(items: list[int] = list()) -> None:
+        pass
+  - |
+    def build_env(overrides = dict()) -> None:
+        pass
+  - |
+    def track(ids: set[int] = set()) -> set[int]:
+        return ids

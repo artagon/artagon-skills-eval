@@ -1,0 +1,15 @@
+id: gate-no-pragma-no-cover-in-domain
+language: Python
+severity: error
+message: "Do not add # pragma: no cover, # pragma: no branch, or # pragma: no mutate in domain modules; test every domain branch and exclude assert_never globally via exclude_also."
+note: "Inline coverage and mutation pragmas in pure domain code hide untested business branches and surviving boundary mutants."
+files:
+  - "**/domain/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: comment
+  regex: '#\s*pragma:\s*no\s+(?:cover|branch|mutate)\b'

@@ -1,0 +1,38 @@
+id: rev-no-leftover-debugger
+snapshots:
+  "def attach_remote() -> None:\n    debugpy.wait_for_client()\n":
+    labels:
+    - source: debugpy.wait_for_client()
+      style: primary
+      start: 33
+      end: 58
+  "def debug_shell() -> None:\n    ipdb.set_trace()\n":
+    labels:
+    - source: ipdb.set_trace()
+      style: primary
+      start: 31
+      end: 47
+  "def debug_worker() -> None:\n    pdb.set_trace()\n":
+    labels:
+    - source: pdb.set_trace()
+      style: primary
+      start: 32
+      end: 47
+  "def handle_request(item_id: str) -> None:\n    breakpoint()\n":
+    labels:
+    - source: breakpoint()
+      style: primary
+      start: 46
+      end: 58
+  "def inspect_state() -> None:\n    set_trace()\n":
+    labels:
+    - source: set_trace()
+      style: primary
+      start: 33
+      end: 44
+  "def pause_remote() -> None:\n    debugpy.breakpoint()\n":
+    labels:
+    - source: debugpy.breakpoint()
+      style: primary
+      start: 32
+      end: 52

@@ -1,0 +1,44 @@
+id: types-no-legacy-typevar-or-typealias
+snapshots:
+  "HeaderMap: TypeAlias = dict[str, str]\n":
+    labels:
+    - source: TypeAlias
+      style: primary
+      start: 11
+      end: 20
+  "P = typing.ParamSpec(\"P\")\n":
+    labels:
+    - source: typing.ParamSpec("P")
+      style: primary
+      start: 4
+      end: 25
+    - source: typing.ParamSpec
+      style: secondary
+      start: 4
+      end: 20
+  "Payload: typing.TypeAlias = tuple[str, ...]\n":
+    labels:
+    - source: typing.TypeAlias
+      style: primary
+      start: 9
+      end: 25
+  "T = TypeVar(\"T\")\n":
+    labels:
+    - source: TypeVar("T")
+      style: primary
+      start: 4
+      end: 16
+    - source: TypeVar
+      style: secondary
+      start: 4
+      end: 11
+  "class Box(Generic[T]):\n    value: T\n":
+    labels:
+    - source: Generic[T]
+      style: primary
+      start: 10
+      end: 20
+    - source: Generic
+      style: secondary
+      start: 10
+      end: 17

@@ -1,0 +1,76 @@
+id: err-no-unchained-raise-in-except
+snapshots:
+  "try:\n    fetch()\nexcept TimeoutError as exc:\n    err = UpstreamError(\"timeout\")\n    err.add_note(\"attempt=1\")\n    raise err\n":
+    labels:
+    - source: raise err
+      style: primary
+      start: 114
+      end: 123
+    - source: err
+      style: secondary
+      start: 120
+      end: 123
+    - source: exc
+      style: secondary
+      start: 40
+      end: 43
+    - source: TimeoutError as exc
+      style: secondary
+      start: 24
+      end: 43
+    - source: |-
+        except TimeoutError as exc:
+            err = UpstreamError("timeout")
+            err.add_note("attempt=1")
+            raise err
+      style: secondary
+      start: 17
+      end: 123
+  "try:\n    fetch()\nexcept TimeoutError as exc:\n    raise UpstreamError(\"timeout\")\n":
+    labels:
+    - source: raise UpstreamError("timeout")
+      style: primary
+      start: 49
+      end: 79
+    - source: UpstreamError("timeout")
+      style: secondary
+      start: 55
+      end: 79
+    - source: exc
+      style: secondary
+      start: 40
+      end: 43
+    - source: TimeoutError as exc
+      style: secondary
+      start: 24
+      end: 43
+    - source: |-
+        except TimeoutError as exc:
+            raise UpstreamError("timeout")
+      style: secondary
+      start: 17
+      end: 79
+  "try:\n    read_file()\nexcept OSError as e:\n    raise StorageError(\"disk_failed\")\n":
+    labels:
+    - source: raise StorageError("disk_failed")
+      style: primary
+      start: 46
+      end: 79
+    - source: StorageError("disk_failed")
+      style: secondary
+      start: 52
+      end: 79
+    - source: e
+      style: secondary
+      start: 39
+      end: 40
+    - source: OSError as e
+      style: secondary
+      start: 28
+      end: 40
+    - source: |-
+        except OSError as e:
+            raise StorageError("disk_failed")
+      style: secondary
+      start: 21
+      end: 79

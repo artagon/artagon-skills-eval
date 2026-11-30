@@ -1,0 +1,35 @@
+id: types-dataclass-requires-slots
+language: Python
+severity: error
+message: "Always pass slots=True on @dataclass(...) in production code to cut memory footprint and block dynamic attribute typos."
+note: "Python 3.12+ supports slots=True on generic and frozen dataclasses (56 B vs 144 B per instance)."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: decorator
+  any:
+    - pattern: "@dataclass"
+    - pattern: "@dataclasses.dataclass"
+    - all:
+        - any:
+            - pattern: "@dataclass($$$ARGS)"
+            - pattern: "@dataclasses.dataclass($$$ARGS)"
+        - not:
+            has:
+              kind: call
+              stopBy: neighbor
+              has:
+                field: arguments
+                has:
+                  kind: keyword_argument
+                  stopBy: neighbor
+                  all:
+                    - has:
+                        field: name
+                        regex: '^slots$'
+                    - has:
+                        field: value
+                        pattern: "True"

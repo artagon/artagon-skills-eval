@@ -1,0 +1,18 @@
+[
+  {"query": "enable mlflow.dspy.autolog so compile and Evaluate traces show up in our MLflow tracking server", "should_trigger": true},
+  {"query": "write a dspy.utils.callback.BaseCallback to measure LM call latency, token costs, and redact PII", "should_trigger": true},
+  {"query": "inspect the exact rendered prompt and completion in DSPy with inspect_history and GLOBAL_HISTORY", "should_trigger": true},
+  {"query": "our long-running DSPy service retains too much LM history in memory, how do we cap max_history_size?", "should_trigger": true},
+  {"query": "debug why a ChainOfThought predictor produced an empty field by inspecting its adapter messages and trace", "should_trigger": true},
+  {"query": "build a 10% sampling observability callback for production DSPy requests", "should_trigger": true},
+  {"query": "compare lm.history vs GLOBAL_HISTORY and log token usage per predictor in DSPy 3.5.0", "should_trigger": true},
+  {"query": "trace nested module execution start/end events and exceptions with BaseCallback hooks in DSPy", "should_trigger": true},
+  {"query": "set up structlog, Prometheus histograms, and OpenTelemetry spans in a general FastAPI app", "should_trigger": false},
+  {"query": "write a 5-argument GEPA feedback metric returning ScoreWithFeedback", "should_trigger": false},
+  {"query": "optimize our RAG pipeline with MIPROv2 auto='medium'", "should_trigger": false},
+  {"query": "bootstrap few-shot demos with BootstrapFewShot and a teacher LM", "should_trigger": false},
+  {"query": "profile CPU hotspots in a pure Python loop with cProfile and py-spy", "should_trigger": false},
+  {"query": "enforce output length constraints at runtime with dspy.Refine", "should_trigger": false},
+  {"query": "check CAO worker pane statuses and logs through cao-ops", "should_trigger": false},
+  {"query": "subclass dspy.Signature with Pydantic BaseModel output fields", "should_trigger": false}
+]

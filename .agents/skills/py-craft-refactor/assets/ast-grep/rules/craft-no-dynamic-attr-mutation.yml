@@ -1,0 +1,16 @@
+id: craft-no-dynamic-attr-mutation
+language: Python
+severity: error
+message: "Do not mutate objects dynamically with setattr() or delattr(); return a new value via dataclasses.replace(), copy.replace(), or validated evolve()."
+note: "Dynamic attribute mutation fails on frozen dataclasses and Pydantic models, and hides field renames from mypy and basedpyright."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: setattr($OBJ, $$$ARGS)
+    - pattern: delattr($OBJ, $$$ARGS)

@@ -1,0 +1,203 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-config",
+  "triggers": [
+    {
+      "query": "Load 12-factor environment variables and /run/secrets files with frozen pydantic-settings and a prefix typo guard.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "cfg-trig-12factor-secrets-guard",
+      "critical": true
+    },
+    {
+      "query": "Write a bootstrap.py composition root that reads frozen BaseSettings from TOML and /run/secrets with a prefix typo guard.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "cfg-trig-bootstrap-toml-sources",
+      "critical": true
+    },
+    {
+      "query": "Eliminate @lru_cache get_settings() globals and top-level Settings() calls that break pytest collection when env vars are unset.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "cfg-trig-no-import-time-settings"
+    },
+    {
+      "query": "Configure pydantic-settings SettingsConfigDict with env_ignore_empty, NoDecode tuples, and SecretStr credentials.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "cfg-trig-settingsconfigdict-nodecode",
+      "critical": true
+    },
+    {
+      "query": "Override settings_customise_sources in BaseSettings for init kwargs, env vars, .env, TomlConfigSettingsSource, and SecretsSettingsSource.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "cfg-trig-five-source-precedence",
+      "critical": true
+    },
+    {
+      "query": "Detect misspelled APP_DB__POORT environment variables silently ignored by pydantic-settings while keeping cyclomatic complexity <= 6.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "cfg-trig-env-prefix-typo-guard"
+    },
+    {
+      "query": "Customize pydantic-settings five-source precedence across init kwargs, env vars, dotenv, TOML, and bootstrap.py wiring.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-five-source-bootstrap",
+      "critical": true
+    },
+    {
+      "query": "Wire Settings sources in bootstrap.py using ExitStack and SecretVault without @lru_cache global singletons.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-bootstrap-exitstack",
+      "critical": true
+    },
+    {
+      "query": "Catch startup BaseSettings ValidationError and raise SettingsStartupError from None so raw credential inputs never leak.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-startup-error-from-none",
+      "critical": true
+    },
+    {
+      "query": "Ban scattered os.environ and os.getenv reads in domain and service modules by centralizing config in settings.py.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-ban-scattered-environ"
+    },
+    {
+      "query": "Parse comma-separated APP_CORS_ORIGINS env strings into a tuple using pydantic-settings NoDecode and BeforeValidator.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-csv-nodecode-tuple"
+    },
+    {
+      "query": "Prevent empty Kubernetes environment variables like APP_PORT='' from crashing BaseSettings int fields via env_ignore_empty=True.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-env-ignore-empty"
+    },
+    {
+      "query": "Support dynamic APP_LABELS__* mapping keys and AliasChoices in an os.environ prefix validator for BaseSettings.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-dynamic-map-aliaschoices"
+    },
+    {
+      "query": "Check /run/secrets mount ownership and world-writable mode bits before attaching SecretsSettingsSource to BaseSettings.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-secrets-dir-permissions"
+    },
+    {
+      "query": "Enforce cross-field production invariants on frozen BaseSettings with @model_validator(mode='after') rejecting localhost DB hosts.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "cfg-trig-test-prod-model-validator"
+    },
+    {
+      "query": "Build a strict FrozenModel domain schema in Pydantic v2 with deep-validating PersistentMap and PersistentSet fields.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "cfg-neg-adts-persistent-containers",
+      "critical": true
+    },
+    {
+      "query": "Split an invoicing service into pure Functional Core calculators, narrow Effect interfaces, explicit AppContext injection, and structural fakes.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "cfg-neg-arch-fcis-fakes",
+      "critical": true
+    },
+    {
+      "query": "Build a ConfinedRoot O_NOFOLLOW file writer and SealedSecret unseal key in Python",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "cfg-neg-sec-confined-sealed",
+      "critical": true
+    },
+    {
+      "query": "Design a closed discriminated union in Pydantic v2 using callable Discriminator and Tag for untagged JSON payloads.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "cfg-neg-adts-callable-discriminator",
+      "critical": true
+    },
+    {
+      "query": "Keep in-memory test fakes structurally independent instead of subclassing Protocol classes directly.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "cfg-neg-arch-structural-fakes",
+      "critical": true
+    },
+    {
+      "query": "Export validation and serialization JSON Schema for an output-only RedactedStr witness on Pydantic 2.12 models.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "cfg-neg-sec-redactedstr-schema",
+      "critical": true
+    },
+    {
+      "query": "Compare FrozenMap backed by MappingProxyType against rpds HashTrieMap PersistentMap for deeply immutable Pydantic v2 domain models.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-adts-frozenmap",
+      "critical": true
+    },
+    {
+      "query": "Eliminate datetime.now(), uuid4(), and httpx imports from pure domain modules using injected ClockPort and IdPort protocols.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-arch-pure-ports",
+      "critical": true
+    },
+    {
+      "query": "Implement SealedSecret with SecretUnsealKey, SecretVault.scrub(), and ConfinedRoot O_NOFOLLOW filesystem writes.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-sec-sealed-vault",
+      "critical": true
+    },
+    {
+      "query": "Compile Python 3.14 PEP 750 t-string SQL templates into positional placeholders while rejecting !r conversions.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-sec-pep750-sql",
+      "critical": true
+    },
+    {
+      "query": "Walk Pydantic AliasPath, AliasChoices, and union discriminator tags when redacting ValidationError loc paths.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-errors-aliaspath"
+    },
+    {
+      "query": "Use anyio MemoryObjectStream rendezvous channels, asyncio.Queue.shutdown(), and contextlib.aclosing() for async streams.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-conc-anyio"
+    },
+    {
+      "query": "Pass a pre-built AppContext through typer.Context.obj and expose a testable main(argv: Sequence[str] | None) -> int entrypoint.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-cli-ctx"
+    },
+    {
+      "query": "Propagate W3C traceparent and X-Correlation-ID headers on outbound httpx AsyncClient requests with OpenTelemetry spans.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-obs-traceparent"
+    },
+    {
+      "query": "Set up a multi-package uv workspace with local sources and deterministic SOURCE_DATE_EPOCH builds",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "cfg-neg-test-pkg-workspace"
+    }
+  ]
+}

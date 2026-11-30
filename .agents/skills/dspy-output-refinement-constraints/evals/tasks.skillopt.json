@@ -1,0 +1,80 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-dspy",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "dspy-output-refinement-constraints-01",
+      "project": "artagon-dspy",
+      "intent": "Migrate legacy DSPy 2.5 code that uses `dspy.Assert` and `dspy.Suggest` (`assert_transform_module`) to DSPy 3.5.0 so our summary generator enforces valid JSON with <= 3 bullet points and <= 80 words.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- States that `dspy.Assert`, `dspy.Suggest`, and `assert_transform_module` were deprecated/removed in DSPy 2.6+ / 3.x\n- Wraps the predictor in `dspy.Refine(module=..., N=3, reward_fn=..., threshold=1.0)` (and/or typed Pydantic `OutputField` schema constraints)\n- Writes `reward_fn(args, pred) -> float` with graduated partial-credit scoring (valid JSON, <= 3 bullets, <= 80 words) rather than raising assertions\n- Catches parsing/attribute exceptions inside `reward_fn` and returns `0.0` so `Refine` can generate `OfferFeedback` hints for the next attempt",
+      "judge": {},
+      "tags": [
+        "dspy-output-refinement-constraints",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-output-refinement-constraints"
+    },
+    {
+      "id": "dspy-output-refinement-constraints-02",
+      "project": "artagon-dspy",
+      "intent": "Explain the runtime difference, LM call cost, and best use cases between `dspy.BestOfN` and `dspy.Refine` in DSPy 3.5.0, including what `fail_count` controls.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Contrasts independent sampling in `dspy.BestOfN` against sequential feedback-guided `hint_` retries in `dspy.Refine`\n- Accounts for `dspy.Refine`'s extra `OfferFeedback` LM calls between failed attempts compared to `BestOfN`\n- Explains that both stop early as soon as a candidate meets or exceeds `threshold`, and otherwise return the highest-scoring prediction seen\n- Correctly explains `fail_count` (defaults to `N`) as the cap on tolerated module execution exceptions during rollouts",
+      "judge": {},
+      "tags": [
+        "dspy-output-refinement-constraints",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-output-refinement-constraints"
+    },
+    {
+      "id": "dspy-output-refinement-constraints-03",
+      "project": "artagon-dspy",
+      "intent": "Write a citation-verifying `dspy.Refine` wrapper around a `ChainOfThought` QA predictor where every `[n]` bracket citation in `pred.answer` must map to a valid index in `args['passages']` and uncited claims are penalized.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses the exact 2-argument `reward_fn(args, pred)` signature expected by `dspy.Refine` and `dspy.BestOfN`\n- Reads `args['passages']` to verify every `[n]` citation falls within valid passage indices\n- Returns a smooth `0.0–1.0` float so `BestOfN`/`Refine` can still pick the least-broken candidate if `N` attempts miss `threshold`\n- Wraps the `ChainOfThought` predictor in `dspy.Refine(..., N=..., reward_fn=..., threshold=...)`",
+      "judge": {},
+      "tags": [
+        "dspy-output-refinement-constraints",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-output-refinement-constraints"
+    }
+  ]
+}

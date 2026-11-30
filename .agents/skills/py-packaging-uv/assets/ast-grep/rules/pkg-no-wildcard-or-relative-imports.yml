@@ -1,0 +1,20 @@
+id: pkg-no-wildcard-or-relative-imports
+language: Python
+severity: error
+message: "Use explicit absolute imports and explicit __all__ facades; wildcard and relative imports are forbidden."
+note: "Absolute imports keep module moves refactor-safe and preserve transparent import-linter dependency graphs."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: import_from_statement
+  any:
+    - has:
+        kind: wildcard_import
+    - has:
+        field: module_name
+        kind: relative_import

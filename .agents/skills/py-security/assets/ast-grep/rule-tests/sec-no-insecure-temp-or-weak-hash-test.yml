@@ -1,0 +1,29 @@
+id: sec-no-insecure-temp-or-weak-hash
+valid:
+  - |
+    fd, tmp_path = tempfile.mkstemp(prefix=".stage-")
+  - |
+    digest = hashlib.sha256(payload_bytes).hexdigest()
+  - |
+    cache_etag = hashlib.md5(payload_bytes, usedforsecurity=False).hexdigest()
+  - |
+    backoff_jitter = random.uniform(0.0, 0.25)
+  - |
+    session_id = secrets.token_urlsafe(32)
+invalid:
+  - |
+    tmp_path = tempfile.mktemp(suffix=".json")
+  - |
+    tmp_bare = mktemp(suffix=".json")
+  - |
+    weak_md5 = hashlib.md5(payload_bytes).hexdigest()
+  - |
+    weak_digest = hashlib.sha1(payload_bytes).hexdigest()
+  - |
+    bare_md5 = md5(payload_bytes).hexdigest()
+  - |
+    bare_sha1 = sha1(payload_bytes).hexdigest()
+  - |
+    reset_code = random.randint(100000, 999999)
+  - |
+    session_id = f"sid_{random.randint(1000, 9999)}"

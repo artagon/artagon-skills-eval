@@ -42,6 +42,29 @@ Optional Integration Adapters
   excluded and banned by repository policy).
 - MLflow (`mlflow-tracing` / `mlflow-skinny`) — Apache-2.0 License
 
+Vendored Engineering Skills (`.agents/skills/`)
+-----------------------------------------------
+- `artagon-dspy` Core Skills (`dspy-optimize-anything`, `dspy-gepa-reflective`,
+  `dspy-evaluation-suite`, `dspy-signature-designer`, `dspy-custom-module-design`,
+  `dspy-output-refinement-constraints`, `dspy-debugging-observability`,
+  `dspy-fundamentals`) — MIT License. Adapted via `artagon/artagon-scripts`
+  (`plugins/artagon-dspy`) and `artagon/artagon-ai-skills` (commit `761641b`)
+  from:
+  - OmidZamani/dspy-skills (https://github.com/OmidZamani/dspy-skills) —
+    MIT License, Copyright (c) 2025 Omid Zamani.
+  - intertwine/dspy-agent-skills (https://github.com/intertwine/dspy-agent-skills) —
+    MIT License, Copyright (c) 2026 Bryan Young.
+  Full verbatim third-party MIT notices are preserved in
+  `.agents/THIRD_PARTY_NOTICES-artagon-dspy.md`.
+- `artagon-python` (`v3.0.0`, `18` `py-*` skills, `76` `ast-grep` rules) —
+  conjunctive license expression `Apache-2.0 AND MIT`. Synced from
+  `artagon/artagon-scripts` (`plugins/artagon-python`), with historical
+  lineage from Existential Birds, LLC (`existential-birds/beagle`,
+  Apache-2.0) and Seth Hobson (`wshobson/agents`, MIT, Copyright (c) 2024
+  Seth Hobson). Full verbatim Apache-2.0 and MIT notices are preserved in
+  each skill's `THIRD_PARTY_NOTICES.md` and in
+  `.agents/THIRD_PARTY_NOTICES-artagon-python.md`.
+
 Provenance
 ----------
 Extracted as a clean greenfield workspace from `artagon/artagon-scripts`; see

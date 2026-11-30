@@ -1,0 +1,44 @@
+id: test-hypothesis-soundness
+valid:
+  - |
+    settings.register_profile("dev", max_examples=50, deadline=None)
+    settings.register_profile("ci", max_examples=100, derandomize=True, deadline=None)
+  - |
+    @settings(max_examples=200, deadline=None)
+    @given(spec=order_spec_st())
+    def test_round_trip(spec: OrderSpec) -> None:
+        assert OrderSpec.model_validate_json(spec.model_dump_json()) == spec
+  - |
+    @hypothesis.settings(max_examples=50, deadline=None)
+    @given(x=st.integers())
+    def test_qualified_none_deadline(x: int) -> None:
+        assert isinstance(x, int)
+  - |
+    hypothesis.settings.register_profile("thorough", max_examples=1000, deadline=None)
+  - |
+    @settings(deadline=(None))
+    @given(x=st.integers())
+    def test_parenthesized_none_deadline(x: int) -> None:
+        assert isinstance(x, int)
+  - |
+    settings.register_profile("ci", deadline=((None)))
+invalid:
+  - |
+    settings.register_profile("ci", max_examples=100, deadline=200)
+  - |
+    @settings(deadline=500)
+    @given(x=st.integers())
+    def test_numeric_deadline(x: int) -> None:
+        assert isinstance(x, int)
+  - |
+    @settings(deadline=(100))
+    @given(x=st.integers())
+    def test_parenthesized_numeric_deadline(x: int) -> None:
+        assert isinstance(x, int)
+  - |
+    @hypothesis.settings(deadline=100)
+    @given(x=st.integers())
+    def test_qualified_numeric_deadline(x: int) -> None:
+        assert isinstance(x, int)
+  - |
+    hypothesis.settings.register_profile("dev", deadline=timedelta(milliseconds=250))

@@ -1,0 +1,196 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-performance",
+  "triggers": [
+    {
+      "query": "Profile Python vs native C extension CPU time and memory copies on our hot parser using scalene and memray.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "perf-trig-pos-train-scalene-memray",
+      "critical": true
+    },
+    {
+      "query": "Hoist per-request Pydantic TypeAdapter construction to a module Final constant and benchmark validate_json bytes throughput in Python.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "perf-trig-pos-train-typeadapter"
+    },
+    {
+      "query": "Compare slotted frozen dataclass byte footprints against TypedDict, NamedTuple, and BaseModel in Python.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "perf-trig-pos-train-footprints"
+    },
+    {
+      "query": "Scale a CPU-bound Python 3.14t aggregation lock-free across ThreadPoolExecutor shards using rpds HashTrieMap.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "perf-trig-pos-val-314t-shards",
+      "critical": true
+    },
+    {
+      "query": "Count Python function calls with near-zero overhead using PEP 669 sys.monitoring and diff heap snapshots with tracemalloc.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "perf-trig-pos-val-sys-monitoring"
+    },
+    {
+      "query": "Capture a native sampling SVG flamegraph of a live Python process using Linux -X perf frame symbols.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "perf-trig-pos-val-pyspy-perf"
+    },
+    {
+      "query": "Stream compressed NDJSON telemetry in Python 3.14 using stdlib compression.zstd and a trained ZstdDict.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-zstd",
+      "critical": true
+    },
+    {
+      "query": "Run CPU-heavy digest hashing in parallel on standard Python 3.14 using concurrent.futures.InterpreterPoolExecutor.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-subinterpreters",
+      "critical": true
+    },
+    {
+      "query": "Diagnose why our Python CLI --help startup exceeds 150 ms by ranking -X importtime cumulative module latencies.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-importtime"
+    },
+    {
+      "query": "Verify that importing compiled C extensions on free-threaded Python 3.14t keeps the GIL disabled via sys._is_gil_enabled.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-nogil-imports"
+    },
+    {
+      "query": "Eliminate quadratic string += concatenation and .readlines() memory spikes in a Python log-streaming loop.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-stream-join"
+    },
+    {
+      "query": "Speed up 200 repeated immutable map updates in Python by replacing full copies with rpds.HashTrieMap structural sharing.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-rpds-scaling"
+    },
+    {
+      "query": "Speed up slow CPU Parquet scans in Python by vectorizing aggregations with Polars and PyArrow batches.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-polars-vectorize"
+    },
+    {
+      "query": "Add reproducible pytest-benchmark microbenchmarks for our hot-path slotted Python token parser.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-pytest-benchmark"
+    },
+    {
+      "query": "Profile slow Python CPU hotspots with cProfile cumtime and flamegraphs to eliminate inner-loop bottlenecks.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "perf-trig-pos-test-cprofile-frozenset"
+    },
+    {
+      "query": "Replace asyncio.gather and wait_for in our Python client with TaskGroup and outer timeout handling.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "perf-trig-neg-train-peer-conc",
+      "critical": true
+    },
+    {
+      "query": "Define deep-validating PersistentMap and PersistentSet Pydantic v2 adapters with @dataclass_transform on FrozenModel in Python.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "perf-trig-neg-train-adts-persistent"
+    },
+    {
+      "query": "Write a Pydantic v2 WrapValidator inspecting ValidationInfo.mode and PlainSerializer when_used='json-unless-none' in Python.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "perf-trig-neg-train-adts-validators"
+    },
+    {
+      "query": "Build a pure frozen CircuitBreaker state machine in Python with a single-flight half-open probe gate.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "perf-trig-neg-val-peer-conc",
+      "critical": true
+    },
+    {
+      "query": "Model nested discriminated unions in Python Pydantic v2 using callable Discriminator, Tag, and attribute-extracted evolve().",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "perf-trig-neg-val-adts-unions"
+    },
+    {
+      "query": "Export Draft 2020-12 JSON Schema from frozen Pydantic v2 domain models with StringConstraints and finite JsonValue.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "perf-trig-neg-val-adts-schema"
+    },
+    {
+      "query": "Throttle concurrent outbound HTTP calls in Python using asyncio.BoundedSemaphore inside a TaskGroup.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-peer-conc-1",
+      "critical": true
+    },
+    {
+      "query": "Stream typed work items across AnyIO task groups using create_memory_object_stream and CapacityLimiter.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-peer-conc-2",
+      "critical": true
+    },
+    {
+      "query": "Add exponential backoff with jitter in Python using tenacity for transient 429 and 503 responses.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-peer-conc-3",
+      "critical": true
+    },
+    {
+      "query": "Open a variable number of UTF-8 files in Python using contextlib.ExitStack so partial failures close opened handles.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-peer-conc-4",
+      "critical": true
+    },
+    {
+      "query": "Enforce strict=True, extra='forbid', and revalidate_instances='always' on a Python Pydantic v2 domain sum type.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-adts-strict"
+    },
+    {
+      "query": "Build a mutable slotted builder class that seals validated Python Pydantic v2 domain models without calling model_copy(update=...).",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-adts-builder"
+    },
+    {
+      "query": "Inject external validation lookup tables into a Python Pydantic v2 validator via ValidationInfo.context.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-adts-context"
+    },
+    {
+      "query": "Inspect a deadlocked Python 3.14 asyncio service live using python -m asyncio pstree and Runner eager_task_factory.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-peer-conc-5"
+    },
+    {
+      "query": "Partition concurrent Python ExceptionGroup failures with .split() and .subgroup() after a TaskGroup block.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "perf-trig-neg-test-peer-conc-6"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+id: perf-no-function-scoped-typeadapter
+language: Python
+severity: warning
+message: "Hoist TypeAdapter(...) to a module-level Final constant (or @lru_cache factory) instead of rebuilding its Rust schema per call."
+note: "Constructing pydantic.TypeAdapter inside a function or worker handler recompiles the pydantic-core schema on every invocation (often 50x-100x slower than reusing a module-level Final TypeAdapter)."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: TypeAdapter($$$ARGS)
+    - pattern: pydantic.TypeAdapter($$$ARGS)
+  inside:
+    kind: function_definition
+    stopBy:
+      kind: function_definition
+    not:
+      inside:
+        kind: decorated_definition
+        stopBy: neighbor
+        has:
+          kind: decorator
+          stopBy: neighbor
+          regex: '(lru_cache|cache)\b'

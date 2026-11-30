@@ -1,0 +1,18 @@
+[
+  {"query": "use gepa.optimize_anything to evolve a standalone system prompt string with Actionable Side Information", "should_trigger": true},
+  {"query": "optimize a JSON routing config and regex extraction rules using optimize_anything and oa.log()", "should_trigger": true},
+  {"query": "synthesize a SQL query from scratch with seed_candidate=None and objective= in gepa.optimize_anything", "should_trigger": true},
+  {"query": "set up dataset, valset, and EngineConfig(max_metric_calls=...) in gepa.optimize_anything so our prompt generalizes to unseen inputs", "should_trigger": true},
+  {"query": "return (score, side_info) diagnostics from an optimize_anything evaluator to tune an SVG generator", "should_trigger": true},
+  {"query": "optimize a non-DSPy OpenAI agent's tool descriptions using GEPA optimize_anything", "should_trigger": true},
+  {"query": "compare single-task vs multi-task vs generalization modes in gepa.optimize_anything", "should_trigger": true},
+  {"query": "harden a CLI reflection LM in ReflectionConfig when running gepa.optimize_anything", "should_trigger": true},
+  {"query": "compile a dspy.Module subclass with dspy.GEPA and a 5-argument DSPy trace metric", "should_trigger": false},
+  {"query": "tune MIPROv2 num_candidates and num_trials on a DSPy ChainOfThought module", "should_trigger": false},
+  {"query": "bootstrap few-shot DSPy demos from 20 examples with BootstrapFewShot", "should_trigger": false},
+  {"query": "finetune local Llama LoRA weights with dspy.BootstrapFinetune", "should_trigger": false},
+  {"query": "replace deprecated dspy.Assert calls with dspy.Refine at inference time", "should_trigger": false},
+  {"query": "run SIMBA mini-batch optimization on a DSPy classifier", "should_trigger": false},
+  {"query": "profile a slow Python function with cProfile and line_profiler", "should_trigger": false},
+  {"query": "write a SKILL.md and apm.yml package manifest for a new Artagon plugin", "should_trigger": false}
+]

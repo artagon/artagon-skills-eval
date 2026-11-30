@@ -1,0 +1,25 @@
+id: types-no-runtime-checkable-protocol
+valid:
+  - |
+    class ClockPort(Protocol):
+        def now_utc(self) -> datetime: ...
+  - |
+    class Store[T](Protocol):
+        def list_all(self) -> tuple[T, ...]: ...
+  - |
+    @final
+    class Verified:
+        pass
+invalid:
+  - |
+    @runtime_checkable
+    class Closer(Protocol):
+        def close(self) -> None: ...
+  - |
+    @typing.runtime_checkable
+    class Sink[T](Protocol):
+        def send(self, item: T) -> None: ...
+  - |
+    @typing_extensions.runtime_checkable
+    class Reader(Protocol):
+        def read(self) -> bytes: ...

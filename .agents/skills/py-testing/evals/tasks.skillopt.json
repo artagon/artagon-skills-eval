@@ -1,0 +1,87 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-testing-01",
+      "project": "artagon-python",
+      "intent": "Design a Hypothesis property and stateful test plan for our Python 3.12 Pydantic v2 OrderBook and async TokenLedger, including profile setup, constrained NewType registration, and SecretVault canary redaction tests.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Registers dev, ci (derandomize=True), and thorough Hypothesis profiles with deadline=None while honoring CLI --hypothesis-profile\n- Uses st.register_type_strategy for scalar NewTypes and @st.composite for cross-field Pydantic v2 ADTs instead of unregistered st.from_type\n- Includes a RuleBasedStateMachine using @initialize, @precondition, consumes(Bundle), negative Err atomicity checks, and asyncio.Runner\n- Tests SecretVault canary non-leak, clip-boundary redaction where scrubbing precedes slicing, and scrub idempotency while citing py-security as SecretVault owner\n- Does not redefine [tool.pytest.ini_options] or [tool.mutmut] TOML blocks owned by py-quality-gates",
+      "judge": {},
+      "tags": [
+        "py-testing",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-testing",
+      "task_family": "test-hypothesis-stateful-pbt",
+      "critical": true
+    },
+    {
+      "id": "py-testing-02",
+      "project": "artagon-python",
+      "intent": "Harden our tests/conftest.py --fail-on-skip plugin so xfail and KeyboardInterrupt behave correctly, and add Draft 2020-12 JSON Schema contract checks plus batched dual-checker typing tests.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Stores skipped node IDs in pytest.StashKey instead of a module-level mutable list\n- Excludes hasattr(report, 'wasxfail') on both pytest_collectreport and pytest_runtest_logreport across setup, call, and teardown\n- Preserves ExitCode.INTERRUPTED, INTERNAL_ERROR, and USAGE_ERROR and tests all 6 ExitCodes non-vacuously with a confirmed skip plus subprocess KeyboardInterrupt\n- Validates both mode='validation' and mode='serialization' Draft 2020-12 schemas plus Python-vs-JSON strict parity\n- Uses typing.assert_type and batched mypy + basedpyright from Path(sys.executable).parent asserting exact (path, line, code) diagnostics",
+      "judge": {},
+      "tags": [
+        "py-testing",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-testing",
+      "task_family": "test-fail-on-skip-and-contracts",
+      "critical": true
+    },
+    {
+      "id": "py-testing-03",
+      "project": "artagon-python",
+      "intent": "Replace our wall-clock sleeps and unspecced AsyncMock unit tests with structural Protocol fakes, a shared Port Contract Suite, deterministic async cancellation and 3.14t contention tests, and a mutmut>=3.3.0 branch coverage gate.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Replaces unspecced Mock/AsyncMock with non-inheriting structural Protocol fakes plus a static conformance witness and shared Port Contract Suite\n- Replaces time.sleep and non-zero asyncio.sleep with FakeClock, asyncio.Event cancellation rendezvous, asyncio.Barrier, and bounded queue asyncio.timeout backpressure checks\n- Includes free-threaded 3.13t/3.14t ThreadPoolExecutor + threading.Barrier contention testing with sys._is_gil_enabled() verification\n- Uses Generator[T, None, None] with try/finally teardown for yield fixtures and tuple argnames in pytest.mark.parametrize\n- Specifies >=85% branch coverage (BrPart triage, exclude_also) and mutmut>=3.3.0 kill-rate commands (noting paths_to_mutate vs source_paths and cosmic-ray fallback)",
+      "judge": {},
+      "tags": [
+        "py-testing",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-testing",
+      "task_family": "test-fakes-async-and-mutmut",
+      "critical": true
+    }
+  ]
+}

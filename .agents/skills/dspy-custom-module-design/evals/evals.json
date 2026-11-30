@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-custom-module-design",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Design a reusable custom `dspy.Module` called `CachedEntityExtractor` with a bounded FIFO in-memory cache (`max_cache_size=128`), defensive empty-input handling that never crashes `Evaluate`, and full compatibility with DSPy optimizers.",
+      "expected_output": "A `dspy.Module` subclass calling `super().__init__()`, registering its `dspy.Predict`/`dspy.ChainOfThought` sub-module on `self` in `__init__`, returning a safe empty `dspy.Prediction` on blank input instead of raising, maintaining a bounded FIFO cache outside serialized predictor parameters, and invoked via `module(...)`.",
+      "files": [],
+      "expectations": [
+        "Calls `super().__init__()` and assigns sub-predictors on `self` during `__init__` so `.named_predictors()` and teleprompters find them",
+        "Handles empty or malformed input inside `forward()` by returning a well-formed default `dspy.Prediction` rather than raising an unhandled exception",
+        "Implements bounded FIFO eviction (`max_cache_size=128`) so repeated queries reuse `dspy.Prediction` results without unbounded memory growth",
+        "Invokes sub-modules via `self.predictor(...)` rather than `.forward(...)` so DSPy trace hooks remain active"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Explain how to save and reload a compiled custom `dspy.Module` in DSPy 3.5.0 across three scenarios: standard JSON state deployment, whole-program archival, and reloading trusted custom LM engine state.",
+      "expected_output": "A comparison of (1) `module.save('state.json')` + instantiating `loaded = MyModule(); loaded.load('state.json')` (preferred safe state-only JSON), (2) `module.save('prog_dir', save_program=True)` + `dspy.load('prog_dir', allow_pickle=True)` (uses `cloudpickle`, only for trusted artifacts), and (3) `allow_unsafe_lm_state=True` when trusted custom LM engine state must be restored.",
+      "files": [],
+      "expectations": [
+        "Recommends state-only `module.save('...json')` paired with `MyModule().load('...json')` as the default safe production persistence pattern",
+        "Contrasts `save_program=True` directory serialization loaded via `dspy.load(..., allow_pickle=True)` and warns about pickle code-execution risk on untrusted files",
+        "Documents `allow_unsafe_lm_state=True` for cases where trusted custom LM engine state is intentionally persisted/restored",
+        "Verifies that calling the reloaded module produces identical predictor instructions and demos"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Audit a custom `dspy.Module` whose author creates `dspy.ChainOfThought('text -> summary')` inside `forward()`, mutates a shared list stored on the class definition, and returns a raw Python `dict` instead of `dspy.Prediction`.",
+      "expected_output": "A targeted fix moving `dspy.ChainOfThought` instantiation into `__init__` on `self` (so optimizers can tune it), moving mutable state to instance attributes in `__init__` (preventing cross-instance/thread contamination), and returning `dspy.Prediction(...)` from `forward()`.",
+      "files": [],
+      "expectations": [
+        "Flags instantiating `dspy.ChainOfThought` inside `forward()` because teleprompters cannot discover or persist dynamically created predictors",
+        "Moves mutable class-level state into `__init__` instance attributes (and notes thread safety under `Evaluate(num_threads=...)`)",
+        "Replaces the raw `dict` return with `dspy.Prediction(...)` so DSPy metrics, traces, and downstream modules access attributes consistently",
+        "Ensures `super().__init__()` is called first in `__init__`"
+      ]
+    }
+  ]
+}

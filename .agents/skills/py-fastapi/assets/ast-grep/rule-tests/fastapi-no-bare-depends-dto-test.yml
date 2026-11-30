@@ -1,0 +1,29 @@
+id: fastapi-no-bare-depends-dto
+valid:
+  - |
+    async def list_items(filters: Annotated[QueryFilterDTO, Query()]) -> list[Item]:
+        return []
+  - |
+    async def list_items(uow: Annotated[AsyncUnitOfWorkPort, Depends(get_uow)]) -> list[Item]:
+        return []
+  - |
+    async def read_headers(hdrs: Annotated[ClientHeaderDTO, Header()]) -> None:
+        pass
+  - |
+    class SubService:
+        pass
+    async def get_sub(svc: Annotated[SubService, Depends(SubService)]) -> None:
+        pass
+invalid:
+  - |
+    async def list_items(filters: Annotated[QueryFilterDTO, Depends()]) -> list[Item]:
+        return []
+  - |
+    async def audit_items(q: Annotated[AuditQueryDTO, fastapi.Depends()]) -> None:
+        pass
+  - |
+    def legacy_search(params: SearchParams = Depends()) -> dict[str, object]:
+        return {}
+  - |
+    def legacy_qualified(params: SearchParams = fastapi.Depends()) -> dict[str, object]:
+        return {}

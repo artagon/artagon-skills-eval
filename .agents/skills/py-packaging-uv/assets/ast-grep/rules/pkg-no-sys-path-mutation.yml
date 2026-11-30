@@ -1,0 +1,32 @@
+id: pkg-no-sys-path-mutation
+language: Python
+severity: error
+message: "Do not mutate sys.path or sys.meta_path at runtime; declare workspace and package dependencies in pyproject.toml."
+note: "Runtime sys.path mutations bypass src/ layout isolation, uv.lock reproducibility, and import-linter contracts."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: sys.path.insert($$$)
+    - pattern: sys.path.append($$$)
+    - pattern: sys.path.extend($$$)
+    - pattern: sys.meta_path.insert($$$)
+    - pattern: sys.meta_path.append($$$)
+    - pattern: sys.meta_path.extend($$$)
+    - kind: augmented_assignment
+      has:
+        field: left
+        any:
+          - pattern: sys.path
+          - pattern: sys.meta_path
+    - kind: assignment
+      has:
+        field: left
+        any:
+          - pattern: sys.path
+          - pattern: sys.meta_path

@@ -1,0 +1,58 @@
+id: perf-no-quadratic-str-concat-in-loop
+valid:
+  - |
+    def join_chunks(chunks: Iterable[str]) -> str:
+        parts: list[str] = []
+        for chunk in chunks:
+            parts.append(chunk)
+        return "".join(parts)
+  - |
+    def sum_scores(scores: Iterable[int]) -> int:
+        total = 0
+        for score in scores:
+            total += score
+        return total
+  - |
+    header = "id,name"
+    header += "\n"
+invalid:
+  - |
+    def build_csv(rows: Iterable[Row]) -> str:
+        csv_text = ""
+        for row in rows:
+            csv_text += f"{row.id},{row.name}\n"
+        return csv_text
+  - |
+    def collect_stream(chunks: Iterable[str]) -> str:
+        content: str = ""
+        for chunk in chunks:
+            content += chunk
+        return content
+  - |
+    def collect_bytes(frames: list[bytes]) -> bytes:
+        payload = b""
+        idx = 0
+        while idx < len(frames):
+            payload += frames[idx]
+            idx += 1
+        return payload
+  - |
+    def append_concat_literal(out: str, rows: list[Row]) -> str:
+        for _ in rows:
+            out += "row" "\n"
+        return out
+  - |
+    def append_str_cast(out: str, ids: list[int]) -> str:
+        for item in ids:
+            out += str(item)
+        return out
+  - |
+    def append_decoded(out: str, chunks: list[bytes]) -> str:
+        for chunk in chunks:
+            out += chunk.decode("utf-8")
+        return out
+  - |
+    def append_encoded(buf: bytes, lines: list[str]) -> bytes:
+        for line in lines:
+            buf += line.encode("utf-8")
+        return buf

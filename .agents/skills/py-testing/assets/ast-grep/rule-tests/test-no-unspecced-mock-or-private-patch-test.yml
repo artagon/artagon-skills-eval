@@ -1,0 +1,56 @@
+id: test-no-unspecced-mock-or-private-patch
+valid:
+  - |
+    def test_with_specced_async_mock() -> None:
+        gateway = AsyncMock(spec_set=PaymentGatewayPort)
+        assert gateway is not None
+  - |
+    def test_patch_with_autospec(mocker: MockerFixture) -> None:
+        mocker.patch("my_pkg.shell.http.fetch_json", autospec=True)
+  - |
+    def test_patch_replacing_with_fake() -> None:
+        with patch("my_pkg.shell.clock.default_clock", new=FakeClock()):
+            pass
+  - |
+    def test_patch_object_public_method() -> None:
+        with patch.object(HttpAdapter, "send", autospec=True):
+            pass
+invalid:
+  - |
+    def test_unspecced_mock() -> None:
+        client = Mock()
+        client.get.return_value = {}
+  - |
+    def test_unspecced_magic_mock() -> None:
+        client = MagicMock()
+        client.get.return_value = {}
+  - |
+    def test_unspecced_async_mock() -> None:
+        client = AsyncMock()
+        client.get.return_value = {}
+  - |
+    def test_unspecced_qualified_mock() -> None:
+        client = unittest.mock.Mock()
+        client.call.return_value = 1
+  - |
+    def test_unspecced_qualified_magic_mock() -> None:
+        client = unittest.mock.MagicMock()
+        client.call.return_value = 1
+  - |
+    def test_unspecced_qualified_async_mock() -> None:
+        client = unittest.mock.AsyncMock()
+        client.call.return_value = 1
+  - |
+    @patch("my_pkg.shell.http.fetch_json")
+    def test_patch_missing_autospec(mock_fetch: MagicMock) -> None:
+        mock_fetch.return_value = {}
+  - |
+    def test_mocker_patch_autospec_false(mocker: MockerFixture) -> None:
+        mocker.patch("my_pkg.shell.http.fetch_json", autospec=False)
+  - |
+    @patch.object(OrderService, "_validate_coupon", autospec=True)
+    def test_private_helper_patched(mock_val: MagicMock) -> None:
+        mock_val.return_value = True
+  - |
+    def test_mocker_private_patch_object(mocker: MockerFixture) -> None:
+        mocker.patch.object(OrderService, "_parse_token", autospec=True)

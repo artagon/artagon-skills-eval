@@ -1,0 +1,203 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-errors",
+  "triggers": [
+    {
+      "query": "Design a 3-lane Python failure model separating Ok/Err railway results, DomainError exceptions, and BaseException latches.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "err-trig-three-lane-model",
+      "critical": true
+    },
+    {
+      "query": "Sanitize Pydantic ValidationError locations via public_validation_errors so dynamic str and int mapping keys never leak.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "err-trig-public-validation-errors",
+      "critical": true
+    },
+    {
+      "query": "Implement frozen slotted Ok and Err types with .map(), .and_then(), fail-fast collect_results(), and applicative collect_all().",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "err-trig-railway-applicative"
+    },
+    {
+      "query": "Bridge Expression Option[T] to Draft 2020-12 JSON null with NullableOption and model non-error branches with Either[L, R].",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "err-trig-option-either-bridge",
+      "critical": true
+    },
+    {
+      "query": "Define closed discriminated DomainError ADTs and OkEnvelope/ErrEnvelope models consuming RedactedStr messages.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "err-trig-domain-adt-envelopes",
+      "critical": true
+    },
+    {
+      "query": "Unpack case Err(error=err) with a nested match and assert_never instead of flat Err literal matching.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "err-trig-nested-err-match"
+    },
+    {
+      "query": "Translate PEP 654 ExceptionGroup leaves with except* while preserving CancelledError and BaseException propagation.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-except-star-translation",
+      "critical": true
+    },
+    {
+      "query": "Write an immutable BatchResult collector with run_batch that captures per-item exceptions without swallowing FatalInvariantError.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-batch-result-latch",
+      "critical": true
+    },
+    {
+      "query": "Walk Pydantic AliasPath, AliasChoices, and union discriminator tags when redacting ValidationError loc paths.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-aliaspath-loc-walker",
+      "critical": true
+    },
+    {
+      "query": "Chain translated DomainError exceptions with raise err from exc and attach operational notes via add_note().",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-chain-add-note"
+    },
+    {
+      "query": "Why does json.dumps(exc.errors()) crash on ValidationError ctx['error'] and how does exc.json() leak rejected inputs?",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-validation-error-leaks"
+    },
+    {
+      "query": "Enforce the golden rule for CancelledError and KeyboardInterrupt cleanup so BaseException latches are never swallowed.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-baseexception-golden-rule"
+    },
+    {
+      "query": "Remove sys.exit() and HTTPException calls from domain/ and ports/ and map DomainError reason codes at the boundary.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-no-exit-in-core"
+    },
+    {
+      "query": "Write a rejected-secret canary test verifying value, string-key, integer-key, and extra_forbidden redaction in public_validation_errors.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-secret-canary"
+    },
+    {
+      "query": "Map domain failure ReasonCode values to normative HTTP status codes (400, 403, 404, 409, 422, 429, 503) and IntEnum exit codes.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "err-trig-test-http-exit-status-table"
+    },
+    {
+      "query": "Wire a Typer command-line app with add_completion=False, Annotated options, and separate stdout JSON versus stderr Rich output.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "err-neg-cli-typer-lazy",
+      "critical": true
+    },
+    {
+      "query": "Wire a FastAPI service startup and shutdown context manager that shares one httpx AsyncClient across request handlers",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "err-neg-fastapi-handlers",
+      "critical": true
+    },
+    {
+      "query": "Replace asyncio.gather and wait_for in our Python client with TaskGroup and outer timeout handling.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "err-neg-conc-taskgroup-stamina",
+      "critical": true
+    },
+    {
+      "query": "Handle BrokenPipeError when piping NDJSON command output into head -n 1 and return POSIX exit status 141.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "err-neg-cli-ndjson-sigpipe",
+      "critical": true
+    },
+    {
+      "query": "Format FastAPI RequestValidationError 422 responses as RFC 9457 application/problem+json without echoing secret inputs",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "err-neg-fastapi-wire-sse",
+      "critical": true
+    },
+    {
+      "query": "Build a pure frozen CircuitBreaker state machine in Python with a single-flight half-open probe gate.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "err-neg-conc-circuit-exitstack"
+    },
+    {
+      "query": "Write a Tier-0 <50 ms stdlib argparse subprocess shim launched with python3 -I -S -B and HotPathShimDescriptor.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-cli-tier0-shim",
+      "critical": true
+    },
+    {
+      "query": "Render OkEnvelope JSON to stdout bypassing Rich Console wrapping and map typer.Exit(code=69) in a CLI command.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-cli-render-exit",
+      "critical": true
+    },
+    {
+      "query": "Run async FastAPI endpoint integration checks in Python with LifespanManager and httpx AsyncClient over ASGITransport",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-fastapi-asgi-test",
+      "critical": true
+    },
+    {
+      "query": "Stream typed work items across AnyIO task groups using create_memory_object_stream and CapacityLimiter.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-conc-anyio-streams",
+      "critical": true
+    },
+    {
+      "query": "Implement SealedSecret with SecretUnsealKey, SecretVault.scrub(), and ConfinedRoot O_NOFOLLOW filesystem writes.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-sec-sealed-vault",
+      "critical": true
+    },
+    {
+      "query": "Design a Transactional Outbox worker in Taskiq with IdempotencyKey claims, DLQ routing, and SIGTERM drain.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-jobs-outbox"
+    },
+    {
+      "query": "Define FrozenModel with PersistentMap/PersistentSet deep validation and callable Discriminator unions in Pydantic v2.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-adts-models"
+    },
+    {
+      "query": "Configure structlog WriteLoggerFactory on stderr with post-traceback redaction and Prometheus Golden Signals.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-obs-structlog"
+    },
+    {
+      "query": "Write a StashKey _FailOnSkipPlugin for pytest --fail-on-skip and Hypothesis @st.composite strategies.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "err-neg-test-testing-pytest"
+    }
+  ]
+}

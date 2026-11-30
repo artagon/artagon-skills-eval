@@ -1,0 +1,80 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-dspy",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "dspy-signature-designer-01",
+      "project": "artagon-dspy",
+      "intent": "Design a class-based `dspy.Signature` in DSPy 3.5.0 for extracting structured invoice line items, currency (`USD`, `EUR`, `GBP`), confidence (`0.0` to `1.0`), and an optional reviewer note, with an `InputField` default `strict_tax: bool = True`.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Defines a `dspy.Signature` subclass whose docstring expresses clear task semantics\n- Uses a Pydantic `BaseModel` (`list[LineItem]`), `Literal['USD', 'EUR', 'GBP']`, and `Optional[str]` / `str | None` type annotations\n- Applies DSPy 3.1.2+ field constraints (`ge=0.0, le=1.0`) directly on `dspy.OutputField(...)`\n- Places default values only on `dspy.InputField(..., default=True)` (or `= dspy.InputField(...)` default syntax) and explains that defaults are unsupported on `OutputField`",
+      "judge": {},
+      "tags": [
+        "dspy-signature-designer",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-signature-designer"
+    },
+    {
+      "id": "dspy-signature-designer-02",
+      "project": "artagon-dspy",
+      "intent": "Review this legacy `dspy.Signature` written for DSPy 2.x that passes `prefix='Answer:'`, `format=json.dumps`, and `parser=json.loads` to `dspy.OutputField`, and tries to enforce <= 3 tags via custom regex inside `parser`.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Identifies `prefix`, `format`, and `parser` arguments on `dspy.InputField` / `dspy.OutputField` as deprecated/ignored in DSPy 3.x\n- Replaces manual JSON string `format`/`parser` hooks with typed `list[str]` or Pydantic `BaseModel` annotations handled natively by DSPy 3.x adapters\n- Enforces the `<= 3` tag bound via `max_length=3` on `OutputField` / Pydantic `Field` (and mentions `dspy.Refine` if hard runtime retry enforcement is required)\n- Keeps field names self-descriptive and `desc` focused on domain meaning rather than brittle prompt formatting prefixes",
+      "judge": {},
+      "tags": [
+        "dspy-signature-designer",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-signature-designer"
+    },
+    {
+      "id": "dspy-signature-designer-03",
+      "project": "artagon-dspy",
+      "intent": "When should I use a compact inline string signature (`'question -> answer: bool'`) vs a class-based `dspy.Signature`, and how do `dspy.Image` / multimodal inputs and programmatic `.with_instructions(...)` updates work in DSPy 3.5.0?",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Contrasts concise inline string signatures (including inline type annotations) with class-based `dspy.Signature` subclasses\n- Shows multimodal input typing using `dspy.Image` on an `InputField`\n- Demonstrates immutable programmatic signature transforms with `.with_instructions(...)` and `.with_updated_fields(...)`\n- Explains that teleprompters optimize the signature's instructions (`signature.instructions`) so docstrings should state clear intent rather than hardcoded few-shot examples",
+      "judge": {},
+      "tags": [
+        "dspy-signature-designer",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "dspy-signature-designer"
+    }
+  ]
+}

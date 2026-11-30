@@ -1,0 +1,62 @@
+id: rev-no-naive-datetime-now
+snapshots:
+  "def bad_now() -> datetime:\n    return datetime.now()\n":
+    labels:
+    - source: datetime.now()
+      style: primary
+      start: 38
+      end: 52
+  "def bad_now_none() -> datetime:\n    return datetime.now(None)\n":
+    labels:
+    - source: datetime.now(None)
+      style: primary
+      start: 43
+      end: 61
+  "def bad_now_tz_none() -> datetime:\n    return datetime.now(tz=None)\n":
+    labels:
+    - source: datetime.now(tz=None)
+      style: primary
+      start: 46
+      end: 67
+  "def bad_qualified_now() -> datetime.datetime:\n    return datetime.datetime.now()\n":
+    labels:
+    - source: datetime.datetime.now()
+      style: primary
+      start: 57
+      end: 80
+  "def bad_qualified_now_none() -> datetime.datetime:\n    return datetime.datetime.now(None)\n":
+    labels:
+    - source: datetime.datetime.now(None)
+      style: primary
+      start: 62
+      end: 89
+  "def bad_qualified_now_tz_none() -> datetime.datetime:\n    return datetime.datetime.now(tz=None)\n":
+    labels:
+    - source: datetime.datetime.now(tz=None)
+      style: primary
+      start: 65
+      end: 95
+  "def bad_qualified_utcfromtimestamp(ts: float) -> datetime.datetime:\n    return datetime.datetime.utcfromtimestamp(ts)\n":
+    labels:
+    - source: datetime.datetime.utcfromtimestamp(ts)
+      style: primary
+      start: 79
+      end: 117
+  "def bad_qualified_utcnow() -> datetime.datetime:\n    return datetime.datetime.utcnow()\n":
+    labels:
+    - source: datetime.datetime.utcnow()
+      style: primary
+      start: 60
+      end: 86
+  "def bad_utcfromtimestamp(ts: float) -> datetime:\n    return datetime.utcfromtimestamp(ts)\n":
+    labels:
+    - source: datetime.utcfromtimestamp(ts)
+      style: primary
+      start: 60
+      end: 89
+  "def bad_utcnow() -> datetime:\n    return datetime.utcnow()\n":
+    labels:
+    - source: datetime.utcnow()
+      style: primary
+      start: 41
+      end: 58

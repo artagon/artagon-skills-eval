@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-optimize-anything",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I have a Python function that generates product descriptions from a JSON spec. The current outputs are too verbose and often miss the key selling point in the first sentence. Use `gepa.optimize_anything` to optimize the prompt string so the first sentence leads with the main benefit and stays concise.",
+      "expected_output": "A pinned gepa==0.1.4 `gepa.optimize_anything` pipeline defining an `evaluator(candidate, example)` that emits Actionable Side Information (via `oa.log(...)` and/or returning `(score, {'scores': ..., 'first_sentence': ..., 'word_count': ...})`), passes `seed_candidate`, `dataset`, `valset`, and `GEPAConfig(engine=EngineConfig(max_metric_calls=..., frontier_type=..., cache_evaluation_storage='memory'), reflection=ReflectionConfig(...))`, and reports baseline vs `result.best_candidate` scores.",
+      "files": [],
+      "expectations": [
+        "Imports and calls `optimize_anything` from `gepa.optimize_anything` (not `dspy.MIPROv2` or `dspy.BootstrapFewShot`)",
+        "Writes an evaluator that checks whether sentence one states the main benefit and penalizes verbosity while returning `(score, side_info_dict)` (with `side_info['scores']` for default `frontier_type='hybrid'` or setting `frontier_type='instance'`) or logging diagnostics with `oa.log(...)`",
+        "Separates `dataset` (training specs) and `valset` (held-out specs) with an explicit `GEPAConfig(engine=EngineConfig(max_metric_calls=...))` budget so candidate selection generalizes",
+        "Reports before/after scores and extracts the optimized prompt from `result.best_candidate`"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Optimize a code-review agent's standalone system prompt (`'You are a code reviewer. Review the diff and report any issues you find.'`) across 5 test diffs with known SQL injection vulnerabilities and 5 clean diffs so it catches 5/5 SQLi issues without false-positive spam.",
+      "expected_output": "A multi-task / generalization `gepa.optimize_anything` loop scoring recall on vulnerable diffs and false-positive penalties on clean diffs, returning rich diagnostic feedback on missed SQLi lines or false alarms via `(score, asi_dict)` / `oa.log(...)`, and comparing baseline vs optimized pass rates.",
+      "files": [],
+      "expectations": [
+        "Passes the initial system prompt string as `seed_candidate` to `gepa.optimize_anything`",
+        "Scores both true-positive SQLi detection and false-positive avoidance on clean diffs so the prompt cannot game the metric by flagging every diff",
+        "Emits Actionable Side Information naming which diff failed and why (missed vulnerability vs false alarm) for GEPA reflection",
+        "Compares baseline pass rate against the best candidate's pass rate under an explicit evaluation budget"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Explain the four optimization modes supported by `gepa.optimize_anything` (single-task, multi-task, generalization, and seedless `objective=` synthesis) and what security rules apply if `ReflectionConfig` uses a local CLI agent wrapper.",
+      "expected_output": "A clear breakdown of pinned gepa==0.1.4 modes: (1) single-task (`evaluator(candidate)` with no `dataset`), (2) multi-task (`dataset` without `valset`), (3) generalization (`dataset` + `valset`, keeping an external quarantined holdout `testset` strictly outside `optimize_anything` since `gepa==0.1.4` has no `test_set` parameter), and (4) seedless synthesis (`seed_candidate=None` with natural-language `objective=...`), plus mandatory CLI wrapper safety (pass prompts via stdin never argv, disable tools `--tools \"\"`, scrub metered API key env vars, non-interactive deny permissions, `shell=False`, never pass `--dangerously-skip-permissions`).",
+      "files": [],
+      "expectations": [
+        "Distinguishes single-task, multi-task (`dataset`), generalization (`dataset` + `valset` with external quarantined holdout), and seedless (`seed_candidate=None`, `objective=...`) modes under pinned `gepa==0.1.4`",
+        "Emphasizes returning Actionable Side Information (`(score, dict)` or `oa.log(...)`) as text-gradient diagnostics",
+        "Requires passing prompts via stdin (never argv), disabling tool execution (`--tools \"\"`), scrubbing metered billing env vars, `shell=False`, and non-interactive permission denial when wrapping a local CLI as the reflection LM",
+        "Warns never to use `--dangerously-skip-permissions` when reflecting over candidate outputs"
+      ]
+    }
+  ]
+}

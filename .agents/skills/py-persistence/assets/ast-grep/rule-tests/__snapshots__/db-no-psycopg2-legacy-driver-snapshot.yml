@@ -1,0 +1,28 @@
+id: db-no-psycopg2-legacy-driver
+snapshots:
+  "engine = create_engine(\"postgresql+psycopg2://app@localhost:5432/ledger\")\n":
+    labels:
+    - source: "\"postgresql+psycopg2://app@localhost:5432/ledger\""
+      style: primary
+      start: 23
+      end: 72
+  "from psycopg2.extras import RealDictCursor\n":
+    labels:
+    - source: from psycopg2.extras import RealDictCursor
+      style: primary
+      start: 0
+      end: 42
+    - source: psycopg2.extras
+      style: secondary
+      start: 5
+      end: 20
+  "import psycopg2.pool\n":
+    labels:
+    - source: import psycopg2.pool
+      style: primary
+      start: 0
+      end: 20
+    - source: psycopg2.pool
+      style: secondary
+      start: 7
+      end: 20

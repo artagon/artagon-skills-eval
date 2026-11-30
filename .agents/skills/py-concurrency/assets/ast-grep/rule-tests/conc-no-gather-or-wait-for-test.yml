@@ -1,0 +1,22 @@
+id: conc-no-gather-or-wait-for
+valid:
+  - |
+    async def fetch_all(urls: tuple[str, ...]) -> tuple[str, ...]:
+        async with asyncio.timeout(5.0):
+            async with asyncio.TaskGroup() as tg:
+                tasks = [tg.create_task(fetch(u)) for u in urls]
+        return tuple(t.result() for t in tasks)
+  - |
+    metrics = collector.gather(window_seconds=60)
+  - |
+    notified = condition.wait_for(lambda: len(ready) > 0, timeout=1.0)
+invalid:
+  - |
+    async def bad_fanout() -> tuple[str, str]:
+        return await asyncio.gather(fetch_a(), fetch_b())
+  - |
+    async def bad_partial(coros: list[Awaitable[str]]) -> list[object]:
+        return await asyncio.gather(*coros, return_exceptions=True)
+  - |
+    async def bad_deadline(url: str) -> bytes:
+        return await asyncio.wait_for(fetch_bytes(url), timeout=3.0)

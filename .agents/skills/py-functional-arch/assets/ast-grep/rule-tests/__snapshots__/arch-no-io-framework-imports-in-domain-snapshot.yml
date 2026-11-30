@@ -1,0 +1,42 @@
+id: arch-no-io-framework-imports-in-domain
+snapshots:
+  "from fastapi import HTTPException\n":
+    labels:
+    - source: from fastapi import HTTPException
+      style: primary
+      start: 0
+      end: 33
+    - source: fastapi
+      style: secondary
+      start: 5
+      end: 12
+  "from sqlalchemy.orm import DeclarativeBase\n":
+    labels:
+    - source: from sqlalchemy.orm import DeclarativeBase
+      style: primary
+      start: 0
+      end: 42
+    - source: sqlalchemy.orm
+      style: secondary
+      start: 5
+      end: 19
+  "import httpx\n":
+    labels:
+    - source: import httpx
+      style: primary
+      start: 0
+      end: 12
+    - source: httpx
+      style: secondary
+      start: 7
+      end: 12
+  "import subprocess\n":
+    labels:
+    - source: import subprocess
+      style: primary
+      start: 0
+      end: 17
+    - source: subprocess
+      style: secondary
+      start: 7
+      end: 17

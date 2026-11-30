@@ -1,0 +1,589 @@
+id: test-no-mutable-shared-state-or-raw-environ
+snapshots:
+  "@pytest.fixture(scope=\"class\")\ndef shared_dict_ctor() -> dict[str, str]:\n    return dict()\n":
+    labels:
+    - source: |-
+        @pytest.fixture(scope="class")
+        def shared_dict_ctor() -> dict[str, str]:
+            return dict()
+      style: primary
+      start: 0
+      end: 90
+    - source: scope
+      style: secondary
+      start: 16
+      end: 21
+    - source: "\"class\""
+      style: secondary
+      start: 22
+      end: 29
+    - source: scope="class"
+      style: secondary
+      start: 16
+      end: 29
+    - source: scope="class"
+      style: secondary
+      start: 16
+      end: 29
+    - source: pytest.fixture(scope="class")
+      style: secondary
+      start: 1
+      end: 30
+    - source: "@pytest.fixture(scope=\"class\")"
+      style: secondary
+      start: 0
+      end: 30
+    - source: dict()
+      style: secondary
+      start: 84
+      end: 90
+    - source: return dict()
+      style: secondary
+      start: 77
+      end: 90
+    - source: return dict()
+      style: secondary
+      start: 77
+      end: 90
+    - source: |-
+        def shared_dict_ctor() -> dict[str, str]:
+            return dict()
+      style: secondary
+      start: 31
+      end: 90
+  "@pytest.fixture(scope=\"module\")\ndef shared_events() -> list[str]:\n    return []\n":
+    labels:
+    - source: |-
+        @pytest.fixture(scope="module")
+        def shared_events() -> list[str]:
+            return []
+      style: primary
+      start: 0
+      end: 79
+    - source: scope
+      style: secondary
+      start: 16
+      end: 21
+    - source: "\"module\""
+      style: secondary
+      start: 22
+      end: 30
+    - source: scope="module"
+      style: secondary
+      start: 16
+      end: 30
+    - source: scope="module"
+      style: secondary
+      start: 16
+      end: 30
+    - source: pytest.fixture(scope="module")
+      style: secondary
+      start: 1
+      end: 31
+    - source: "@pytest.fixture(scope=\"module\")"
+      style: secondary
+      start: 0
+      end: 31
+    - source: "[]"
+      style: secondary
+      start: 77
+      end: 79
+    - source: return []
+      style: secondary
+      start: 70
+      end: 79
+    - source: return []
+      style: secondary
+      start: 70
+      end: 79
+    - source: |-
+        def shared_events() -> list[str]:
+            return []
+      style: secondary
+      start: 32
+      end: 79
+  "@pytest.fixture(scope=\"module\")\ndef shared_set_ctor() -> set[str]:\n    return set()\n":
+    labels:
+    - source: |-
+        @pytest.fixture(scope="module")
+        def shared_set_ctor() -> set[str]:
+            return set()
+      style: primary
+      start: 0
+      end: 83
+    - source: scope
+      style: secondary
+      start: 16
+      end: 21
+    - source: "\"module\""
+      style: secondary
+      start: 22
+      end: 30
+    - source: scope="module"
+      style: secondary
+      start: 16
+      end: 30
+    - source: scope="module"
+      style: secondary
+      start: 16
+      end: 30
+    - source: pytest.fixture(scope="module")
+      style: secondary
+      start: 1
+      end: 31
+    - source: "@pytest.fixture(scope=\"module\")"
+      style: secondary
+      start: 0
+      end: 31
+    - source: set()
+      style: secondary
+      start: 78
+      end: 83
+    - source: return set()
+      style: secondary
+      start: 71
+      end: 83
+    - source: return set()
+      style: secondary
+      start: 71
+      end: 83
+    - source: |-
+        def shared_set_ctor() -> set[str]:
+            return set()
+      style: secondary
+      start: 32
+      end: 83
+  "@pytest.fixture(scope=\"package\")\ndef shared_tags() -> set[str]:\n    return {\"v1\"}\n":
+    labels:
+    - source: |-
+        @pytest.fixture(scope="package")
+        def shared_tags() -> set[str]:
+            return {"v1"}
+      style: primary
+      start: 0
+      end: 81
+    - source: scope
+      style: secondary
+      start: 16
+      end: 21
+    - source: "\"package\""
+      style: secondary
+      start: 22
+      end: 31
+    - source: scope="package"
+      style: secondary
+      start: 16
+      end: 31
+    - source: scope="package"
+      style: secondary
+      start: 16
+      end: 31
+    - source: pytest.fixture(scope="package")
+      style: secondary
+      start: 1
+      end: 32
+    - source: "@pytest.fixture(scope=\"package\")"
+      style: secondary
+      start: 0
+      end: 32
+    - source: "{\"v1\"}"
+      style: secondary
+      start: 75
+      end: 81
+    - source: return {"v1"}
+      style: secondary
+      start: 68
+      end: 81
+    - source: return {"v1"}
+      style: secondary
+      start: 68
+      end: 81
+    - source: |-
+        def shared_tags() -> set[str]:
+            return {"v1"}
+      style: secondary
+      start: 33
+      end: 81
+  "@pytest.fixture(scope=\"session\")\ndef shared_list_ctor() -> list[str]:\n    return list()\n":
+    labels:
+    - source: |-
+        @pytest.fixture(scope="session")
+        def shared_list_ctor() -> list[str]:
+            return list()
+      style: primary
+      start: 0
+      end: 87
+    - source: scope
+      style: secondary
+      start: 16
+      end: 21
+    - source: "\"session\""
+      style: secondary
+      start: 22
+      end: 31
+    - source: scope="session"
+      style: secondary
+      start: 16
+      end: 31
+    - source: scope="session"
+      style: secondary
+      start: 16
+      end: 31
+    - source: pytest.fixture(scope="session")
+      style: secondary
+      start: 1
+      end: 32
+    - source: "@pytest.fixture(scope=\"session\")"
+      style: secondary
+      start: 0
+      end: 32
+    - source: list()
+      style: secondary
+      start: 81
+      end: 87
+    - source: return list()
+      style: secondary
+      start: 74
+      end: 87
+    - source: return list()
+      style: secondary
+      start: 74
+      end: 87
+    - source: |-
+        def shared_list_ctor() -> list[str]:
+            return list()
+      style: secondary
+      start: 33
+      end: 87
+  "@pytest.fixture(scope=\"session\")\ndef shared_user_cache() -> dict[str, str]:\n    return {}\n":
+    labels:
+    - source: |-
+        @pytest.fixture(scope="session")
+        def shared_user_cache() -> dict[str, str]:
+            return {}
+      style: primary
+      start: 0
+      end: 89
+    - source: scope
+      style: secondary
+      start: 16
+      end: 21
+    - source: "\"session\""
+      style: secondary
+      start: 22
+      end: 31
+    - source: scope="session"
+      style: secondary
+      start: 16
+      end: 31
+    - source: scope="session"
+      style: secondary
+      start: 16
+      end: 31
+    - source: pytest.fixture(scope="session")
+      style: secondary
+      start: 1
+      end: 32
+    - source: "@pytest.fixture(scope=\"session\")"
+      style: secondary
+      start: 0
+      end: 32
+    - source: "{}"
+      style: secondary
+      start: 87
+      end: 89
+    - source: return {}
+      style: secondary
+      start: 80
+      end: 89
+    - source: return {}
+      style: secondary
+      start: 80
+      end: 89
+    - source: |-
+        def shared_user_cache() -> dict[str, str]:
+            return {}
+      style: secondary
+      start: 33
+      end: 89
+  "_GLOBAL_ASYNC = AsyncMock(spec_set=Gateway)\n":
+    labels:
+    - source: _GLOBAL_ASYNC = AsyncMock(spec_set=Gateway)
+      style: primary
+      start: 0
+      end: 43
+    - source: |
+        _GLOBAL_ASYNC = AsyncMock(spec_set=Gateway)
+      style: secondary
+      start: 0
+      end: 44
+    - source: _GLOBAL_ASYNC = AsyncMock(spec_set=Gateway)
+      style: secondary
+      start: 0
+      end: 43
+    - source: AsyncMock(spec_set=Gateway)
+      style: secondary
+      start: 16
+      end: 43
+  "_GLOBAL_CACHE: dict[str, str] = {}\n":
+    labels:
+    - source: "_GLOBAL_CACHE: dict[str, str] = {}"
+      style: primary
+      start: 0
+      end: 34
+    - source: |
+        _GLOBAL_CACHE: dict[str, str] = {}
+      style: secondary
+      start: 0
+      end: 35
+    - source: "_GLOBAL_CACHE: dict[str, str] = {}"
+      style: secondary
+      start: 0
+      end: 34
+    - source: "{}"
+      style: secondary
+      start: 32
+      end: 34
+  "_GLOBAL_DICT = dict(seed_pairs)\n":
+    labels:
+    - source: _GLOBAL_DICT = dict(seed_pairs)
+      style: primary
+      start: 0
+      end: 31
+    - source: |
+        _GLOBAL_DICT = dict(seed_pairs)
+      style: secondary
+      start: 0
+      end: 32
+    - source: _GLOBAL_DICT = dict(seed_pairs)
+      style: secondary
+      start: 0
+      end: 31
+    - source: dict(seed_pairs)
+      style: secondary
+      start: 15
+      end: 31
+  "_GLOBAL_LIST = list(seed_items)\n":
+    labels:
+    - source: _GLOBAL_LIST = list(seed_items)
+      style: primary
+      start: 0
+      end: 31
+    - source: |
+        _GLOBAL_LIST = list(seed_items)
+      style: secondary
+      start: 0
+      end: 32
+    - source: _GLOBAL_LIST = list(seed_items)
+      style: secondary
+      start: 0
+      end: 31
+    - source: list(seed_items)
+      style: secondary
+      start: 15
+      end: 31
+  "_GLOBAL_MAGIC = MagicMock(spec_set=Gateway)\n":
+    labels:
+    - source: _GLOBAL_MAGIC = MagicMock(spec_set=Gateway)
+      style: primary
+      start: 0
+      end: 43
+    - source: |
+        _GLOBAL_MAGIC = MagicMock(spec_set=Gateway)
+      style: secondary
+      start: 0
+      end: 44
+    - source: _GLOBAL_MAGIC = MagicMock(spec_set=Gateway)
+      style: secondary
+      start: 0
+      end: 43
+    - source: MagicMock(spec_set=Gateway)
+      style: secondary
+      start: 16
+      end: 43
+  "_GLOBAL_MOCK = Mock(spec_set=Gateway)\n":
+    labels:
+    - source: _GLOBAL_MOCK = Mock(spec_set=Gateway)
+      style: primary
+      start: 0
+      end: 37
+    - source: |
+        _GLOBAL_MOCK = Mock(spec_set=Gateway)
+      style: secondary
+      start: 0
+      end: 38
+    - source: _GLOBAL_MOCK = Mock(spec_set=Gateway)
+      style: secondary
+      start: 0
+      end: 37
+    - source: Mock(spec_set=Gateway)
+      style: secondary
+      start: 15
+      end: 37
+  "_GLOBAL_SEEN: set[str] = {\"a\"}\n":
+    labels:
+    - source: "_GLOBAL_SEEN: set[str] = {\"a\"}"
+      style: primary
+      start: 0
+      end: 30
+    - source: |
+        _GLOBAL_SEEN: set[str] = {"a"}
+      style: secondary
+      start: 0
+      end: 31
+    - source: "_GLOBAL_SEEN: set[str] = {\"a\"}"
+      style: secondary
+      start: 0
+      end: 30
+    - source: "{\"a\"}"
+      style: secondary
+      start: 25
+      end: 30
+  "_GLOBAL_SET = set(seed_items)\n":
+    labels:
+    - source: _GLOBAL_SET = set(seed_items)
+      style: primary
+      start: 0
+      end: 29
+    - source: |
+        _GLOBAL_SET = set(seed_items)
+      style: secondary
+      start: 0
+      end: 30
+    - source: _GLOBAL_SET = set(seed_items)
+      style: secondary
+      start: 0
+      end: 29
+    - source: set(seed_items)
+      style: secondary
+      start: 14
+      end: 29
+  "_SESSION_SKIPPED: list[str] = []\n":
+    labels:
+    - source: "_SESSION_SKIPPED: list[str] = []"
+      style: primary
+      start: 0
+      end: 32
+    - source: |
+        _SESSION_SKIPPED: list[str] = []
+      style: secondary
+      start: 0
+      end: 33
+    - source: "_SESSION_SKIPPED: list[str] = []"
+      style: secondary
+      start: 0
+      end: 32
+    - source: "[]"
+      style: secondary
+      start: 30
+      end: 32
+  "def test_legacy_click_runner() -> None:\n    runner = CliRunner(mix_stderr=False)\n    assert runner.mix_stderr is False\n":
+    labels:
+    - source: CliRunner(mix_stderr=False)
+      style: primary
+      start: 53
+      end: 80
+    - source: mix_stderr
+      style: secondary
+      start: 63
+      end: 73
+    - source: mix_stderr=False
+      style: secondary
+      start: 63
+      end: 79
+    - source: mix_stderr=False
+      style: secondary
+      start: 63
+      end: 79
+  "def test_raw_environ_assignment() -> None:\n    os.environ[\"API_URL\"] = \"https://staging.example.invalid\"\n":
+    labels:
+    - source: os.environ["API_URL"] = "https://staging.example.invalid"
+      style: primary
+      start: 47
+      end: 104
+    - source: os.environ["API_URL"]
+      style: secondary
+      start: 47
+      end: 68
+    - source: |-
+        def test_raw_environ_assignment() -> None:
+            os.environ["API_URL"] = "https://staging.example.invalid"
+      style: secondary
+      start: 0
+      end: 104
+  "def test_raw_environ_clear() -> None:\n    os.environ.clear()\n":
+    labels:
+    - source: os.environ.clear()
+      style: primary
+      start: 42
+      end: 60
+    - source: |-
+        def test_raw_environ_clear() -> None:
+            os.environ.clear()
+      style: secondary
+      start: 0
+      end: 60
+  "def test_raw_environ_delete() -> None:\n    del os.environ[\"API_URL\"]\n":
+    labels:
+    - source: del os.environ["API_URL"]
+      style: primary
+      start: 43
+      end: 68
+    - source: os.environ["API_URL"]
+      style: secondary
+      start: 47
+      end: 68
+    - source: |-
+        def test_raw_environ_delete() -> None:
+            del os.environ["API_URL"]
+      style: secondary
+      start: 0
+      end: 68
+  "def test_raw_environ_pop() -> None:\n    os.environ.pop(\"API_URL\", None)\n":
+    labels:
+    - source: os.environ.pop("API_URL", None)
+      style: primary
+      start: 40
+      end: 71
+    - source: |-
+        def test_raw_environ_pop() -> None:
+            os.environ.pop("API_URL", None)
+      style: secondary
+      start: 0
+      end: 71
+  "def test_raw_environ_setdefault() -> None:\n    os.environ.setdefault(\"API_URL\", \"https://staging.example.invalid\")\n":
+    labels:
+    - source: os.environ.setdefault("API_URL", "https://staging.example.invalid")
+      style: primary
+      start: 47
+      end: 114
+    - source: |-
+        def test_raw_environ_setdefault() -> None:
+            os.environ.setdefault("API_URL", "https://staging.example.invalid")
+      style: secondary
+      start: 0
+      end: 114
+  "def test_raw_environ_update() -> None:\n    os.environ.update({\"API_URL\": \"https://staging.example.invalid\"})\n":
+    labels:
+    - source: "os.environ.update({\"API_URL\": \"https://staging.example.invalid\"})"
+      style: primary
+      start: 43
+      end: 108
+    - source: |-
+        def test_raw_environ_update() -> None:
+            os.environ.update({"API_URL": "https://staging.example.invalid"})
+      style: secondary
+      start: 0
+      end: 108
+  "def test_raw_putenv() -> None:\n    os.putenv(\"API_URL\", \"https://staging.example.invalid\")\n":
+    labels:
+    - source: os.putenv("API_URL", "https://staging.example.invalid")
+      style: primary
+      start: 35
+      end: 90
+    - source: |-
+        def test_raw_putenv() -> None:
+            os.putenv("API_URL", "https://staging.example.invalid")
+      style: secondary
+      start: 0
+      end: 90

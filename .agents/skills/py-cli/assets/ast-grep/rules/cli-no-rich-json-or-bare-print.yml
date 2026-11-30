@@ -1,0 +1,40 @@
+id: cli-no-rich-json-or-bare-print
+language: Python
+severity: error
+message: "Never emit JSON via Rich Console/print_json or call stdout print() in production code; write JSON via sys.stdout.write(json.dumps(..., sort_keys=True) + '\\n')."
+note: "Rich injects ANSI escapes under FORCE_COLOR=1 and wraps lines at 80 columns under NO_COLOR=1; bare stdout print() pollutes machine JSON pipes. Extends Ruff T201 by catching Console.print_json() and Console.print(json.dumps(...)) while allowing explicit file=sys.stderr."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - all:
+        - pattern: print($$$ARGS)
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                stopBy: neighbor
+                all:
+                  - has:
+                      field: name
+                      regex: '^file$'
+                  - has:
+                      field: value
+                      regex: '^sys\.stderr$'
+    - pattern: print_json($$$ARGS)
+    - pattern: $CONSOLE.print_json($$$ARGS)
+    - all:
+        - pattern: $CONSOLE.print($$$ARGS)
+        - has:
+            field: arguments
+            has:
+              stopBy: neighbor
+              any:
+                - pattern: json.dumps($$$JSON_ARGS)
+                - pattern: $MODEL.model_dump_json($$$DUMP_ARGS)

@@ -1,0 +1,116 @@
+id: craft-no-mutable-module-globals
+snapshots:
+  "ACTIVE_TENANTS: set[str] = set()\n":
+    labels:
+    - source: "ACTIVE_TENANTS: set[str] = set()"
+      style: primary
+      start: 0
+      end: 32
+    - source: |
+        ACTIVE_TENANTS: set[str] = set()
+      style: secondary
+      start: 0
+      end: 33
+    - source: "ACTIVE_TENANTS: set[str] = set()"
+      style: secondary
+      start: 0
+      end: 32
+    - source: set()
+      style: secondary
+      start: 27
+      end: 32
+  "ALLOWED_MODES: Final[list[str]] = [\"fast\", \"strict\"]\n":
+    labels:
+    - source: "ALLOWED_MODES: Final[list[str]] = [\"fast\", \"strict\"]"
+      style: primary
+      start: 0
+      end: 52
+    - source: |
+        ALLOWED_MODES: Final[list[str]] = ["fast", "strict"]
+      style: secondary
+      start: 0
+      end: 53
+    - source: "ALLOWED_MODES: Final[list[str]] = [\"fast\", \"strict\"]"
+      style: secondary
+      start: 0
+      end: 52
+    - source: "[\"fast\", \"strict\"]"
+      style: secondary
+      start: 34
+      end: 52
+  "BUFFER_ITEMS = list()\n":
+    labels:
+    - source: BUFFER_ITEMS = list()
+      style: primary
+      start: 0
+      end: 21
+    - source: |
+        BUFFER_ITEMS = list()
+      style: secondary
+      start: 0
+      end: 22
+    - source: BUFFER_ITEMS = list()
+      style: secondary
+      start: 0
+      end: 21
+    - source: list()
+      style: secondary
+      start: 15
+      end: 21
+  "CACHE_MAP = dict()\n":
+    labels:
+    - source: CACHE_MAP = dict()
+      style: primary
+      start: 0
+      end: 18
+    - source: |
+        CACHE_MAP = dict()
+      style: secondary
+      start: 0
+      end: 19
+    - source: CACHE_MAP = dict()
+      style: secondary
+      start: 0
+      end: 18
+    - source: dict()
+      style: secondary
+      start: 12
+      end: 18
+  "REGISTRY = {}\n":
+    labels:
+    - source: REGISTRY = {}
+      style: primary
+      start: 0
+      end: 13
+    - source: |
+        REGISTRY = {}
+      style: secondary
+      start: 0
+      end: 14
+    - source: REGISTRY = {}
+      style: secondary
+      start: 0
+      end: 13
+    - source: "{}"
+      style: secondary
+      start: 11
+      end: 13
+  "SUPPORTED_TAGS = {\"v1\", \"v2\"}\n":
+    labels:
+    - source: SUPPORTED_TAGS = {"v1", "v2"}
+      style: primary
+      start: 0
+      end: 29
+    - source: |
+        SUPPORTED_TAGS = {"v1", "v2"}
+      style: secondary
+      start: 0
+      end: 30
+    - source: SUPPORTED_TAGS = {"v1", "v2"}
+      style: secondary
+      start: 0
+      end: 29
+    - source: "{\"v1\", \"v2\"}"
+      style: secondary
+      start: 17
+      end: 29

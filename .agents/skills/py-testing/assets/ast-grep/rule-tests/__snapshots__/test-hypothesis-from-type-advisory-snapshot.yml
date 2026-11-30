@@ -1,0 +1,56 @@
+id: test-hypothesis-from-type-advisory
+snapshots:
+  "@given(spec=st.from_type(OrderSpec))\ndef test_eager_decorator_before_registration(spec: OrderSpec) -> None:\n    assert spec.qty >= 0\n\nst.register_type_strategy(OrderSpec, order_spec_st())\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 12
+      end: 35
+  "@given(spec=st.from_type(OrderSpec))\ndef test_unregistered_from_type(spec: OrderSpec) -> None:\n    assert spec.qty >= 0\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 12
+      end: 35
+  "@given(spec=strategies.from_type(OrderSpec))\ndef test_unregistered_strategies_from_type(spec: OrderSpec) -> None:\n    assert spec.qty >= 0\n":
+    labels:
+    - source: strategies.from_type(OrderSpec)
+      style: primary
+      start: 12
+      end: 43
+  "def _register_elsewhere() -> None:\n    st.register_type_strategy(OrderSpec, order_spec_st())\n\n@given(spec=st.from_type(OrderSpec))\ndef test_unrelated_nested_registration(spec: OrderSpec) -> None:\n    assert spec.qty >= 0\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 106
+      end: 129
+  "def draw() -> OrderSpec:\n    return st.from_type(OrderSpec).example()\n\ndraw()\nst.register_type_strategy(OrderSpec, order_spec_st())\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 36
+      end: 59
+  "def test_later_inline_registration_does_not_suppress() -> None:\n    sample = st.from_type(OrderSpec).example()\n    st.register_type_strategy(OrderSpec, order_spec_st())\n    assert sample is not None\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 77
+      end: 100
+  "def test_nested_def_does_not_suppress() -> None:\n    def _register_later() -> None:\n        st.register_type_strategy(OrderSpec, order_spec_st())\n    strat = st.from_type(OrderSpec)\n    assert strat is not None\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 158
+      end: 181
+  "sample = st.from_type(OrderSpec).example()\nst.register_type_strategy(OrderSpec, order_spec_st())\n":
+    labels:
+    - source: st.from_type(OrderSpec)
+      style: primary
+      start: 9
+      end: 32
+  "st.register_type_strategy(TypeA, st.just(TypeA()))\n\n@given(item=st.from_type(TypeB))\ndef test_distinct_type_not_suppressed(item: TypeB) -> None:\n    assert item is not None\n":
+    labels:
+    - source: st.from_type(TypeB)
+      style: primary
+      start: 64
+      end: 83

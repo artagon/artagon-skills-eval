@@ -1,0 +1,18 @@
+id: err-no-exit-or-http-exception-in-core
+language: Python
+severity: error
+message: "Do not call sys.exit(), os._exit(), typer.Exit(), click.Abort(), or HTTPException() inside domain/ or ports/; return Result or raise DomainError instead."
+note: "Process exit codes and HTTP status responses belong strictly at CLI and HTTP shell boundaries."
+files:
+  - "**/domain/**/*.py"
+  - "**/ports/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: call
+  has:
+    field: function
+    regex: '^(?:sys\.exit|os\._exit|typer\.Exit|click\.Abort|(?:fastapi\.)?HTTPException)$'

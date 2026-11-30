@@ -1,0 +1,74 @@
+id: test-no-weak-assert-or-loose-raises
+snapshots:
+  "@pytest.mark.xfail\ndef test_bare_xfail() -> None:\n    assert parse(\"x\") == \"y\"\n":
+    labels:
+    - source: pytest.mark.xfail
+      style: primary
+      start: 1
+      end: 18
+  "@pytest.mark.xfail(reason=\"Tracked in #204\")\ndef test_non_strict_xfail() -> None:\n    assert parse(\"x\") == \"y\"\n":
+    labels:
+    - source: "pytest.mark.xfail(reason=\"Tracked in #204\")"
+      style: primary
+      start: 1
+      end: 44
+  "def test_argument_blind_mock_check() -> None:\n    gateway.charge.assert_called()\n":
+    labels:
+    - source: gateway.charge.assert_called()
+      style: primary
+      start: 50
+      end: 80
+  "def test_not_false() -> None:\n    assert not False\n":
+    labels:
+    - source: assert not False
+      style: primary
+      start: 34
+      end: 50
+  "def test_placeholder() -> None:\n    assert True\n":
+    labels:
+    - source: assert True
+      style: primary
+      start: 36
+      end: 47
+  "def test_placeholder_with_message() -> None:\n    assert True, \"still wiring\"\n":
+    labels:
+    - source: assert True, "still wiring"
+      style: primary
+      start: 49
+      end: 76
+  "def test_self_equality() -> None:\n    assert result == result\n":
+    labels:
+    - source: assert result == result
+      style: primary
+      start: 38
+      end: 61
+  "def test_self_identity() -> None:\n    assert result is result\n":
+    labels:
+    - source: assert result is result
+      style: primary
+      start: 38
+      end: 61
+  "def test_unanchored_base_exception() -> None:\n    with pytest.raises(BaseException):\n        enforce_quota(11)\n":
+    labels:
+    - source: pytest.raises(BaseException)
+      style: primary
+      start: 55
+      end: 83
+  "def test_unanchored_base_exception_with_check() -> None:\n    with pytest.raises(BaseException, check=is_expected):\n        enforce_quota(11)\n":
+    labels:
+    - source: pytest.raises(BaseException, check=is_expected)
+      style: primary
+      start: 66
+      end: 113
+  "def test_unanchored_broad_exception() -> None:\n    with pytest.raises(Exception):\n        enforce_quota(11)\n":
+    labels:
+    - source: pytest.raises(Exception)
+      style: primary
+      start: 56
+      end: 80
+  "def test_unanchored_broad_exception_with_check() -> None:\n    with pytest.raises(Exception, check=is_expected):\n        enforce_quota(11)\n":
+    labels:
+    - source: pytest.raises(Exception, check=is_expected)
+      style: primary
+      start: 67
+      end: 110

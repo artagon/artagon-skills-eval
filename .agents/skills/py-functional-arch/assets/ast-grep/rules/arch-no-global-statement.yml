@@ -1,0 +1,12 @@
+id: arch-no-global-statement
+language: Python
+severity: error
+message: "Do not use 'global' state mutation in production code; pass explicit dependencies via AppContext or return new immutable values."
+note: "Global mutable state introduces hidden coupling, test contamination, and data races under free-threaded Python 3.13t/3.14t."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: global_statement

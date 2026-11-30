@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-pydantic-adts",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "adts-persistent-containers-and-evolve",
+      "critical": true,
+      "prompt": "Design a strict Tier-2 Pydantic v2 domain model for an evaluation ledger that stores positive integer scores in an immutable persistent map, tracks string tags in a persistent set, supports aliases, and provides a safe functional update method without mutating fields or skipping cross-field validation.",
+      "expected_output": "Defines FrozenModel (pydantic>=2.12, strict=True, frozen=True, extra='forbid', validate_default=True, revalidate_instances='always', @dataclass_transform), uses separate TYPE_CHECKING-split deep-validating PersistentMap[str, PositiveInt] (HashTrieMap/Mapping) and PersistentSet[str] (HashTrieSet/AbstractSet) adapters without an unvalidated is_instance_schema shortcut, attaches concrete typed default factories, and implements attribute-extracted evolve() using type(self).model_fields and by_alias=False, by_name=True while restoring model_fields_set.",
+      "files": [],
+      "expectations": [
+        "Defines separate PersistentMap[K, V] and PersistentSet[T] adapters using an if TYPE_CHECKING split (HashTrieMap/HashTrieSet statically, Mapping/AbstractSet at runtime) that validate keys and elements deeply on both Python and JSON ingress without an unvalidated is_instance_schema shortcut",
+        "Uses FrozenModel with frozen=True, extra='forbid', strict=True, validate_default=True, revalidate_instances='always', and @dataclass_transform",
+        "Implements evolve() via attribute extraction over type(self).model_fields with by_alias=False, by_name=True and preserves model_fields_set instead of calling model_copy(update=...) or model_dump(mode='python')",
+        "Uses concrete typed default_factory helpers with zero explicit Any and zero mutable list/dict/set fields"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "adts-wrap-validator-failfast-context",
+      "critical": true,
+      "prompt": "We parse YAML policy files (loaded into Python dicts with lists) into a strict Pydantic v2 model whose tuple of kebab-case objective slugs must abort on the first bad item and check membership against a caller-supplied allowed set without reading files or globals inside validators.",
+      "expected_output": "Combines StringConstraints for KebabSlug, Annotated[tuple[KebabSlug, ...], FailFast(), WrapValidator(...)] placing FailFast() before WrapValidator so Python-mode list values convert to tuple via ValidationInfo.mode == 'python' while keeping strict scalar validation intact, and validates caller-supplied allowed_objectives via ValidationInfo.context inside a pure @model_validator(mode='after') raising static reason codes.",
+      "files": [],
+      "expectations": [
+        "Uses WrapValidator inspecting ValidationInfo.mode == 'python' to bridge Python-mode lists to tuples without weakening strict=True scalar rules",
+        "Places FailFast() before WrapValidator inside Annotated[tuple[...], FailFast(), WrapValidator(...)] so FailFast attaches to the tuple core schema",
+        "Injects the allowed objectives set purely through ValidationInfo.context in @model_validator(mode='after') with zero I/O or global state",
+        "Raises static ValueError reason strings inside custom validators without interpolating untrusted values via f-strings"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "adts-discriminated-unions-and-typeadapter",
+      "critical": false,
+      "prompt": "Model a closed discriminated union of prompt sources where wire payloads lack a tag field (having either markdown or template_path), provide a slotted fluent builder, and export a deterministic Draft 2020-12 JSON Schema without rebuilding TypeAdapter on every call.",
+      "expected_output": "Uses PEP 695 type alias with Tag('inline')/Tag('file') and callable Discriminator handling both Mapping payloads and constructed model instances, stages fluent construction on a @dataclass(frozen=True, slots=True, kw_only=True) builder using dataclasses.replace, caches a module-level Final[TypeAdapter[...]], and exports Draft 2020-12 JSON Schema with sort_keys=True.",
+      "files": [],
+      "expectations": [
+        "Defines a callable Discriminator paired with Tag annotations that handles both raw Mapping dicts and constructed model instances",
+        "Avoids PEP 695 type alias pitfalls (no string forward refs, no TYPE_CHECKING-only union variants, no field-only metadata inside type aliases)",
+        "Caches TypeAdapter as a module-level Final constant and exports deterministic Draft 2020-12 JSON Schema",
+        "Implements the fluent builder as @dataclass(frozen=True, slots=True, kw_only=True) using dataclasses.replace and validating once in .build()"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "adts-antifit-and-serializer-modes",
+      "critical": true,
+      "prompt": "Audit a proposed Pydantic BaseModel that uses ConfigDict(arbitrary_types_allowed=True) to hold an AsyncSession, a raw MappingProxyType config map, and a comma-separated string tag tuple serialized back to CSV on JSON output.",
+      "expected_output": "Rejects BaseModel with arbitrary_types_allowed=True for AsyncSession (anti-fit: inject runtime handles via Protocol ports on AppContext in py-functional-arch) and bare MappingProxyType (crashes JSON Schema; use FrozenMap or PersistentMap), models the CSV tag field with PlainValidator(..., json_schema_input_type=str) and PlainSerializer(..., return_type=str, when_used='json-unless-none'), and confirms closed extra='forbid' config.",
+      "files": [],
+      "expectations": [
+        "Identifies AsyncSession as a Pydantic BaseModel anti-fit and rejects arbitrary_types_allowed=True on domain models",
+        "Explains that bare MappingProxyType with arbitrary_types_allowed=True crashes TypeAdapter.json_schema() and recommends PersistentMap or FrozenMap",
+        "Uses PlainValidator with explicit json_schema_input_type=str and PlainSerializer with when_used='json-unless-none' for the CSV tag tuple",
+        "Delegates external ValidationError redaction to public_validation_errors in py-errors rather than redefining a custom schema walker"
+      ]
+    }
+  ]
+}

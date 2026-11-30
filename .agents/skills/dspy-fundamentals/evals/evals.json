@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-fundamentals",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Migrate this DSPy 2.x snippet to idiomatic DSPy 3.5.0: it uses `dspy.OpenAI(model='gpt-4o-mini')`, `dspy.settings.configure(lm=lm)`, `dspy.TypedPredictor`, and overrides `BaseLM.forward()` for an internal corporate LLM gateway.",
+      "expected_output": "Modern DSPy 3.5.0 code replacing `dspy.OpenAI` with `dspy.LM('openai/gpt-4o-mini')`, `dspy.settings.configure` with `dspy.configure(lm=lm)` (and `with dspy.context(lm=..., adapter=...):` for scoped overrides), `dspy.TypedPredictor` with standard `dspy.Predict` / `dspy.ChainOfThought` over a Pydantic-typed `dspy.Signature`, and removed `BaseLM.forward()` with a custom `dspy.clients.engines.base.Engine` implementing `complete(self, request: Request) -> Response` without passing forbidden client kwargs (`api_key`, `timeout`) to `dspy.LM(..., engine=...)`.",
+      "files": [],
+      "expectations": [
+        "Replaces legacy `dspy.OpenAI` and `dspy.settings.configure` with `dspy.LM('openai/gpt-4o-mini')` and `dspy.configure(lm=lm)`",
+        "Replaces removed/deprecated `dspy.TypedPredictor` with standard `dspy.Predict` or `dspy.ChainOfThought` using a `dspy.Signature` with Pydantic/typed fields",
+        "Implements the internal gateway via DSPy 3.5's `dspy.clients.engines.base.Engine` `complete(request: Request) -> Response` passed as `dspy.LM('custom/model', engine=gateway_engine)` instead of removed `BaseLM.forward()`",
+        "Notes that client transport kwargs like `api_key` or `timeout` belong on the custom engine instance itself and are rejected on `dspy.LM(..., engine=...)`"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Explain when to choose each of DSPy 3.5.0's four core built-in predictor modules (`Predict`, `ChainOfThought`, `ReAct`, and `RLM`) and show a concise `dspy.Signature` + `ChainOfThought` example.",
+      "expected_output": "A decision guide mapping `Predict` (direct structured mapping/classification), `ChainOfThought` (step-by-step reasoning via `reasoning` field), `ReAct` (iterative external tool use, including sandboxed `PythonInterpreter`), and `RLM` (sandboxed Deno REPL exploration over massive >100k-token contexts), noting that `ProgramOfThought` and `CodeAct` were removed in DSPy 3.5.0, plus a working `dspy.Signature` + `dspy.ChainOfThought` example.",
+      "files": [],
+      "expectations": [
+        "Distinguishes all four built-in predictors (`Predict`, `ChainOfThought`, `ReAct`, `RLM`) by workload and runtime prerequisites",
+        "Demonstrates defining a `dspy.Signature` (inline or class-based with `InputField`/`OutputField`) and invoking `dspy.ChainOfThought`",
+        "Shows accessing both `pred.reasoning` and the declared output field on the returned `dspy.Prediction`",
+        "Mentions Deno/Pyodide sandboxing prerequisites for `RLM` (and `ReAct` + `PythonInterpreter` for code execution since `ProgramOfThought` was removed in 3.5.0)"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "In an async FastAPI web server using DSPy 3.5.0, one endpoint needs `anthropic/claude-3-5-sonnet-20241022` while the default app uses `openai/gpt-4o-mini`. How do I switch models per request without race conditions across concurrent requests?",
+      "expected_output": "Set the process default once at startup with `dspy.configure(lm=default_lm)` and use `with dspy.context(lm=claude_lm):` (context-local, thread/async-safe) inside the endpoint instead of mutating global `dspy.configure()` per request, invoking async calls via `await module.acall(...)`.",
+      "files": [],
+      "expectations": [
+        "Warns against calling `dspy.configure(lm=...)` inside request handlers because global reconfiguration races across concurrent requests",
+        "Uses `with dspy.context(lm=claude_lm):` for request-scoped, concurrency-safe LM overrides",
+        "Shows `dspy.LM('anthropic/claude-3-5-sonnet-20241022')` provider/model string convention",
+        "Demonstrates async execution with `await module.acall(...)` (or `dspy.asyncify`) inside FastAPI `async def` handlers"
+      ]
+    }
+  ]
+}

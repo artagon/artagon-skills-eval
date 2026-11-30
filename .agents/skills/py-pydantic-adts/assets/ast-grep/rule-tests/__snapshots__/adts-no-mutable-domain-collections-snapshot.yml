@@ -1,0 +1,38 @@
+id: adts-no-mutable-domain-collections
+snapshots:
+  "def collect(items: MutableSequence[int]) -> None: ...\n":
+    labels:
+    - source: MutableSequence[int]
+      style: primary
+      start: 19
+      end: 39
+  "def track(active: MutableSet[str]) -> None: ...\n":
+    labels:
+    - source: MutableSet[str]
+      style: primary
+      start: 18
+      end: 33
+  "def update(index: MutableMapping[str, int]) -> None: ...\n":
+    labels:
+    - source: MutableMapping[str, int]
+      style: primary
+      start: 18
+      end: 42
+  "scores: dict[str, float]\n":
+    labels:
+    - source: dict[str, float]
+      style: primary
+      start: 8
+      end: 24
+  "seen: set[str]\n":
+    labels:
+    - source: set[str]
+      style: primary
+      start: 6
+      end: 14
+  "tags: list[str]\n":
+    labels:
+    - source: list[str]
+      style: primary
+      start: 6
+      end: 15

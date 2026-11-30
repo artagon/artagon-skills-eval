@@ -1,0 +1,43 @@
+id: pkg-no-sys-path-mutation
+valid:
+  - |
+    import sys
+    current_paths = tuple(sys.path)
+  - |
+    def collect(items: list[str]) -> None:
+        items.append("ok")
+        items.insert(0, "first")
+  - |
+    from pathlib import Path
+    target = Path("sys/path").resolve()
+invalid:
+  - |
+    import sys
+    sys.path.insert(0, "../core/src")
+  - |
+    import sys
+    sys.path.append("/tmp/vendor")
+  - |
+    import sys
+    sys.path.extend(["packages/extra/src"])
+  - |
+    import sys
+    sys.meta_path.insert(0, CustomFinder())
+  - |
+    import sys
+    sys.meta_path.append(CustomFinder())
+  - |
+    import sys
+    sys.meta_path.extend([CustomFinder()])
+  - |
+    import sys
+    sys.path += ["packages/core/src"]
+  - |
+    import sys
+    sys.path = ["/override"]
+  - |
+    import sys
+    sys.meta_path += [CustomFinder()]
+  - |
+    import sys
+    sys.meta_path = [CustomFinder()]

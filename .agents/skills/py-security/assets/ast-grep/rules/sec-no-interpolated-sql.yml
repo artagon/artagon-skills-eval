@@ -1,0 +1,39 @@
+id: sec-no-interpolated-sql
+language: Python
+severity: error
+message: "Never pass f-strings, .format(), or string concatenation/modulo as a SQL statement; use parameterized placeholders (%s / $1), LiteralString, psycopg.sql.Identifier, or Python 3.14+ PEP 750 Template."
+note: "Catches interpolated SQL first arguments across cursor/session methods and sqlalchemy.text() even when Ruff S608 misses non-SELECT statements (CALL, SET LOCAL, COPY)."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        kind: attribute
+        has:
+          field: attribute
+          regex: '^(?:execute|executemany|fetch|fetchrow|fetchval)$'
+    - pattern: text($$$ARGS)
+    - pattern: sqlalchemy.text($$$ARGS)
+  has:
+    field: arguments
+    has:
+      nthChild: 1
+      any:
+        - kind: string
+          has:
+            kind: interpolation
+        - kind: binary_operator
+        - all:
+            - pattern: $STR.format($$$FMT_ARGS)
+            - has:
+                field: function
+                has:
+                  field: object
+                  kind: string

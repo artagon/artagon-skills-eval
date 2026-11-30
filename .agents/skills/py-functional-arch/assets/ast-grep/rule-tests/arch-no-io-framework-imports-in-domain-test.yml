@@ -1,0 +1,17 @@
+id: arch-no-io-framework-imports-in-domain
+valid:
+  - |
+    from datetime import datetime
+  - |
+    from pydantic import BaseModel
+  - |
+    from rpds import HashTrieMap
+invalid:
+  - |
+    import httpx
+  - |
+    import subprocess
+  - |
+    from fastapi import HTTPException
+  - |
+    from sqlalchemy.orm import DeclarativeBase

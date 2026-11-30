@@ -1,0 +1,20 @@
+id: craft-no-dynamic-attr-mutation
+snapshots:
+  "delattr(session, \"cached_token\")\n":
+    labels:
+    - source: delattr(session, "cached_token")
+      style: primary
+      start: 0
+      end: 32
+  "setattr(cfg, field_name, resolved_value)\n":
+    labels:
+    - source: setattr(cfg, field_name, resolved_value)
+      style: primary
+      start: 0
+      end: 40
+  "setattr(user, \"email\", cleaned_email)\n":
+    labels:
+    - source: setattr(user, "email", cleaned_email)
+      style: primary
+      start: 0
+      end: 37

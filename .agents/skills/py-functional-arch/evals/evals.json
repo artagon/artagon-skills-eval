@@ -1,0 +1,66 @@
+{
+  "skill_name": "py-functional-arch",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "arch-fcis-ports-and-structural-fakes",
+      "critical": true,
+      "prompt": "Decouple an invoicing handler that currently calls datetime.now(UTC), imports httpx, and writes directly to Postgres so the pricing math is pure and unit-testable in microseconds without mocks.",
+      "expected_output": "Splits pure total pricing logic into domain/ (accepting explicit datetime and returning frozen slotted Invoice), defines narrow PEP 695 Protocol ports (ClockPort, InvoiceRepoPort) in ports/ plus a frozen slotted AppContext, puts concrete adapters in shell/, and provides structural non-inheriting fakes (FakeClock, InMemoryInvoiceRepo verified by typed bindings rather than Protocol subclassing).",
+      "files": [],
+      "expectations": [
+        "Moves pure total domain logic into domain/ with zero httpx/DB/datetime.now/os.environ calls",
+        "Defines PEP 695 Protocol ports in ports/ and bundles handles on a frozen slotted AppContext dataclass (not a Pydantic BaseModel or ContextVar)",
+        "Implements deterministic in-memory fakes structurally without inheriting from Protocol classes, verifying conformance via typed bindings",
+        "Routes bootstrap.py construction to py-config and Port Contract Suites to py-testing"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "arch-contextvar-and-srp-critique",
+      "critical": true,
+      "prompt": "Review an architecture that stores the database session and AppContext inside a ContextVar, mutates a module global counter, and passes 9 collaborators into one OrderManager constructor.",
+      "expected_output": "Rejects storing AppContext/DB sessions in ContextVar (ambient observability correlation only) and rejects module global mutation (arch-no-global-statement), requires ContextVar.set() to pair with try/finally reset(token) returning Generator[T, None, None] (noting Python 3.14 with var.set(...) support), and decomposes the 9-argument OrderManager into cohesive SRP workflows.",
+      "files": [],
+      "expectations": [
+        "Restricts ContextVar strictly to ambient telemetry/correlation IDs and forbids hidden AppContext or DB session service locators",
+        "Pairs ContextVar.set() with try/finally reset(token) inside a 3-arg Generator[T, None, None] @contextmanager (and notes Python 3.14 native with var.set(v))",
+        "Bans module-level global statement mutations in favor of explicit AppContext injection or immutable returns",
+        "Flags the 9-argument constructor as an SRP smell (7+ collaborators) and recommends splitting cohesive domain workflows"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "arch-kiss-dispatch-and-lazy-pluggy",
+      "critical": false,
+      "prompt": "Replace an AbstractFormatterFactory subclass tree for 3 alert formats with a simpler Pythonic design, and add an extensible Tier-3 exporter plugin hook that will not slow down CLI --help startup.",
+      "expected_output": "Replaces the OOP factory tree with a Final MappingProxyType dispatch table of callables, composes auditing via a structural decorator over a narrow AlertSinkPort Protocol, places pluggy HookspecMarker definitions using typed ellipsis stubs in ports/, loads importlib.metadata.entry_points() lazily inside a shell factory, stores exporters in a MappingProxyType-backed frozen registry, and fails closed on unknown or duplicate plugin names.",
+      "files": [],
+      "expectations": [
+        "Uses a Final MappingProxyType callable dispatch table instead of an AbstractFactory inheritance hierarchy",
+        "Defines pluggy hookspecs in ports/ using typed ellipsis (...) bodies rather than raise NotImplementedError",
+        "Defers importlib.metadata.entry_points() loading to a lazy shell factory (never at import time) and stores exporters in MappingProxyType (not a mutable dict)",
+        "Fails closed when a requested exporter plugin is missing or duplicated"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "arch-six-contract-fcis-boundaries",
+      "critical": true,
+      "prompt": "How should I structure a Python service's internal module layers, public __init__.py facades, and architectural import rules so domain code stays pure and a Tier-0 subprocess shim stays stdlib-only?",
+      "expected_output": "Defines inward FCIS layers (cli|api -> shell -> ports -> domain plus isolated Tier-0 shims/), mandates explicit absolute imports everywhere and lightweight __all__ facades with <= 300 LOC modules, specifies all 6 import-linter contract semantics in prose (layers, domain I/O forbidden, ports driver forbidden, Tier-0 shims forbidden, sibling adapter independence, core-vs-shell workspace separation) while citing py-quality-gates for [tool.importlinter] TOML and py-packaging-uv for uv workspace scaffolding.",
+      "files": [],
+      "expectations": [
+        "Maps inward FCIS layer boundaries (cli|api -> shell -> ports -> domain) plus isolated stdlib-only Tier-0 shims/",
+        "Mandates explicit absolute imports (including in __init__.py), lightweight __all__ facades, and <= 300 LOC modules",
+        "Articulates the 6 import-linter contract semantics in prose (layers, forbidden domain/ports/shims, sibling adapter independence, workspace separation) without duplicating [tool.importlinter] TOML",
+        "Routes [tool.importlinter] TOML to py-quality-gates and uv package/workspace scaffolding to py-packaging-uv"
+      ]
+    }
+  ]
+}

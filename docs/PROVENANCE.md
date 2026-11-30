@@ -35,6 +35,17 @@
 | `packages/artagon-eval-core/src/artagon_eval_core/data/keychain-services.json` | `plugins/artagon-harness-eval/src/artagon_harness_eval/data/keychain-services.json` |
 | `flake.lock` | `plugins/artagon-harness-eval/nix/harness-eval/flake.lock.in` |
 
+## Vendored Local Engineering Skills (`.agents/skills/`)
+
+Project-local engineering skills are committed under `.agents/skills/` (exposed via `.claude/skills -> ../.agents/skills`, excluded from the ADR-0006 Nix public source allowlist and `apm.yml` offline `dependencies.apm: []`).
+
+| Destination in `artagon-skills-eval` | Origin & Upstream Attribution | Date / Compatibility |
+| --- | --- | --- |
+| `.agents/skills/{py-cli,py-concurrency,py-config,py-craft-refactor,py-durable-jobs,py-errors,py-fastapi,py-functional-arch,py-observability,py-packaging-uv,py-performance,py-persistence,py-pydantic-adts,py-quality-gates,py-review,py-security,py-testing,py-type-design}/` (`18` `artagon-python v3.0.0` skills, `76` CI-pinned Python `ast-grep` rules, and Tier-0 stdlib review/Stop-hook scripts) | Synced offline from `artagon/artagon-scripts` `plugins/artagon-python/skills/` (`artagon-python v3.0.0`, conjunctive `Apache-2.0 AND MIT`: Copyright (c) 2026 Artagon Apache-2.0 clean-slate `v3.0.0` refactor; historical lineage from Existential Birds, LLC `existential-birds/beagle` commit `612575e0cccdfa9216b76752453e2e841f8a9c01` Apache-2.0 and Seth Hobson `wshobson/agents` commit `c15b108a8d2fa853140b811e2dffdc30bd0ce788` MIT; verbatim notices in each skill's `THIRD_PARTY_NOTICES.md` and `.agents/THIRD_PARTY_NOTICES-artagon-python.md`) | 2026-11-29 (`artagon-python==3.0.0`, Python `3.12`–`3.14+`) |
+| `.agents/THIRD_PARTY_NOTICES-artagon-python.md` | Consolidated Apache-2.0 and MIT third-party attribution and license texts copied from `artagon/artagon-scripts` `plugins/artagon-python/{NOTICE,LICENSES/Apache-2.0.txt,LICENSES/MIT-wshobson.txt}` | 2026-11-29 |
+| `.agents/skills/{dspy-optimize-anything,dspy-gepa-reflective,dspy-evaluation-suite,dspy-signature-designer,dspy-custom-module-design,dspy-output-refinement-constraints,dspy-debugging-observability,dspy-fundamentals}/` | Vendored offline from `artagon/artagon-scripts` `plugins/artagon-dspy/skills/` (upstream lineage: `artagon/artagon-ai-skills` commit `761641b`, adapted from MIT-licensed `OmidZamani/dspy-skills` and `intertwine/dspy-agent-skills`) | 2026-11-27 (`dspy==3.5.0`, `gepa==0.1.4`) |
+| `.agents/THIRD_PARTY_NOTICES-artagon-dspy.md` | Verbatim MIT third-party attribution copied from `artagon/artagon-scripts` `plugins/artagon-dspy/THIRD_PARTY_NOTICES.md` (Copyright (c) 2025 Omid Zamani; Copyright (c) 2026 Bryan Young) | 2026-11-27 |
+
 ## Why Clean Greenfield Over `git subtree split`
 
 Pre-extraction evaluation history in `artagon-scripts` spanned four separate trees (`plugins/artagon-harness-eval/`, `scripts/skill_eval/`, `scripts/lib/skill_experiment_*`, and root `nix/`). A `git subtree split` on `plugins/artagon-harness-eval/` would drop half of the evaluation commit history while permanently importing monorepo APM checksum churn and legacy god-files. Pre-extraction history remains intact in `artagon/artagon-scripts` at commit `4bc7df28c98704b344c91fce2c710d182a72144b`.

@@ -1,0 +1,93 @@
+id: test-no-mutable-shared-state-or-raw-environ
+language: Python
+severity: error
+message: "Avoid mutable module test globals, mutable shared-scope fixtures, direct os.environ mutations, and removed Click 8.2+ CliRunner(mix_stderr=...)."
+note: "Shared mutable state and raw os.environ writes leak across pytest-xdist workers and test ordering; use tuple/MappingProxyType, StashKey, monkeypatch, and CliRunner()."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: assignment
+      inside:
+        kind: expression_statement
+        inside:
+          kind: module
+      not:
+        has:
+          field: left
+          regex: '^(__all__|pytestmark|pytest_plugins)$'
+      has:
+        field: right
+        any:
+          - kind: list
+          - kind: dictionary
+          - kind: set
+          - pattern: list($$$)
+          - pattern: dict($$$)
+          - pattern: set($$$)
+          - pattern: Mock($$$)
+          - pattern: MagicMock($$$)
+          - pattern: AsyncMock($$$)
+    - kind: decorated_definition
+      all:
+        - has:
+            kind: decorator
+            has:
+              pattern: pytest.fixture($$$)
+              has:
+                field: arguments
+                has:
+                  kind: keyword_argument
+                  stopBy: neighbor
+                  all:
+                    - has:
+                        field: name
+                        regex: '^scope$'
+                    - has:
+                        field: value
+                        regex: '^["''](?:session|package|module|class)["'']$'
+              stopBy: end
+        - has:
+            kind: function_definition
+            has:
+              kind: block
+              has:
+                kind: return_statement
+                has:
+                  any:
+                    - kind: dictionary
+                    - kind: list
+                    - kind: set
+                    - pattern: dict($$$)
+                    - pattern: list($$$)
+                    - pattern: set($$$)
+              stopBy: end
+    - inside:
+        kind: function_definition
+        stopBy: end
+      any:
+        - kind: assignment
+          has:
+            field: left
+            pattern: os.environ[$KEY]
+        - kind: delete_statement
+          has:
+            pattern: os.environ[$KEY]
+            stopBy: end
+        - pattern: os.environ.pop($$$)
+        - pattern: os.environ.setdefault($$$)
+        - pattern: os.environ.update($$$)
+        - pattern: os.environ.clear()
+        - pattern: os.putenv($$$)
+    - pattern: CliRunner($$$)
+      has:
+        field: arguments
+        has:
+          kind: keyword_argument
+          stopBy: neighbor
+          has:
+            field: name
+            regex: '^mix_stderr$'

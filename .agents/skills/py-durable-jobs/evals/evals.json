@@ -1,0 +1,62 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-durable-jobs",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "jobs-beh-outbox-worker-command",
+      "critical": true,
+      "prompt": "Design a Python durable job pipeline for invoice generation and ledger exports that eliminates dual-write loss between PostgreSQL and our task broker, validates untrusted broker JSON bytes without `pickle`, and enforces end-to-end idempotency.",
+      "expected_output": "Models messages as a frozen Pydantic v2 discriminated union (`WorkerCommand` on `pydantic>=2.12`) validated once via a module-level `Final` `TypeAdapter`, persists an `OutboxMessage` inside the same SQL transaction as domain writes and drains batches with `FOR UPDATE SKIP LOCKED`, enforces JSON-only broker serialization, and derives deterministic `IdempotencyKey` claims.",
+      "files": [],
+      "expectations": [
+        "Defines a frozen Pydantic v2 discriminated union (`Field(discriminator=...)`, `extra='forbid'`, `strict=True`) parsed via a module-level `Final` `TypeAdapter` with JSON-only serialization (zero `pickle`)",
+        "Uses the SQL Transactional Outbox pattern (`INSERT` in the business transaction plus `FOR UPDATE SKIP LOCKED` relay) to eliminate dual-write data loss",
+        "Enforces an atomic `IdempotencyKey` claim (`PENDING -> RUNNING -> SUCCEEDED | DEAD_LETTERED`) and forwards the key to external side-effect providers"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "jobs-beh-202-accepted-arq-taskiq",
+      "critical": true,
+      "prompt": "Our FastAPI endpoint returns `202 Accepted` and schedules a 45-second report build via `BackgroundTasks`, losing jobs whenever Kubernetes rolls pods. Replace it with a durable async-native queue and status polling contract.",
+      "expected_output": "Removes in-process FastAPI `BackgroundTasks` from the `202 Accepted` route, persists a pending job/outbox record and dispatches to an async-native worker (`Taskiq`, `ARQ`, or `SAQ`), returns `202 Accepted` with `job_id` and `status_url`, and exposes `GET /jobs/{job_id}` reporting terminal (`SUCCEEDED`, `FAILED`, `DEAD_LETTERED`) vs running states.",
+      "files": [],
+      "expectations": [
+        "Explains why FastAPI `BackgroundTasks` violates `202 Accepted` durability across pod restarts and replaces it with an out-of-process queue (`Taskiq`, `ARQ`, or `SAQ`) plus outbox/job persistence",
+        "Returns `202 Accepted` with a `job_id` and polling URL while serving `GET /jobs/{job_id}` backed by an immutable UTC `JobStatus` state machine",
+        "Propagates W3C `traceparent` metadata on the command envelope and shares DB/HTTP pools at worker lifespan rather than creating clients per job"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "jobs-beh-celery-soft-time-limit-dlq",
+      "critical": true,
+      "prompt": "Harden a Celery payment capture worker that currently uses `@app.task(max_retries=None)` and wraps the handler body in `try ... except Exception:` to convert errors into `Err(...)`, causing soft-timed-out tasks to ignore `task_soft_time_limit` until `SIGKILL`.",
+      "expected_output": "Configures JSON-only serialization, `task_acks_late=True`, `worker_prefetch_multiplier=1`, and bounded `max_retries`, explains that `billiard.exceptions.SoftTimeLimitExceeded` inherits from `Exception` (not `BaseException`), catches `SoftTimeLimitExceeded` BEFORE any generic `except Exception:` / retry block to flush checkpoints and re-raise, and routes permanent or exhausted failures to a `DeadLetterSinkPort`.",
+      "files": [],
+      "expectations": [
+        "Replaces `max_retries=None` with an explicit integer retry cap, JSON-only serialization, `task_acks_late=True`, and `worker_prefetch_multiplier=1`",
+        "Explicitly identifies Celery/`billiard` `SoftTimeLimitExceeded` as an `Exception` subclass (NOT `BaseException`) and catches/re-raises it before generic `except Exception:` or `Result` conversion",
+        "Separates permanent domain/schema errors (immediate DLQ) from allowlisted transient errors (bounded retry then DLQ)"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "jobs-beh-sigterm-drain-temporal",
+      "critical": true,
+      "prompt": "Compare when to choose `Temporal` workflows over `Taskiq`/`ARQ` in Python, and implement a deterministic two-phase `SIGTERM` shutdown loop for an async queue worker running under a 30-second container termination grace period.",
+      "expected_output": "Selects `Temporal` for multi-step stateful sagas (keeping `@workflow.defn` deterministic without I/O, wall-clock, or random calls and isolating side effects inside `@activity.defn` with explicit timeouts and `RetryPolicy`) vs `Taskiq`/`ARQ` for stateless async jobs, and implements a two-phase `SIGTERM` drain that stops polling new messages immediately and awaits active `TaskGroup` handlers under `asyncio.timeout(drain_timeout_s)` before closing pools.",
+      "files": [],
+      "expectations": [
+        "Distinguishes `Temporal` deterministic `@workflow.defn` replay vs idempotent `@activity.defn` side effects from stateless `Taskiq`/`ARQ` task queues",
+        "Implements Phase 1 on `SIGTERM`/`SIGINT` by setting a stop-intake event so no new broker messages are polled",
+        "Implements Phase 2 by awaiting in-flight `asyncio.TaskGroup` tasks within a bounded `drain_timeout_s` deadline before tearing down worker pools"
+      ]
+    }
+  ]
+}

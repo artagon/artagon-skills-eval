@@ -1,0 +1,1118 @@
+id: conc-require-bounded-queue
+snapshots:
+  "bad_bare_inf_stream = create_memory_object_stream(inf)\n":
+    labels:
+    - source: create_memory_object_stream(inf)
+      style: primary
+      start: 22
+      end: 54
+    - source: create_memory_object_stream
+      style: secondary
+      start: 22
+      end: 49
+    - source: "inf"
+      style: secondary
+      start: 50
+      end: 53
+    - source: "inf"
+      style: secondary
+      start: 50
+      end: 53
+  "bad_bin_zero = asyncio.Queue(0b0)\n":
+    labels:
+    - source: asyncio.Queue(0b0)
+      style: primary
+      start: 15
+      end: 33
+    - source: "0b0"
+      style: secondary
+      start: 29
+      end: 32
+    - source: "0b0"
+      style: secondary
+      start: 29
+      end: 32
+    - source: asyncio
+      style: secondary
+      start: 15
+      end: 22
+    - source: Queue
+      style: secondary
+      start: 23
+      end: 28
+    - source: asyncio.Queue
+      style: secondary
+      start: 15
+      end: 28
+  "bad_float_infinity_stream = anyio.create_memory_object_stream(float(\"Infinity\"))\n":
+    labels:
+    - source: anyio.create_memory_object_stream(float("Infinity"))
+      style: primary
+      start: 28
+      end: 80
+    - source: anyio
+      style: secondary
+      start: 28
+      end: 33
+    - source: create_memory_object_stream
+      style: secondary
+      start: 34
+      end: 61
+    - source: anyio.create_memory_object_stream
+      style: secondary
+      start: 28
+      end: 61
+    - source: float
+      style: secondary
+      start: 62
+      end: 67
+    - source: "\"Infinity\""
+      style: secondary
+      start: 68
+      end: 78
+    - source: "\"Infinity\""
+      style: secondary
+      start: 68
+      end: 78
+    - source: float("Infinity")
+      style: secondary
+      start: 62
+      end: 79
+    - source: float("Infinity")
+      style: secondary
+      start: 62
+      end: 79
+  "bad_float_upper_inf = anyio.create_memory_object_stream[JobItem](max_buffer_size=float(\"INF\"))\n":
+    labels:
+    - source: anyio.create_memory_object_stream[JobItem](max_buffer_size=float("INF"))
+      style: primary
+      start: 22
+      end: 94
+    - source: anyio
+      style: secondary
+      start: 22
+      end: 27
+    - source: create_memory_object_stream
+      style: secondary
+      start: 28
+      end: 55
+    - source: anyio.create_memory_object_stream
+      style: secondary
+      start: 22
+      end: 55
+    - source: anyio.create_memory_object_stream[JobItem]
+      style: secondary
+      start: 22
+      end: 64
+    - source: max_buffer_size
+      style: secondary
+      start: 65
+      end: 80
+    - source: float
+      style: secondary
+      start: 81
+      end: 86
+    - source: "\"INF\""
+      style: secondary
+      start: 87
+      end: 92
+    - source: "\"INF\""
+      style: secondary
+      start: 87
+      end: 92
+    - source: float("INF")
+      style: secondary
+      start: 81
+      end: 93
+    - source: max_buffer_size=float("INF")
+      style: secondary
+      start: 65
+      end: 93
+    - source: max_buffer_size=float("INF")
+      style: secondary
+      start: 65
+      end: 93
+  "bad_generic_neg_kw = asyncio.Queue[int](maxsize=-5)\n":
+    labels:
+    - source: asyncio.Queue[int](maxsize=-5)
+      style: primary
+      start: 21
+      end: 51
+    - source: maxsize
+      style: secondary
+      start: 40
+      end: 47
+    - source: "-5"
+      style: secondary
+      start: 48
+      end: 50
+    - source: maxsize=-5
+      style: secondary
+      start: 40
+      end: 50
+    - source: maxsize=-5
+      style: secondary
+      start: 40
+      end: 50
+    - source: asyncio
+      style: secondary
+      start: 21
+      end: 28
+    - source: Queue
+      style: secondary
+      start: 29
+      end: 34
+    - source: asyncio.Queue
+      style: secondary
+      start: 21
+      end: 34
+    - source: asyncio.Queue[int]
+      style: secondary
+      start: 21
+      end: 39
+  "bad_generic_neg_pos = asyncio.Queue[int](-1)\n":
+    labels:
+    - source: asyncio.Queue[int](-1)
+      style: primary
+      start: 22
+      end: 44
+    - source: "-1"
+      style: secondary
+      start: 41
+      end: 43
+    - source: "-1"
+      style: secondary
+      start: 41
+      end: 43
+    - source: asyncio
+      style: secondary
+      start: 22
+      end: 29
+    - source: Queue
+      style: secondary
+      start: 30
+      end: 35
+    - source: asyncio.Queue
+      style: secondary
+      start: 22
+      end: 35
+    - source: asyncio.Queue[int]
+      style: secondary
+      start: 22
+      end: 40
+  "bad_generic_queue = asyncio.Queue[JobItem]()\n":
+    labels:
+    - source: asyncio.Queue[JobItem]()
+      style: primary
+      start: 20
+      end: 44
+    - source: asyncio
+      style: secondary
+      start: 20
+      end: 27
+    - source: Queue
+      style: secondary
+      start: 28
+      end: 33
+    - source: asyncio.Queue
+      style: secondary
+      start: 20
+      end: 33
+    - source: asyncio.Queue[JobItem]
+      style: secondary
+      start: 20
+      end: 42
+  "bad_hex_zero = asyncio.Queue(0x0)\n":
+    labels:
+    - source: asyncio.Queue(0x0)
+      style: primary
+      start: 15
+      end: 33
+    - source: "0x0"
+      style: secondary
+      start: 29
+      end: 32
+    - source: "0x0"
+      style: secondary
+      start: 29
+      end: 32
+    - source: asyncio
+      style: secondary
+      start: 15
+      end: 22
+    - source: Queue
+      style: secondary
+      start: 23
+      end: 28
+    - source: asyncio.Queue
+      style: secondary
+      start: 15
+      end: 28
+  "bad_lifo = asyncio.LifoQueue(maxsize=0)\n":
+    labels:
+    - source: asyncio.LifoQueue(maxsize=0)
+      style: primary
+      start: 11
+      end: 39
+    - source: maxsize
+      style: secondary
+      start: 29
+      end: 36
+    - source: "0"
+      style: secondary
+      start: 37
+      end: 38
+    - source: maxsize=0
+      style: secondary
+      start: 29
+      end: 38
+    - source: maxsize=0
+      style: secondary
+      start: 29
+      end: 38
+    - source: asyncio
+      style: secondary
+      start: 11
+      end: 18
+    - source: LifoQueue
+      style: secondary
+      start: 19
+      end: 28
+    - source: asyncio.LifoQueue
+      style: secondary
+      start: 11
+      end: 28
+  "bad_neg_kw = asyncio.Queue(maxsize=-1)\n":
+    labels:
+    - source: asyncio.Queue(maxsize=-1)
+      style: primary
+      start: 13
+      end: 38
+    - source: maxsize
+      style: secondary
+      start: 27
+      end: 34
+    - source: "-1"
+      style: secondary
+      start: 35
+      end: 37
+    - source: maxsize=-1
+      style: secondary
+      start: 27
+      end: 37
+    - source: maxsize=-1
+      style: secondary
+      start: 27
+      end: 37
+    - source: asyncio
+      style: secondary
+      start: 13
+      end: 20
+    - source: Queue
+      style: secondary
+      start: 21
+      end: 26
+    - source: asyncio.Queue
+      style: secondary
+      start: 13
+      end: 26
+  "bad_neg_pos = asyncio.Queue(-1)\n":
+    labels:
+    - source: asyncio.Queue(-1)
+      style: primary
+      start: 14
+      end: 31
+    - source: "-1"
+      style: secondary
+      start: 28
+      end: 30
+    - source: "-1"
+      style: secondary
+      start: 28
+      end: 30
+    - source: asyncio
+      style: secondary
+      start: 14
+      end: 21
+    - source: Queue
+      style: secondary
+      start: 22
+      end: 27
+    - source: asyncio.Queue
+      style: secondary
+      start: 14
+      end: 27
+  "bad_oct_zero_kw = asyncio.Queue(maxsize=0o0)\n":
+    labels:
+    - source: asyncio.Queue(maxsize=0o0)
+      style: primary
+      start: 18
+      end: 44
+    - source: maxsize
+      style: secondary
+      start: 32
+      end: 39
+    - source: "0o0"
+      style: secondary
+      start: 40
+      end: 43
+    - source: maxsize=0o0
+      style: secondary
+      start: 32
+      end: 43
+    - source: maxsize=0o0
+      style: secondary
+      start: 32
+      end: 43
+    - source: asyncio
+      style: secondary
+      start: 18
+      end: 25
+    - source: Queue
+      style: secondary
+      start: 26
+      end: 31
+    - source: asyncio.Queue
+      style: secondary
+      start: 18
+      end: 31
+  "bad_paren_comment_hex = asyncio.Queue(( # comment\n    0x0\n))\n":
+    labels:
+    - source: |-
+        asyncio.Queue(( # comment
+            0x0
+        ))
+      style: primary
+      start: 24
+      end: 60
+    - source: "0x0"
+      style: secondary
+      start: 54
+      end: 57
+    - source: |-
+        ( # comment
+            0x0
+        )
+      style: secondary
+      start: 38
+      end: 59
+    - source: |-
+        ( # comment
+            0x0
+        )
+      style: secondary
+      start: 38
+      end: 59
+    - source: asyncio
+      style: secondary
+      start: 24
+      end: 31
+    - source: Queue
+      style: secondary
+      start: 32
+      end: 37
+    - source: asyncio.Queue
+      style: secondary
+      start: 24
+      end: 37
+  "bad_paren_hex_kw = asyncio.Queue(maxsize=(0x0))\n":
+    labels:
+    - source: asyncio.Queue(maxsize=(0x0))
+      style: primary
+      start: 19
+      end: 47
+    - source: maxsize
+      style: secondary
+      start: 33
+      end: 40
+    - source: "0x0"
+      style: secondary
+      start: 42
+      end: 45
+    - source: (0x0)
+      style: secondary
+      start: 41
+      end: 46
+    - source: maxsize=(0x0)
+      style: secondary
+      start: 33
+      end: 46
+    - source: maxsize=(0x0)
+      style: secondary
+      start: 33
+      end: 46
+    - source: asyncio
+      style: secondary
+      start: 19
+      end: 26
+    - source: Queue
+      style: secondary
+      start: 27
+      end: 32
+    - source: asyncio.Queue
+      style: secondary
+      start: 19
+      end: 32
+  "bad_paren_neg_kw = asyncio.Queue(maxsize=( # comment\n    -1\n))\n":
+    labels:
+    - source: |-
+        asyncio.Queue(maxsize=( # comment
+            -1
+        ))
+      style: primary
+      start: 19
+      end: 62
+    - source: maxsize
+      style: secondary
+      start: 33
+      end: 40
+    - source: "-1"
+      style: secondary
+      start: 57
+      end: 59
+    - source: |-
+        ( # comment
+            -1
+        )
+      style: secondary
+      start: 41
+      end: 61
+    - source: |-
+        maxsize=( # comment
+            -1
+        )
+      style: secondary
+      start: 33
+      end: 61
+    - source: |-
+        maxsize=( # comment
+            -1
+        )
+      style: secondary
+      start: 33
+      end: 61
+    - source: asyncio
+      style: secondary
+      start: 19
+      end: 26
+    - source: Queue
+      style: secondary
+      start: 27
+      end: 32
+    - source: asyncio.Queue
+      style: secondary
+      start: 19
+      end: 32
+  "bad_paren_neg_pos = asyncio.Queue(( # comment\n    -1\n))\n":
+    labels:
+    - source: |-
+        asyncio.Queue(( # comment
+            -1
+        ))
+      style: primary
+      start: 20
+      end: 55
+    - source: "-1"
+      style: secondary
+      start: 50
+      end: 52
+    - source: |-
+        ( # comment
+            -1
+        )
+      style: secondary
+      start: 34
+      end: 54
+    - source: |-
+        ( # comment
+            -1
+        )
+      style: secondary
+      start: 34
+      end: 54
+    - source: asyncio
+      style: secondary
+      start: 20
+      end: 27
+    - source: Queue
+      style: secondary
+      start: 28
+      end: 33
+    - source: asyncio.Queue
+      style: secondary
+      start: 20
+      end: 33
+  "bad_paren_zero = asyncio.Queue((0))\n":
+    labels:
+    - source: asyncio.Queue((0))
+      style: primary
+      start: 17
+      end: 35
+    - source: "0"
+      style: secondary
+      start: 32
+      end: 33
+    - source: (0)
+      style: secondary
+      start: 31
+      end: 34
+    - source: (0)
+      style: secondary
+      start: 31
+      end: 34
+    - source: asyncio
+      style: secondary
+      start: 17
+      end: 24
+    - source: Queue
+      style: secondary
+      start: 25
+      end: 30
+    - source: asyncio.Queue
+      style: secondary
+      start: 17
+      end: 30
+  "bad_qualified_typed_inf = anyio.create_memory_object_stream[JobItem](max_buffer_size=inf)\n":
+    labels:
+    - source: anyio.create_memory_object_stream[JobItem](max_buffer_size=inf)
+      style: primary
+      start: 26
+      end: 89
+    - source: anyio
+      style: secondary
+      start: 26
+      end: 31
+    - source: create_memory_object_stream
+      style: secondary
+      start: 32
+      end: 59
+    - source: anyio.create_memory_object_stream
+      style: secondary
+      start: 26
+      end: 59
+    - source: anyio.create_memory_object_stream[JobItem]
+      style: secondary
+      start: 26
+      end: 68
+    - source: max_buffer_size
+      style: secondary
+      start: 69
+      end: 84
+    - source: "inf"
+      style: secondary
+      start: 85
+      end: 88
+    - source: max_buffer_size=inf
+      style: secondary
+      start: 69
+      end: 88
+    - source: max_buffer_size=inf
+      style: secondary
+      start: 69
+      end: 88
+  "bad_queue: asyncio.Queue[str] = asyncio.Queue()\n":
+    labels:
+    - source: asyncio.Queue()
+      style: primary
+      start: 32
+      end: 47
+    - source: asyncio
+      style: secondary
+      start: 32
+      end: 39
+    - source: Queue
+      style: secondary
+      start: 40
+      end: 45
+    - source: asyncio.Queue
+      style: secondary
+      start: 32
+      end: 45
+  "bad_stream = anyio.create_memory_object_stream(math.inf)\n":
+    labels:
+    - source: anyio.create_memory_object_stream(math.inf)
+      style: primary
+      start: 13
+      end: 56
+    - source: anyio
+      style: secondary
+      start: 13
+      end: 18
+    - source: create_memory_object_stream
+      style: secondary
+      start: 19
+      end: 46
+    - source: anyio.create_memory_object_stream
+      style: secondary
+      start: 13
+      end: 46
+    - source: math.inf
+      style: secondary
+      start: 47
+      end: 55
+    - source: math.inf
+      style: secondary
+      start: 47
+      end: 55
+  "bad_typed_stream = create_memory_object_stream[JobItem](max_buffer_size=math.inf)\n":
+    labels:
+    - source: create_memory_object_stream[JobItem](max_buffer_size=math.inf)
+      style: primary
+      start: 19
+      end: 81
+    - source: create_memory_object_stream
+      style: secondary
+      start: 19
+      end: 46
+    - source: create_memory_object_stream[JobItem]
+      style: secondary
+      start: 19
+      end: 55
+    - source: max_buffer_size
+      style: secondary
+      start: 56
+      end: 71
+    - source: math.inf
+      style: secondary
+      start: 72
+      end: 80
+    - source: max_buffer_size=math.inf
+      style: secondary
+      start: 56
+      end: 80
+    - source: max_buffer_size=math.inf
+      style: secondary
+      start: 56
+      end: 80
+  "bad_under_zero = asyncio.Queue(0_0)\n":
+    labels:
+    - source: asyncio.Queue(0_0)
+      style: primary
+      start: 17
+      end: 35
+    - source: "0_0"
+      style: secondary
+      start: 31
+      end: 34
+    - source: "0_0"
+      style: secondary
+      start: 31
+      end: 34
+    - source: asyncio
+      style: secondary
+      start: 17
+      end: 24
+    - source: Queue
+      style: secondary
+      start: 25
+      end: 30
+    - source: asyncio.Queue
+      style: secondary
+      start: 17
+      end: 30
+  "bad_zero_pos = asyncio.Queue(0)\n":
+    labels:
+    - source: asyncio.Queue(0)
+      style: primary
+      start: 15
+      end: 31
+    - source: "0"
+      style: secondary
+      start: 29
+      end: 30
+    - source: "0"
+      style: secondary
+      start: 29
+      end: 30
+    - source: asyncio
+      style: secondary
+      start: 15
+      end: 22
+    - source: Queue
+      style: secondary
+      start: 23
+      end: 28
+    - source: asyncio.Queue
+      style: secondary
+      start: 15
+      end: 28
+  "def bad_local_imported_generic_queue() -> object:\n    from asyncio import Queue\n\n    return Queue[int](0)\n":
+    labels:
+    - source: Queue[int](0)
+      style: primary
+      start: 92
+      end: 105
+    - source: "0"
+      style: secondary
+      start: 103
+      end: 104
+    - source: "0"
+      style: secondary
+      start: 103
+      end: 104
+    - source: |-
+        def bad_local_imported_generic_queue() -> object:
+            from asyncio import Queue
+        
+            return Queue[int](0)
+      style: secondary
+      start: 0
+      end: 105
+    - source: asyncio
+      style: secondary
+      start: 59
+      end: 66
+    - source: Queue
+      style: secondary
+      start: 74
+      end: 79
+    - source: Queue
+      style: secondary
+      start: 74
+      end: 79
+    - source: from asyncio import Queue
+      style: secondary
+      start: 54
+      end: 79
+    - source: |-
+        from asyncio import Queue
+        
+            return Queue[int](0)
+      style: secondary
+      start: 54
+      end: 105
+    - source: Queue
+      style: secondary
+      start: 92
+      end: 97
+    - source: Queue[int]
+      style: secondary
+      start: 92
+      end: 102
+  "def bad_local_imported_queue() -> object:\n    from asyncio import Queue\n\n    return Queue(0)\n":
+    labels:
+    - source: Queue(0)
+      style: primary
+      start: 84
+      end: 92
+    - source: "0"
+      style: secondary
+      start: 90
+      end: 91
+    - source: "0"
+      style: secondary
+      start: 90
+      end: 91
+    - source: |-
+        def bad_local_imported_queue() -> object:
+            from asyncio import Queue
+        
+            return Queue(0)
+      style: secondary
+      start: 0
+      end: 92
+    - source: asyncio
+      style: secondary
+      start: 51
+      end: 58
+    - source: Queue
+      style: secondary
+      start: 66
+      end: 71
+    - source: Queue
+      style: secondary
+      start: 66
+      end: 71
+    - source: from asyncio import Queue
+      style: secondary
+      start: 46
+      end: 71
+    - source: |-
+        from asyncio import Queue
+        
+            return Queue(0)
+      style: secondary
+      start: 46
+      end: 92
+    - source: Queue
+      style: secondary
+      start: 84
+      end: 89
+  "def setup(Queue: object) -> object:\n    def inner() -> object:\n        from asyncio import Queue\n\n        return Queue(0)\n\n    return inner()\n":
+    labels:
+    - source: Queue(0)
+      style: primary
+      start: 113
+      end: 121
+    - source: "0"
+      style: secondary
+      start: 119
+      end: 120
+    - source: "0"
+      style: secondary
+      start: 119
+      end: 120
+    - source: |-
+        def inner() -> object:
+                from asyncio import Queue
+        
+                return Queue(0)
+      style: secondary
+      start: 40
+      end: 121
+    - source: asyncio
+      style: secondary
+      start: 76
+      end: 83
+    - source: Queue
+      style: secondary
+      start: 91
+      end: 96
+    - source: Queue
+      style: secondary
+      start: 91
+      end: 96
+    - source: from asyncio import Queue
+      style: secondary
+      start: 71
+      end: 96
+    - source: |-
+        from asyncio import Queue
+        
+                return Queue(0)
+      style: secondary
+      start: 71
+      end: 121
+    - source: Queue
+      style: secondary
+      start: 113
+      end: 118
+  "from asyncio import Queue\n\nbad_imported_generic_neg_kw = Queue[int](maxsize=-1)\n":
+    labels:
+    - source: Queue[int](maxsize=-1)
+      style: primary
+      start: 57
+      end: 79
+    - source: maxsize
+      style: secondary
+      start: 68
+      end: 75
+    - source: "-1"
+      style: secondary
+      start: 76
+      end: 78
+    - source: maxsize=-1
+      style: secondary
+      start: 68
+      end: 78
+    - source: maxsize=-1
+      style: secondary
+      start: 68
+      end: 78
+    - source: asyncio
+      style: secondary
+      start: 5
+      end: 12
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: from asyncio import Queue
+      style: secondary
+      start: 0
+      end: 25
+    - source: |
+        from asyncio import Queue
+        
+        bad_imported_generic_neg_kw = Queue[int](maxsize=-1)
+      style: secondary
+      start: 0
+      end: 80
+    - source: Queue
+      style: secondary
+      start: 57
+      end: 62
+    - source: Queue[int]
+      style: secondary
+      start: 57
+      end: 67
+  "from asyncio import Queue\n\nbad_imported_neg = Queue(-1)\n":
+    labels:
+    - source: Queue(-1)
+      style: primary
+      start: 46
+      end: 55
+    - source: "-1"
+      style: secondary
+      start: 52
+      end: 54
+    - source: "-1"
+      style: secondary
+      start: 52
+      end: 54
+    - source: asyncio
+      style: secondary
+      start: 5
+      end: 12
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: from asyncio import Queue
+      style: secondary
+      start: 0
+      end: 25
+    - source: |
+        from asyncio import Queue
+        
+        bad_imported_neg = Queue(-1)
+      style: secondary
+      start: 0
+      end: 56
+    - source: Queue
+      style: secondary
+      start: 46
+      end: 51
+  "from asyncio import Queue\n\nbad_imported_pos = Queue(0)\n":
+    labels:
+    - source: Queue(0)
+      style: primary
+      start: 46
+      end: 54
+    - source: "0"
+      style: secondary
+      start: 52
+      end: 53
+    - source: "0"
+      style: secondary
+      start: 52
+      end: 53
+    - source: asyncio
+      style: secondary
+      start: 5
+      end: 12
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: from asyncio import Queue
+      style: secondary
+      start: 0
+      end: 25
+    - source: |
+        from asyncio import Queue
+        
+        bad_imported_pos = Queue(0)
+      style: secondary
+      start: 0
+      end: 55
+    - source: Queue
+      style: secondary
+      start: 46
+      end: 51
+  "from asyncio import Queue as AsyncQueue\n\nbad_aliased_generic_zero = AsyncQueue[int](0)\n":
+    labels:
+    - source: AsyncQueue[int](0)
+      style: primary
+      start: 68
+      end: 86
+    - source: "0"
+      style: secondary
+      start: 84
+      end: 85
+    - source: "0"
+      style: secondary
+      start: 84
+      end: 85
+    - source: asyncio
+      style: secondary
+      start: 5
+      end: 12
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: AsyncQueue
+      style: secondary
+      start: 29
+      end: 39
+    - source: Queue as AsyncQueue
+      style: secondary
+      start: 20
+      end: 39
+    - source: from asyncio import Queue as AsyncQueue
+      style: secondary
+      start: 0
+      end: 39
+    - source: |
+        from asyncio import Queue as AsyncQueue
+        
+        bad_aliased_generic_zero = AsyncQueue[int](0)
+      style: secondary
+      start: 0
+      end: 87
+    - source: AsyncQueue
+      style: secondary
+      start: 68
+      end: 78
+    - source: AsyncQueue[int]
+      style: secondary
+      start: 68
+      end: 83
+  "from asyncio import Queue as AsyncQueue\n\nbad_aliased_neg = AsyncQueue(-1)\n":
+    labels:
+    - source: AsyncQueue(-1)
+      style: primary
+      start: 59
+      end: 73
+    - source: "-1"
+      style: secondary
+      start: 70
+      end: 72
+    - source: "-1"
+      style: secondary
+      start: 70
+      end: 72
+    - source: asyncio
+      style: secondary
+      start: 5
+      end: 12
+    - source: Queue
+      style: secondary
+      start: 20
+      end: 25
+    - source: AsyncQueue
+      style: secondary
+      start: 29
+      end: 39
+    - source: Queue as AsyncQueue
+      style: secondary
+      start: 20
+      end: 39
+    - source: from asyncio import Queue as AsyncQueue
+      style: secondary
+      start: 0
+      end: 39
+    - source: |
+        from asyncio import Queue as AsyncQueue
+        
+        bad_aliased_neg = AsyncQueue(-1)
+      style: secondary
+      start: 0
+      end: 74
+    - source: AsyncQueue
+      style: secondary
+      start: 59
+      end: 69

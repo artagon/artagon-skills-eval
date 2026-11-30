@@ -1,0 +1,67 @@
+id: fastapi-no-lru-cache-on-async
+snapshots:
+  "@cache\nasync def fetch_tenant_flags() -> tuple[str, ...]:\n    return ()\n":
+    labels:
+    - source: |-
+        @cache
+        async def fetch_tenant_flags() -> tuple[str, ...]:
+            return ()
+      style: primary
+      start: 0
+      end: 71
+    - source: "@cache"
+      style: secondary
+      start: 0
+      end: 6
+    - source: |-
+        async def fetch_tenant_flags() -> tuple[str, ...]:
+            return ()
+      style: secondary
+      start: 7
+      end: 71
+  "@functools.lru_cache\nasync def load_jwks() -> dict[str, str]:\n    return {}\n":
+    labels:
+    - source: |-
+        @functools.lru_cache
+        async def load_jwks() -> dict[str, str]:
+            return {}
+      style: primary
+      start: 0
+      end: 75
+    - source: "@functools.lru_cache"
+      style: secondary
+      start: 0
+      end: 20
+    - source: |-
+        async def load_jwks() -> dict[str, str]:
+            return {}
+      style: secondary
+      start: 21
+      end: 75
+  "@lru_cache(maxsize=128)\nasync def get_item_cached(item_id: int) -> Item:\n    return await fetch_item(item_id)\n":
+    labels:
+    - source: |-
+        @lru_cache(maxsize=128)
+        async def get_item_cached(item_id: int) -> Item:
+            return await fetch_item(item_id)
+      style: primary
+      start: 0
+      end: 109
+    - source: lru_cache
+      style: secondary
+      start: 1
+      end: 10
+    - source: lru_cache(maxsize=128)
+      style: secondary
+      start: 1
+      end: 23
+    - source: "@lru_cache(maxsize=128)"
+      style: secondary
+      start: 0
+      end: 23
+    - source: |-
+        async def get_item_cached(item_id: int) -> Item:
+            return await fetch_item(item_id)
+      style: secondary
+      start: 24
+      end: 109

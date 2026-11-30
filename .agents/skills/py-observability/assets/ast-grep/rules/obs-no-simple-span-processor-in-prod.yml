@@ -1,0 +1,43 @@
+id: obs-no-simple-span-processor-in-prod
+language: Python
+severity: error
+message: "Do not use blocking SimpleSpanProcessor with network exporters or stdout ConsoleSpanExporter in production; use BatchSpanProcessor(OTLPSpanExporter(...)) and stderr-only diagnostics."
+note: "SimpleSpanProcessor exports synchronously on the request thread or event loop, and default ConsoleSpanExporter() writes spans to sys.stdout, corrupting JSON pipes. InMemorySpanExporter in test helpers remains allowed."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - all:
+        - any:
+            - pattern: SimpleSpanProcessor($$$ARGS)
+            - pattern: $MOD.SimpleSpanProcessor($$$ARGS)
+        - not:
+            has:
+              field: arguments
+              has:
+                stopBy: end
+                any:
+                  - pattern: InMemorySpanExporter($$$MEM_ARGS)
+                  - pattern: $EXP_MOD.InMemorySpanExporter($$$MEM_ARGS)
+    - all:
+        - any:
+            - pattern: ConsoleSpanExporter($$$ARGS)
+            - pattern: $MOD.ConsoleSpanExporter($$$ARGS)
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                stopBy: neighbor
+                all:
+                  - has:
+                      field: name
+                      regex: '^out$'
+                  - has:
+                      field: value
+                      regex: '^sys\.stderr$'

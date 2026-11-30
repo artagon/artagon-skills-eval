@@ -1,0 +1,25 @@
+id: adts-no-mutable-domain-collections
+valid:
+  - |
+    tags: tuple[str, ...] = ()
+  - |
+    meta: PersistentMap[str, int]
+  - |
+    first = items[0]
+  - |
+    def is_str_list(val: object) -> bool:
+        items = cast(list[object], val)
+        return all(isinstance(x, str) for x in items)
+invalid:
+  - |
+    tags: list[str]
+  - |
+    scores: dict[str, float]
+  - |
+    seen: set[str]
+  - |
+    def collect(items: MutableSequence[int]) -> None: ...
+  - |
+    def update(index: MutableMapping[str, int]) -> None: ...
+  - |
+    def track(active: MutableSet[str]) -> None: ...

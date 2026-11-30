@@ -1,0 +1,275 @@
+id: arch-contextvar-requires-finally-reset
+snapshots:
+  "@contextmanager\ndef bad_no_finally(cid: str) -> Generator[str, None, None]:\n    token = _CID.set(cid)\n    yield cid\n    _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 80
+      end: 101
+    - source: token
+      style: secondary
+      start: 80
+      end: 85
+    - source: _CID.set(cid)
+      style: secondary
+      start: 88
+      end: 101
+    - source: |-
+        def bad_no_finally(cid: str) -> Generator[str, None, None]:
+            token = _CID.set(cid)
+            yield cid
+            _CID.reset(token)
+      style: secondary
+      start: 16
+      end: 137
+  "def bad_break_before_reset(cid: str, items: list[int], fail: bool) -> None:\n    for _ in items:\n        token = _CID.set(cid)\n        try:\n            work()\n        finally:\n            if fail:\n                break\n            _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 104
+      end: 125
+    - source: token
+      style: secondary
+      start: 104
+      end: 109
+    - source: _CID.set(cid)
+      style: secondary
+      start: 112
+      end: 125
+    - source: |-
+        def bad_break_before_reset(cid: str, items: list[int], fail: bool) -> None:
+            for _ in items:
+                token = _CID.set(cid)
+                try:
+                    work()
+                finally:
+                    if fail:
+                        break
+                    _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 247
+  "def bad_conditional_raise_before_reset(cid: str, fail: bool) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        if fail:\n            raise ValueError(\"cleanup failed\")\n        _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 74
+      end: 95
+    - source: token
+      style: secondary
+      start: 74
+      end: 79
+    - source: _CID.set(cid)
+      style: secondary
+      start: 82
+      end: 95
+    - source: |-
+        def bad_conditional_raise_before_reset(cid: str, fail: bool) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                if fail:
+                    raise ValueError("cleanup failed")
+                _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 222
+  "def bad_conditional_reset_in_finally(cid: str, flag: bool) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        if flag:\n            _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 72
+      end: 93
+    - source: token
+      style: secondary
+      start: 72
+      end: 77
+    - source: _CID.set(cid)
+      style: secondary
+      start: 80
+      end: 93
+    - source: |-
+        def bad_conditional_reset_in_finally(cid: str, flag: bool) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                if flag:
+                    _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 177
+  "def bad_early_return_in_finally(cid: str, flag: bool) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        if flag:\n            return\n        _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 67
+      end: 88
+    - source: token
+      style: secondary
+      start: 67
+      end: 72
+    - source: _CID.set(cid)
+      style: secondary
+      start: 75
+      end: 88
+    - source: |-
+        def bad_early_return_in_finally(cid: str, flag: bool) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                if flag:
+                    return
+                _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 187
+  "def bad_intervening_statement(cid: str) -> None:\n    token = _CID.set(cid)\n    prepare_request()\n    try:\n        work()\n    finally:\n        _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 53
+      end: 74
+    - source: token
+      style: secondary
+      start: 53
+      end: 58
+    - source: _CID.set(cid)
+      style: secondary
+      start: 61
+      end: 74
+    - source: |-
+        def bad_intervening_statement(cid: str) -> None:
+            token = _CID.set(cid)
+            prepare_request()
+            try:
+                work()
+            finally:
+                _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 159
+  "def bad_mismatched_except_before_reset(cid: str) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        try:\n            raise ValueError(\"cleanup failed\")\n        except KeyError:\n            pass\n        _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 62
+      end: 83
+    - source: token
+      style: secondary
+      start: 62
+      end: 67
+    - source: _CID.set(cid)
+      style: secondary
+      start: 70
+      end: 83
+    - source: |-
+        def bad_mismatched_except_before_reset(cid: str) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                try:
+                    raise ValueError("cleanup failed")
+                except KeyError:
+                    pass
+                _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 248
+  "def bad_missing_reset(cid: str) -> object:\n    token = _CID.set(cid)\n    return token\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 47
+      end: 68
+    - source: token
+      style: secondary
+      start: 47
+      end: 52
+    - source: _CID.set(cid)
+      style: secondary
+      start: 55
+      end: 68
+    - source: |-
+        def bad_missing_reset(cid: str) -> object:
+            token = _CID.set(cid)
+            return token
+      style: secondary
+      start: 0
+      end: 85
+  "def bad_unconditional_raise_before_reset(cid: str) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        raise ValueError(\"cleanup failed\")\n        _CID.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 64
+      end: 85
+    - source: token
+      style: secondary
+      start: 64
+      end: 69
+    - source: _CID.set(cid)
+      style: secondary
+      start: 72
+      end: 85
+    - source: |-
+        def bad_unconditional_raise_before_reset(cid: str) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                raise ValueError("cleanup failed")
+                _CID.reset(token)
+      style: secondary
+      start: 0
+      end: 191
+  "def bad_wrong_token(cid: str, other_token: Token[str]) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        _CID.reset(other_token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 68
+      end: 89
+    - source: token
+      style: secondary
+      start: 68
+      end: 73
+    - source: _CID.set(cid)
+      style: secondary
+      start: 76
+      end: 89
+    - source: |-
+        def bad_wrong_token(cid: str, other_token: Token[str]) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                _CID.reset(other_token)
+      style: secondary
+      start: 0
+      end: 158
+  "def bad_wrong_var(cid: str) -> None:\n    token = _CID.set(cid)\n    try:\n        work()\n    finally:\n        _OTHER.reset(token)\n":
+    labels:
+    - source: token = _CID.set(cid)
+      style: primary
+      start: 41
+      end: 62
+    - source: token
+      style: secondary
+      start: 41
+      end: 46
+    - source: _CID.set(cid)
+      style: secondary
+      start: 49
+      end: 62
+    - source: |-
+        def bad_wrong_var(cid: str) -> None:
+            token = _CID.set(cid)
+            try:
+                work()
+            finally:
+                _OTHER.reset(token)
+      style: secondary
+      start: 0
+      end: 127

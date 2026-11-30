@@ -1,0 +1,196 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-concurrency",
+  "triggers": [
+    {
+      "query": "Replace asyncio.gather and wait_for in our Python client with TaskGroup and outer timeout handling.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "conc-trig-pos-train-taskgroup",
+      "critical": true
+    },
+    {
+      "query": "Wrap an early-breaking Python async generator loop with contextlib.aclosing so open cursors close immediately.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "conc-trig-pos-train-aclosing"
+    },
+    {
+      "query": "Configure stamina retries in Python to honor HTTP Retry-After headers without exceeding our 8-second request deadline.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "conc-trig-pos-train-retry-after",
+      "critical": true
+    },
+    {
+      "query": "Drain a bounded Python 3.13 asyncio.Queue cleanly using queue.shutdown instead of pushing sentinel objects.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "conc-trig-pos-val-queue-shutdown"
+    },
+    {
+      "query": "Build a pure frozen CircuitBreaker state machine in Python with a single-flight half-open probe gate.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "conc-trig-pos-val-circuit-breaker",
+      "critical": true
+    },
+    {
+      "query": "Acquire a dynamic list of async shard connections in Python using AsyncExitStack and pop_all rollback.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "conc-trig-pos-val-exitstack"
+    },
+    {
+      "query": "Throttle concurrent outbound HTTP calls in Python using asyncio.BoundedSemaphore inside a TaskGroup.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-semaphore",
+      "critical": true
+    },
+    {
+      "query": "Stream typed work items across AnyIO task groups using create_memory_object_stream and CapacityLimiter.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-anyio-stream"
+    },
+    {
+      "query": "Add exponential backoff with jitter in Python using tenacity for transient 429 and 503 responses.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-tenacity"
+    },
+    {
+      "query": "Write a @contextmanager transaction helper in Python with Generator[T, None, None] and asyncio timeout cleanup.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-contextmanager"
+    },
+    {
+      "query": "Inspect a deadlocked Python 3.14 asyncio service live using python -m asyncio pstree and Runner eager_task_factory.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-pstree"
+    },
+    {
+      "query": "Partition concurrent Python ExceptionGroup failures with .split() and .subgroup() after a TaskGroup block.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-excgroup-split"
+    },
+    {
+      "query": "Offload blocking subprocess and disk reads from an async Python coroutine using asyncio.to_thread.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-to-thread"
+    },
+    {
+      "query": "Write a fail_safe_async resilience wrapper in Python using a default_factory for transient network timeouts.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-failsafe"
+    },
+    {
+      "query": "Open a variable number of UTF-8 files in Python using contextlib.ExitStack so partial failures close opened handles.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "conc-trig-pos-test-sync-exitstack"
+    },
+    {
+      "query": "Implement a SQL Transactional Outbox relay in Python that publishes queued WorkerCommand rows to Taskiq.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "conc-trig-neg-train-peer-jobs",
+      "critical": true
+    },
+    {
+      "query": "Profile Python vs native C extension CPU time and memory copies on our hot parser using scalene and memray.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "conc-trig-neg-train-peer-perf",
+      "critical": true
+    },
+    {
+      "query": "Define railway Ok and Err monadic .and_then() pipelines and schema-safe ValidationError loc projection in Python.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "conc-trig-neg-train-errors"
+    },
+    {
+      "query": "Handle Celery SoftTimeLimitExceeded before generic Exception blocks and route poison messages to a dead-letter queue in Python.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "conc-trig-neg-val-peer-jobs",
+      "critical": true
+    },
+    {
+      "query": "Scale a CPU-bound Python 3.14t aggregation lock-free across ThreadPoolExecutor shards using rpds HashTrieMap.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "conc-trig-neg-val-peer-perf",
+      "critical": true
+    },
+    {
+      "query": "Design closed discriminated DomainError ADTs and OkEnvelope wire envelopes with IntEnum exit codes in Python.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "conc-trig-neg-val-errors"
+    },
+    {
+      "query": "Replace FastAPI BackgroundTasks on our 202 Accepted export endpoint with an ARQ worker and job polling.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-peer-jobs-1",
+      "critical": true
+    },
+    {
+      "query": "Model multi-step payment onboarding sagas in Python using deterministic Temporal workflows and idempotent activities.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-peer-jobs-2"
+    },
+    {
+      "query": "Stream compressed NDJSON telemetry in Python 3.14 using stdlib compression.zstd and a trained ZstdDict.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-peer-perf-1",
+      "critical": true
+    },
+    {
+      "query": "Run CPU-heavy digest hashing in parallel on standard Python 3.14 using concurrent.futures.InterpreterPoolExecutor.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-peer-perf-2"
+    },
+    {
+      "query": "Measure Python CLI --help cold-start latency with -X importtime to get under the 100 ms startup budget.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-perf-importtime"
+    },
+    {
+      "query": "Sanitize Pydantic ValidationError field paths against model schemas so rejected input values never leak in HTTP 422 responses.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-errors-validation"
+    },
+    {
+      "query": "Model optional JSON fields in Python using Expression NullableOption and applicative Result error accumulation.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-errors-option"
+    },
+    {
+      "query": "Configure Dramatiq worker actors in Python with JSON-only serialization, IdempotencyKey claims, and two-phase SIGTERM draining.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-jobs-dramatiq"
+    },
+    {
+      "query": "Vectorize a 50-million-row Parquet aggregation in Python with Polars lazy frames instead of row-by-row object loops.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "conc-trig-neg-test-perf-polars"
+    }
+  ]
+}

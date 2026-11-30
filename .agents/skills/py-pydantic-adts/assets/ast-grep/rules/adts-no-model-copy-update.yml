@@ -1,0 +1,20 @@
+id: adts-no-model-copy-update
+language: Python
+severity: error
+message: "Do not call model_copy(update=...); use validated evolve() or a slotted builder."
+note: 'Pydantic BaseModel.model_copy(update=...) bypasses @model_validator, @field_validator, FrozenMap/PersistentMap deep validation, and extra="forbid".'
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  pattern: $OBJ.model_copy($$$ARGS)
+  has:
+    field: arguments
+    has:
+      kind: keyword_argument
+      stopBy: neighbor
+      has:
+        field: name
+        regex: '^update$'

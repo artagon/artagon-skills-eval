@@ -1,0 +1,29 @@
+id: test-hypothesis-soundness
+language: Python
+severity: error
+message: "Never set numeric or non-None Hypothesis deadlines; always configure deadline=None so loaded CI runners do not flake."
+note: "Numeric Hypothesis deadlines (deadline=200, deadline=timedelta(...)) cause timing-dependent CI flakes. Set deadline=None across dev/ci/thorough profiles and @settings decorators. For unregistered st.from_type() advisories, see test-hypothesis-from-type-advisory."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: settings($$$)
+    - pattern: settings.register_profile($$$)
+    - pattern: hypothesis.settings($$$)
+    - pattern: hypothesis.settings.register_profile($$$)
+  has:
+    field: arguments
+    has:
+      kind: keyword_argument
+      stopBy: neighbor
+      all:
+        - has:
+            field: name
+            regex: '^deadline$'
+        - has:
+            field: value
+            not:
+              regex: '^(?:\(\s*(?:#[^\n]*\n\s*)*)*None(?:\s*(?:#[^\n]*\n\s*)*\))*$'

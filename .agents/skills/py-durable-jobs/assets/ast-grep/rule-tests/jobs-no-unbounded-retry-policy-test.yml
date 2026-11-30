@@ -1,0 +1,238 @@
+id: jobs-no-unbounded-retry-policy
+valid:
+  - |
+    @celery_app.task(
+        autoretry_for=(TransientDeliveryError,),
+        max_retries=4,
+        retry_backoff=True,
+        retry_jitter=True,
+    )
+    def send_webhook(raw_payload: str) -> None:
+        pass
+  - |
+    @dramatiq.actor(max_retries=5, min_backoff=1_000, max_backoff=60_000)
+    def process_export(job_id: str) -> None:
+        pass
+  - |
+    @tenacity.retry(stop=stop_after_attempt(3), wait=wait_exponential_jitter())
+    async def in_process_http_fetch(client: httpx.AsyncClient, url: str) -> httpx.Response:
+        return await client.get(url)
+  - |
+    @stamina.retry(on=httpx.HTTPError, attempts=3)
+    async def in_process_stamina_fetch(client: httpx.AsyncClient, url: str) -> httpx.Response:
+        return await client.get(url)
+  - |
+    def retry_bounded(self: Task, exc: TransientDeliveryError) -> None:
+        raise self.retry(exc=exc, countdown=10, max_retries=3)
+  - |
+    @ui.task(max_retries=None)
+    def render_dashboard_panel(panel_id: str) -> None:
+        pass
+  - |
+    from celery import shared_task
+
+    @ui.task(max_retries=None)
+    def render_mixed_module_panel(panel_id: str) -> None:
+        pass
+  - |
+    from celery import Celery
+
+    app = Celery("orders")
+
+    @ui.task(max_retries=None)
+    def render_panel_beside_celery_app(panel_id: str) -> None:
+        pass
+  - |
+    class HttpClient:
+        def retry(self, *, max_retries: int | None = None) -> None:
+            pass
+
+        def send(self) -> None:
+            self.retry(max_retries=None)
+  - |
+    from celery import Celery
+
+    def make_broker() -> Celery:
+        app = Celery("a")
+        return app
+
+    def setup(app: object) -> None:
+        @app.task(max_retries=None)
+        def render_panel() -> None:
+            pass
+
+    setup(ui)
+  - |
+    from celery import Celery
+
+    app = Celery("orders")
+
+    def setup(app: object) -> None:
+        @app.task(max_retries=None)
+        def render_shadowed_param_panel() -> None:
+            pass
+  - |
+    from celery import Celery
+
+    app = Celery("orders")
+
+    def setup() -> None:
+        app = make_ui()
+
+        @app.task(max_retries=None)
+        def render_shadowed_local_panel() -> None:
+            pass
+  - |
+    from celery import Celery
+
+    app = Celery("orders")
+
+    def setup(app: object) -> None:
+        def factory() -> None:
+            @app.task(max_retries=None)
+            def render_nested_shadowed_param_panel() -> None:
+                pass
+invalid:
+  - |
+    @celery_app.task(bind=True, max_retries=None)
+    def infinite_celery_task(self: Task, order_id: str) -> None:
+        pass
+  - |
+    @dramatiq.actor(max_retries=None)
+    def infinite_dramatiq_actor(order_id: str) -> None:
+        pass
+  - |
+    @shared_task(autoretry_for=(Exception,), max_retries=5)
+    def broad_exception_autoretry(order_id: str) -> None:
+        pass
+  - |
+    @celery_app.task(autoretry_for=(TransientDeliveryError,), retry_backoff=True)
+    def missing_explicit_max_retries(order_id: str) -> None:
+        pass
+  - |
+    from celery import shared_task as worker
+
+    @worker(max_retries=None)
+    def aliased_unbounded_task(order_id: str) -> None:
+        pass
+  - |
+    def register_local_aliased_task() -> None:
+        from celery import shared_task as worker
+
+        @worker(max_retries=None)
+        def local_aliased_unbounded_task(order_id: str) -> None:
+            pass
+  - |
+    from celery import Celery
+
+    app = Celery("orders")
+
+    @app.task(max_retries=None)
+    def imported_from_celery_task(order_id: str) -> None:
+        pass
+  - |
+    def register_factory_task() -> None:
+        from celery import Celery
+
+        app = Celery("orders")
+
+        @app.task(max_retries=None)
+        def factory_unbounded_task(order_id: str) -> None:
+            pass
+  - |
+    from celery import Celery
+
+    def setup(app: object) -> None:
+        def factory() -> None:
+            app = Celery("a")
+
+            @app.task(max_retries=None)
+            def nested_factory_unbounded_task(order_id: str) -> None:
+                pass
+  - |
+    import celery
+
+    app = celery.Celery("orders")
+
+    @app.task(max_retries=None)
+    def imported_module_celery_task(order_id: str) -> None:
+        pass
+  - |
+    import celery as c
+
+    @c.task(max_retries=None)
+    def aliased_module_celery_task(order_id: str) -> None:
+        pass
+  - |
+    def register_local_aliased_mod_task() -> None:
+        import celery as c
+
+        @c.task(max_retries=None)
+        def local_aliased_mod_task(order_id: str) -> None:
+            pass
+  - |
+    def retry_forever(self: Task, exc: TransientDeliveryError) -> None:
+        raise self.retry(exc=exc, max_retries=None)
+  - |
+    @celery_app.task(bind=True)
+    def retry_bound_forever(bound, exc: TransientDeliveryError) -> None:
+        raise bound.retry(exc=exc, max_retries=None)
+  - |
+    @shared_task(bind=True)
+    def retry_shared_bound_forever(bound, exc: TransientDeliveryError) -> None:
+        raise bound.retry(exc=exc, max_retries=None)
+  - |
+    from celery import shared_task as worker
+
+    @worker(bind=True)
+    def retry_aliased_bound_forever(bound, exc: TransientDeliveryError) -> None:
+        raise bound.retry(exc=exc, max_retries=None)
+  - |
+    def register_local_aliased_bound() -> None:
+        from celery import shared_task as worker
+
+        @worker(bind=True)
+        def retry_local_aliased_bound(bound, exc: TransientDeliveryError) -> None:
+            raise bound.retry(exc=exc, max_retries=None)
+  - |
+    from celery import Celery
+
+    app = Celery("orders")
+
+    @app.task(bind=True)
+    def retry_imported_from_bound(bound, exc: TransientDeliveryError) -> None:
+        raise bound.retry(exc=exc, max_retries=None)
+  - |
+    def register_factory_bound() -> None:
+        from celery import Celery
+
+        app = Celery("orders")
+
+        @app.task(bind=True)
+        def retry_factory_bound(bound, exc: TransientDeliveryError) -> None:
+            raise bound.retry(exc=exc, max_retries=None)
+  - |
+    import celery
+
+    app = celery.Celery("orders")
+
+    @app.task(bind=True)
+    def retry_imported_mod_bound(bound, exc: TransientDeliveryError) -> None:
+        raise bound.retry(exc=exc, max_retries=None)
+  - |
+    import celery as c
+
+    @c.task(bind=True)
+    def retry_aliased_mod_bound(bound, exc: TransientDeliveryError) -> None:
+        raise bound.retry(exc=exc, max_retries=None)
+  - |
+    def register_local_aliased_mod_bound() -> None:
+        import celery as c
+
+        @c.task(bind=True)
+        def retry_local_aliased_mod_bound(bound, exc: TransientDeliveryError) -> None:
+            raise bound.retry(exc=exc, max_retries=None)
+  - |
+    class CustomRetryTask(celery.Task):
+        def run(self, exc: TransientDeliveryError) -> None:
+            raise self.retry(exc=exc, max_retries=None)

@@ -1,0 +1,202 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-pydantic-adts",
+  "triggers": [
+    {
+      "query": "Build a strict FrozenModel domain schema in Pydantic v2 with deep-validating PersistentMap and PersistentSet fields.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "adts-trig-persistent-containers",
+      "critical": true
+    },
+    {
+      "query": "Replace unsafe model_copy(update=...) calls with an attribute-extracted evolve() method that preserves model_fields_set and aliases.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "adts-trig-evolve-helper",
+      "critical": true
+    },
+    {
+      "query": "How do I combine FailFast and WrapValidator with ValidationInfo.mode so YAML list inputs convert to strict tuples?",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "adts-trig-wrap-failfast"
+    },
+    {
+      "query": "Design a closed discriminated union in Pydantic v2 using callable Discriminator and Tag for untagged JSON payloads.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "adts-trig-callable-discriminator",
+      "critical": true
+    },
+    {
+      "query": "Export deterministic Draft 2020-12 JSON Schema from a module-cached Final TypeAdapter over frozen dataclass unions.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "adts-trig-typeadapter-schema",
+      "critical": true
+    },
+    {
+      "query": "Write a PlainValidator with json_schema_input_type and a PlainSerializer for comma-separated tags on a Pydantic model.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "adts-trig-plain-validator-serializer"
+    },
+    {
+      "query": "Compare FrozenMap backed by MappingProxyType against rpds HashTrieMap PersistentMap for deeply immutable Pydantic v2 domain models.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-frozenmap-vs-persistent",
+      "critical": true
+    },
+    {
+      "query": "Define a recursive finite JsonValue type alias in Pydantic v2 that rejects NaN and infinity floats.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-finite-jsonvalue",
+      "critical": true
+    },
+    {
+      "query": "Fix a PEP 695 discriminated union in Pydantic where a string forward reference raises TypeError at schema build time.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-pep695-union-traps"
+    },
+    {
+      "query": "Inject an allowed policy allowlist purely through ValidationInfo.context inside a Pydantic model_validator without global state.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-validationinfo-context"
+    },
+    {
+      "query": "Stage multi-step Pydantic model inputs on a frozen slotted builder dataclass using dataclasses.replace before calling build().",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-slotted-builder"
+    },
+    {
+      "query": "Should I wrap SQLAlchemy ORM entities or an AsyncSession inside a Pydantic BaseModel with arbitrary_types_allowed=True?",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-antifit-audit"
+    },
+    {
+      "query": "Use StringConstraints and StrictInt with NewType on a FrozenBase YAML payload parser so booleans fail validation.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-stringconstraints-strictint"
+    },
+    {
+      "query": "Why does Pydantic revalidate_instances='always' belong on both FrozenBase and FrozenModel when nesting validated children?",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-revalidate-instances"
+    },
+    {
+      "query": "Prevent custom Pydantic field_validator exceptions from leaking raw secrets through interpolated f-strings in ValidationError messages.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "adts-trig-test-validator-hygiene"
+    },
+    {
+      "query": "Make a generic Protocol attribute covariant for frozen dataclasses using @property instead of a bare field annotation.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "adts-neg-type-protocol-variance",
+      "critical": true
+    },
+    {
+      "query": "Load 12-factor environment variables and /run/secrets files with frozen pydantic-settings and a prefix typo guard.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "adts-neg-config-settings",
+      "critical": true
+    },
+    {
+      "query": "Wire a FastAPI 0.115 async lifespan context manager with Annotated Query DTOs and RFC 9457 ProblemDetails routes.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "adts-neg-fastapi-lifespan",
+      "critical": true
+    },
+    {
+      "query": "Replace Any on a generic runtime type helper with PEP 747 TypeForm and check PEP 675 LiteralString under mypy and basedpyright.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "adts-neg-type-typeform-literalstring",
+      "critical": true
+    },
+    {
+      "query": "Profile Python memory allocations with memray and scalene and benchmark free-threaded 3.14t worker throughput.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "adts-neg-perf-profiling",
+      "critical": true
+    },
+    {
+      "query": "Build a FastAPI pure ASGI middleware with PyJWT verification and httpx ASGITransport integration tests.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "adts-neg-fastapi-asgi-jwt"
+    },
+    {
+      "query": "Combine phantom SessionHandle states with a private _MINT_TOKEN constructor guard so verified tokens cannot be forged.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-type-mint-token",
+      "critical": true
+    },
+    {
+      "query": "Fix a guarded match case branch where assert_never fails exhaustiveness checking in mypy and basedpyright.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-type-guarded-case",
+      "critical": true
+    },
+    {
+      "query": "Customize pydantic-settings five-source precedence across init kwargs, env vars, dotenv, TOML, and bootstrap.py wiring.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-config-sources",
+      "critical": true
+    },
+    {
+      "query": "Register FastAPI route dependencies with Annotated Depends and return HTTP 422 ProblemDetails responses.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-fastapi-routes",
+      "critical": true
+    },
+    {
+      "query": "Compare Python 3.14 InterpreterPoolExecutor against compression.zstd and measure CLI -X importtime startup budgets.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-perf-zstd-importtime",
+      "critical": true
+    },
+    {
+      "query": "Configure uv workspaces with PEP 735 dependency groups and build reproducible wheels with uv_build.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-packaging-uv"
+    },
+    {
+      "query": "Configure structlog stderr pipelines with stdlib ProcessorFormatter and OpenTelemetry W3C traceparent headers.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-observability-otel"
+    },
+    {
+      "query": "Run SQLAlchemy 2.0 async_sessionmaker with FOR UPDATE SKIP LOCKED and zero-downtime Alembic migrations.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-persistence-sqlalchemy"
+    },
+    {
+      "query": "Design a Hypothesis RuleBasedStateMachine with consumes() bundles and mutmut 3.3 mutation testing.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "adts-neg-test-testing-hypothesis"
+    }
+  ]
+}

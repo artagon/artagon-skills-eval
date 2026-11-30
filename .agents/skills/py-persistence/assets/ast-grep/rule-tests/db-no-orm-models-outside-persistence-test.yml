@@ -1,0 +1,29 @@
+id: db-no-orm-models-outside-persistence
+valid:
+  - |
+    class OrderPlaced(FrozenModel):
+        order_id: UUID
+        total: Decimal
+  - |
+    @dataclass(frozen=True, slots=True)
+    class LedgerTransfer:
+        from_account: UUID
+        to_account: UUID
+        amount: Decimal
+  - |
+    class OrderRepoPort(Protocol):
+        async def get(self, order_id: UUID) -> OrderPlaced | None: ...
+  - |
+    class DbSettings(BaseSettings):
+        dsn: SecretStr
+invalid:
+  - |
+    class ApiInlineBase(DeclarativeBase):
+        pass
+  - |
+    class LeakedOrderRow(Base):
+        __tablename__ = "orders"
+        id: Mapped[UUID] = mapped_column(primary_key=True)
+  - |
+    class TimestampMixin:
+        created_at: Mapped[datetime] = mapped_column(nullable=False)

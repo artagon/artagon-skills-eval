@@ -1,0 +1,30 @@
+id: perf-no-readlines-in-loop
+valid:
+  - |
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            process_line(line)
+  - |
+    with path.open("r", encoding="utf-8") as fh:
+        rows = tuple(line.rstrip("\n") for line in fh if line.strip())
+  - |
+    raw_banner = path.read_text(encoding="utf-8")
+    preview = fh.readlines(256)
+invalid:
+  - |
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh.readlines():
+            process_line(line)
+  - |
+    for line in path.read_text(encoding="utf-8").splitlines():
+        process_line(line)
+  - |
+    with path.open("r", encoding="utf-8") as fh:
+        cleaned = [line.strip() for line in fh.readlines() if line.strip()]
+  - |
+    records = tuple(parse_row(row) for row in stream.read().splitlines())
+  - |
+    for line in stream.read().splitlines():
+        process_line(line)
+  - |
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]

@@ -1,0 +1,203 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-type-design",
+  "triggers": [
+    {
+      "query": "Make a generic Protocol attribute covariant for frozen dataclasses using @property instead of a bare field annotation.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "types-trig-protocol-variance",
+      "critical": true
+    },
+    {
+      "query": "Write a PEP 742 TypeIs narrowing predicate that passes mypy --strict and basedpyright strict with zero ignore comments.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "types-trig-typeis-zero-ignore",
+      "critical": true
+    },
+    {
+      "query": "Annotate a decorator with PEP 695 ParamSpec and Concatenate to inject a leading tenant parameter cleanly.",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "types-trig-paramspec-concatenate"
+    },
+    {
+      "query": "Replace Any on a generic runtime type helper with PEP 747 TypeForm and check PEP 675 LiteralString under mypy and basedpyright.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "types-trig-typeform-literalstring",
+      "critical": true
+    },
+    {
+      "query": "Type a thin Python wrapper's **kwargs statically with PEP 692 Unpack[TypedDict] and PEP 705 ReadOnly keys.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "types-trig-unpack-readonly",
+      "critical": true
+    },
+    {
+      "query": "Explain why @runtime_checkable Protocols are unsafe for async/sync contracts and when to use static Protocols instead.",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "types-trig-ban-runtime-checkable"
+    },
+    {
+      "query": "Combine phantom SessionHandle states with a private _MINT_TOKEN constructor guard so verified tokens cannot be forged.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-mint-token",
+      "critical": true
+    },
+    {
+      "query": "Fix a guarded match case branch where assert_never fails exhaustiveness checking in mypy and basedpyright.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-guarded-case",
+      "critical": true
+    },
+    {
+      "query": "Inspect deferred runtime annotations safely with annotationlib and decide when to drop from __future__ import annotations.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-annotationlib",
+      "critical": true
+    },
+    {
+      "query": "Write variadic tuple helpers using TypeVarTuple [*Ts] static generics without falling back to Any.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-typevartuple"
+    },
+    {
+      "query": "Verify inferred @overload return types with typing.assert_type without triggering basedpyright reportUnusedCallResult.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-assert-type-overload"
+    },
+    {
+      "query": "Why does closed=True on TypedDict break dual mypy and basedpyright static type gates compared to ReadOnly keys?",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-pep728-caveat"
+    },
+    {
+      "query": "Build a nominal NewType smart constructor with a bool-as-int guard and @override static method checks.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-newtype-override"
+    },
+    {
+      "query": "Compare mypy and basedpyright strict feature parity against advisory ty and pyrefly checkers.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-checker-parity"
+    },
+    {
+      "query": "Annotate a @contextmanager with Generator[T, None, None] versus generic TypeVar parameter defaults across type checkers.",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "types-trig-test-pep696-generator"
+    },
+    {
+      "query": "Build a strict FrozenModel domain schema in Pydantic v2 with deep-validating PersistentMap and PersistentSet fields.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "types-neg-adts-persistent",
+      "critical": true
+    },
+    {
+      "query": "Split an invoicing service into pure Functional Core calculators, narrow Effect interfaces, explicit AppContext injection, and structural fakes.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "types-neg-arch-fcis-fakes",
+      "critical": true
+    },
+    {
+      "query": "Split a complex 400-line Python module using literal-subset match helpers, vulture dead-code sweeps, and ast-grep codemods.",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "types-neg-craft-refactor",
+      "critical": true
+    },
+    {
+      "query": "Design a closed discriminated union in Pydantic v2 using callable Discriminator and Tag for untagged JSON payloads.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "types-neg-adts-discriminator",
+      "critical": true
+    },
+    {
+      "query": "Add a lazy Tier-3 pluggy hookspec and entry_points loader backed by MappingProxyType without slowing CLI --help startup.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "types-neg-arch-pluggy",
+      "critical": true
+    },
+    {
+      "query": "Upgrade a legacy Python 3.10 codebase to 3.14 using itertools.batched, Path.walk, copy.replace, and PEP 765 finally cleanup.",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "types-neg-craft-upgrades"
+    },
+    {
+      "query": "Compare FrozenMap backed by MappingProxyType against rpds HashTrieMap PersistentMap for deeply immutable Pydantic v2 domain models.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-adts-frozenmap",
+      "critical": true
+    },
+    {
+      "query": "Define a recursive finite JsonValue type alias in Pydantic v2 that rejects NaN and infinity floats.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-adts-jsonvalue",
+      "critical": true
+    },
+    {
+      "query": "Plan the six import-linter architectural contracts separating cli, shell, ports, domain, and stdlib-only shims.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-arch-six-contracts",
+      "critical": true
+    },
+    {
+      "query": "Scope ambient request correlation IDs with ContextVar try/finally reset tokens without hiding AppContext dependencies.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-arch-contextvar",
+      "critical": true
+    },
+    {
+      "query": "Eliminate boolean blindness and mutable module globals during a multi-module refactoring with Hypothesis differential oracles.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-craft-extraction",
+      "critical": true
+    },
+    {
+      "query": "Write the canonical pyproject.toml blocks for ruff, mypy, basedpyright, import-linter, and prek git hooks.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-quality-gates"
+    },
+    {
+      "query": "Sanitize Pydantic ValidationError locations with public_validation_errors so dynamic dict keys never leak.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-errors-projection"
+    },
+    {
+      "query": "Coordinate concurrent asyncio.TaskGroup workers with BoundedSemaphore bulkheads and a pure CircuitBreaker state machine.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-concurrency-taskgroup"
+    },
+    {
+      "query": "Audit this git pull request diff for severity-ranked findings without modifying files or running pytest.",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "types-neg-test-review-diff"
+    }
+  ]
+}

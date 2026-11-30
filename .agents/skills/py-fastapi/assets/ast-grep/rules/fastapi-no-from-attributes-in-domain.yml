@@ -1,0 +1,64 @@
+id: fastapi-no-from-attributes-in-domain
+language: Python
+severity: error
+message: "Keep from_attributes=True out of pure domain ADTs, and never combine strict=True with from_attributes=True in ConfigDict."
+note: "Domain ADTs must stay ORM-agnostic; at adapter seams, ConfigDict(from_attributes=True, strict=True) runs in Python mode and rejects valid ORM str->UUID/StrEnum and list->tuple conversions."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - all:
+        - pattern: ConfigDict($$$ARGS)
+        - has:
+            field: arguments
+            has:
+              stopBy: neighbor
+              kind: keyword_argument
+              all:
+                - has:
+                    field: name
+                    regex: '^from_attributes$'
+                - has:
+                    field: value
+                    regex: '^True$'
+        - has:
+            field: arguments
+            has:
+              stopBy: neighbor
+              kind: keyword_argument
+              all:
+                - has:
+                    field: name
+                    regex: '^strict$'
+                - has:
+                    field: value
+                    regex: '^True$'
+    - all:
+        - pattern: ConfigDict($$$ARGS)
+        - has:
+            field: arguments
+            has:
+              stopBy: neighbor
+              kind: keyword_argument
+              all:
+                - has:
+                    field: name
+                    regex: '^from_attributes$'
+                - has:
+                    field: value
+                    regex: '^True$'
+        - inside:
+            stopBy:
+              kind: class_definition
+            kind: class_definition
+            has:
+              field: superclasses
+              has:
+                stopBy: end
+                kind: identifier
+                regex: '^(FrozenModel|FrozenBase|DomainModel|DomainCommand)$'

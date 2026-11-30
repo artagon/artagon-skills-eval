@@ -1,0 +1,193 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-testing",
+  "triggers": [
+    {
+      "query": "Write Hypothesis composite strategies and a RuleBasedStateMachine for our Python token ledger",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "test-trigger-train"
+    },
+    {
+      "query": "How do I type a Python pytest yield fixture with try finally teardown and tuple parametrize?",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "test-trigger-train"
+    },
+    {
+      "query": "Replace unspecced AsyncMock tests with a structural Protocol fake and shared Port Contract Suite",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "test-trigger-train"
+    },
+    {
+      "query": "Add a pytest StashKey plugin for fail-on-skip with non-vacuous ExitCode tests",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "test-trigger-val"
+    },
+    {
+      "query": "Write Draft 2020-12 JSON Schema validation and serialization parity tests for Pydantic models",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "test-trigger-val"
+    },
+    {
+      "query": "Build a batched mypy and basedpyright negative typing pytest marker checking exact error lines",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "test-trigger-val"
+    },
+    {
+      "query": "Help me write mutmut mutation tests and pytest-cov branch assertions for Python pricing logic",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Write deterministic async pytest tests using asyncio Event and Barrier without wall-clock sleeps",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Create Hypothesis canary redaction property tests proving secrets never leak across truncation clips",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Add a Hypothesis differential oracle test verifying our extracted pure function matches legacy output",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "How do I register Hypothesis dev ci thorough profiles without overriding CLI hypothesis-profile?",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Write free-threaded 3.14t ThreadPoolExecutor Barrier contention tests for immutable snapshots",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Strengthen weak pytest assertions and eliminate surviving relational boundary mutants in domain tests",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Write positive typing assert_type checks and symlink O_NOFOLLOW adversarial tmp_path tests",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Fix pytest conftest wasxfail handling and subprocess KeyboardInterrupt exit code 2 tests",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Configure pyproject.toml ruff, mypy strict, and basedpyright settings for a Python monorepo",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "test-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "Review this pull request diff and deliver a severity-ranked merge verdict",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "test-trigger-train",
+      "critical": true
+    },
+    {
+      "query": "Refactor this 450-line legacy Python module into small pure functions with lower cyclomatic complexity",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "test-trigger-train"
+    },
+    {
+      "query": "Set up prek local pre-commit hooks and a GitHub Actions 3.14t matrix for Python",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "test-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Audit our current git branch diff for security and architectural regressions before opening a PR",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "test-trigger-val",
+      "critical": true
+    },
+    {
+      "query": "Eliminate dead code with vulture and modernize Python 3.12 match statements across src/",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "test-trigger-val"
+    },
+    {
+      "query": "Write a six-contract import-linter section in pyproject.toml enforcing hexagonal layer boundaries",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Install a check-only Claude Code Stop hook script with a 180 second timeout and scoped permissions",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Add a workspace-safe radon cyclomatic complexity wrapper and advisory ty config to pyproject.toml",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Run a full read-only repository review of our Python codebase and rank findings by severity",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test",
+      "critical": true
+    },
+    {
+      "query": "Inspect the staged git diff in our FastAPI service and flag blocking defects",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Split a complex 18-branch match dispatcher into literal-subset helpers under McCabe complexity 8",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Replace mutable default arguments and legacy Optional annotations in src/billing/calculator.py",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Publish a Python wheel to PyPI with OIDC Trusted Publishers and PEP 740 attestations",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    },
+    {
+      "query": "Design a Typer CLI emitting pipe-safe NDJSON on stdout and Rich errors on stderr",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "test-trigger-test"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+id: conc-no-unmanaged-open
+snapshots:
+  "inline_text = Path(\"leak.txt\").open(\"r\", encoding=\"utf-8\").read()\n":
+    labels:
+    - source: Path("leak.txt").open("r", encoding="utf-8")
+      style: primary
+      start: 14
+      end: 58
+  "leaked_fh = open(\"leak.txt\", encoding=\"utf-8\")\n":
+    labels:
+    - source: open("leak.txt", encoding="utf-8")
+      style: primary
+      start: 12
+      end: 46
+  "leaked_io = io.open(\"leak.txt\", encoding=\"utf-8\")\n":
+    labels:
+    - source: io.open("leak.txt", encoding="utf-8")
+      style: primary
+      start: 12
+      end: 49
+  "with consume_handle(pathlib.Path(\"leak.json\").open(\"r\", encoding=\"utf-8\")) as parsed:\n    pass\n":
+    labels:
+    - source: pathlib.Path("leak.json").open("r", encoding="utf-8")
+      style: primary
+      start: 20
+      end: 73

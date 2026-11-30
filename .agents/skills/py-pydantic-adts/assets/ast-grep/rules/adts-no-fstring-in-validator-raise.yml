@@ -1,0 +1,26 @@
+id: adts-no-fstring-in-validator-raise
+language: Python
+severity: warning
+message: "Do not interpolate raw input values via f-strings in Pydantic validator exceptions; raise static reason codes instead."
+note: "ValidationError err['msg'] survives exc.json(include_url=False, include_input=False, include_context=False) and leaks rejected inputs."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: raise_statement
+  has:
+    kind: interpolation
+    stopBy: end
+  inside:
+    kind: decorated_definition
+    has:
+      kind: decorator
+      any:
+        - pattern: "@field_validator($$$)"
+        - pattern: "@model_validator($$$)"
+        - pattern: "@pydantic.field_validator($$$)"
+        - pattern: "@pydantic.model_validator($$$)"
+    stopBy:
+      kind: decorated_definition

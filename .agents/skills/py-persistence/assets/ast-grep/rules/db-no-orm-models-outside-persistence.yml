@@ -1,0 +1,44 @@
+id: db-no-orm-models-outside-persistence
+language: Python
+severity: error
+message: "Define SQLAlchemy DeclarativeBase ORM models strictly inside persistence/, alembic/, or migrations/ modules; map rows to pure frozen ADTs before crossing repository boundaries."
+note: "Leaking DeclarativeBase subclasses, __tablename__ mappings, or mapped_column() definitions into domain/, ports/, cli/, or api/ couples pure business logic and HTTP schemas to mutable ORM session state."
+files:
+  - "**/*.py"
+ignores:
+  - "**/persistence/**"
+  - "**/alembic/**"
+  - "**/migrations/**"
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: class_definition
+  any:
+    - has:
+        field: superclasses
+        has:
+          stopBy: end
+          kind: identifier
+          regex: '^DeclarativeBase$'
+    - has:
+        field: body
+        has:
+          stopBy: neighbor
+          kind: expression_statement
+          has:
+            stopBy: neighbor
+            kind: assignment
+            has:
+              field: left
+              regex: '^__tablename__$'
+    - has:
+        field: body
+        has:
+          stopBy:
+            kind: class_definition
+          kind: call
+          has:
+            field: function
+            regex: '^(?:orm\.)?mapped_column$'

@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-evaluation-suite",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up a parallel `dspy.Evaluate` benchmark harness in DSPy 3.5.0 that runs over a 200-example `devset`, exports per-example results to JSON, and writes a CI pytest gate with an isolated DSPy cache directory.",
+      "expected_output": "An `evaluator = dspy.Evaluate(devset=devset, metric=metric, num_threads=8, display_progress=True, save_as_json='eval_results.json')` harness extracting `result = evaluator(program); score = result.score` (already a 0–100 percentage, never multiplied by 100 again) plus `result.results`, paired with a pytest fixture setting `DSPY_CACHEDIR` to `tmp_path`.",
+      "files": [],
+      "expectations": [
+        "Configures `dspy.Evaluate` with `devset`, `metric`, `num_threads`, and `save_as_json`",
+        "Reads `result.score` from the returned `EvaluationResult` and treats it as a 0–100 percentage rather than multiplying by 100 a second time",
+        "Shows inspecting per-example `(example, prediction, score)` entries via `result.results` for failure slicing",
+        "Includes a pytest regression test that isolates `DSPY_CACHEDIR` (e.g., via `monkeypatch.setenv('DSPY_CACHEDIR', str(tmp_path))`) and asserts `result.score >= threshold`"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Design two DSPy 3.5.0 metrics for a grounded QA system: (1) a weighted multi-axis metric combining `SemanticF1` correctness, citation grounding, and conciseness for `Evaluate`/`MIPROv2`, and (2) a GEPA-compatible 5-argument metric that never crashes threaded `dspy.Evaluate`.",
+      "expected_output": "A `float`/`bool`-returning weighted composite metric `(example, pred, trace=None)` (returning `bool` when `trace is not None` during bootstrapping if desired, and `0.0–1.0` float otherwise) plus a 5-argument `(gold, pred, trace=None, pred_name=None, pred_trace=None)` metric returning `ScoreWithFeedback(score=..., feedback=...)` from `dspy.teleprompt.gepa.gepa_utils` (or `dspy.Prediction(score=..., feedback=...)`) instead of bare `dict` or `(score, feedback)` tuples that break threaded `Evaluate`.",
+      "files": [],
+      "expectations": [
+        "Combines `dspy.evaluate.SemanticF1` (or `answer_exact_match`) with grounding and conciseness weights into a bounded `0.0`–`1.0` float score",
+        "Handles `trace is not None` cleanly so the same metric works both in `dspy.Evaluate` and during trace bootstrapping",
+        "Defines the GEPA metric with the 5-parameter signature `(gold, pred, trace=None, pred_name=None, pred_trace=None)` returning `ScoreWithFeedback` (or `dspy.Prediction(score=..., feedback=...)`)",
+        "Explicitly warns NOT to return bare Python `dict`s or `(float, str)` tuples from a DSPy metric passed to `dspy.Evaluate`"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Write an LLM-as-judge faithfulness metric in DSPy 3.5.0 using a structured `dspy.Signature` so judge calls use a pinned referee LM even when the student program runs on a small model.",
+      "expected_output": "A dedicated judge `dspy.Signature` with typed `bool`/`Literal` or bounded numeric fields wrapped in `dspy.ChainOfThought` or `dspy.Predict` inside `with dspy.context(lm=judge_lm):`, returning a clean `0.0–1.0` float even if student predictions have empty fields.",
+      "files": [],
+      "expectations": [
+        "Defines a structured judge `dspy.Signature` assessing faithfulness of `answer` against `context`",
+        "Wraps judge invocation inside `with dspy.context(lm=judge_lm):` so evaluation always uses the pinned judge LM rather than the student's LM",
+        "Guards against missing or empty prediction attributes by returning `0.0` instead of raising `AttributeError`",
+        "Normalizes the judge output into a deterministic `bool` or `0.0`–`1.0` `float`"
+      ]
+    }
+  ]
+}

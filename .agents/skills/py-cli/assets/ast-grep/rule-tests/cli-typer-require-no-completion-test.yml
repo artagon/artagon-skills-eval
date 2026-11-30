@@ -1,0 +1,17 @@
+id: cli-typer-require-no-completion
+valid:
+  - |
+    app = typer.Typer(name="mytool", add_completion=False, no_args_is_help=True)
+  - |
+    sub_app = Typer(help="Subcommands", add_completion=False)
+  - |
+    other = SomeBuilder(name="demo")
+invalid:
+  - |
+    app = typer.Typer()
+  - |
+    app = typer.Typer(name="mytool", no_args_is_help=True)
+  - |
+    app = Typer(name="mytool", add_completion=True)
+  - |
+    app = typer.Typer(help=build_help(add_completion=False))

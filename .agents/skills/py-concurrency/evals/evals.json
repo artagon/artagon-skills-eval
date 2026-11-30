@@ -1,0 +1,62 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-concurrency",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "conc-beh-taskgroup-aclosing",
+      "critical": true,
+      "prompt": "Refactor an async Python fetcher that uses `asyncio.gather(..., return_exceptions=True)`, `asyncio.wait_for(...)`, and an early-breaking `async for` over an async generator so it enforces bounded concurrency, collects expected upstream errors per item without leaking tasks, and closes the stream deterministically.",
+      "expected_output": "Replaces `asyncio.gather` and `asyncio.wait_for` with `asyncio.TaskGroup`, `BoundedSemaphore`, and an outer `asyncio.timeout(...)` catching `TimeoutError` outside the `async with` block, wraps per-item expected `Exception` failures into a typed result record while preserving `CancelledError` (`BaseException`) propagation, and wraps the async generator iteration in `contextlib.aclosing(...)`.",
+      "files": [],
+      "expectations": [
+        "Replaces `asyncio.gather` and `asyncio.wait_for` with `asyncio.TaskGroup` and `asyncio.timeout(...)` with `TimeoutError` caught outside the `async with` block",
+        "Bounds in-flight work with `asyncio.BoundedSemaphore` (or `anyio.CapacityLimiter`) and catches only expected `Exception` subclasses per item so `CancelledError` still cancels siblings",
+        "Wraps the early-breaking `async for` loop in `contextlib.aclosing(...)` so generator cleanup runs deterministically instead of waiting for garbage collection"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "conc-beh-queue-shutdown-anyio",
+      "critical": false,
+      "prompt": "Design two bounded producer-consumer pipelines in Python: one targeting Python 3.13+ stdlib `asyncio.Queue` without sentinel counting, and one targeting backend-agnostic `anyio` memory streams, explaining why default stream buffer sizes differ between the two.",
+      "expected_output": "Uses `asyncio.Queue(maxsize=...)` with Python 3.13+ `queue.shutdown()` (and `queue.shutdown(immediate=True)` on abort) catching `asyncio.QueueShutDown`, pairs `anyio.create_task_group()` with `anyio.create_memory_object_stream[T]` closed via `async with`, and explicitly contrasts `asyncio.Queue()` (`0` = unbounded, forbidden) against `anyio.create_memory_object_stream()` (`0` = synchronous rendezvous backpressure, `math.inf` = unbounded, forbidden).",
+      "files": [],
+      "expectations": [
+        "Uses a positive `maxsize` on `asyncio.Queue` with Python 3.13+ `queue.shutdown()` / `queue.shutdown(immediate=True)` and handles `asyncio.QueueShutDown`",
+        "Uses typed `anyio.create_memory_object_stream` with deterministic `async with` sender/receiver clone closure",
+        "Explains accurately that `asyncio.Queue(0)` is unbounded whereas `anyio.create_memory_object_stream(0)` (or omitted) is valid rendezvous backpressure and `math.inf` is unbounded"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "conc-beh-retry-after-circuit-breaker",
+      "critical": true,
+      "prompt": "Wrap an async `httpx` payment `POST` adapter with single-layer jittered retries (`stamina` or `tenacity`), `Retry-After` header handling under a 10-second SLA deadline, and an algebraic circuit breaker that prevents a `HALF_OPEN` recovery stampede.",
+      "expected_output": "Requires a non-empty `Idempotency-Key` header before retrying `POST`, retries only allowlisted transport errors and HTTP `{429, 502, 503, 504}` with per-attempt and outer `asyncio.timeout(10.0)` deadlines, aborts fast when `Retry-After` exceeds remaining SLA budget, and models `ClosedCircuit | OpenCircuit | HalfOpenCircuit` as frozen slotted ADTs with a single-flight `HALF_OPEN` probe lease that releases on `CancelledError`.",
+      "files": [],
+      "expectations": [
+        "Requires an `Idempotency-Key` header before retrying mutating `POST` requests and disables duplicate inner transport retries",
+        "Parses HTTP `Retry-After` and fails fast when the requested wait exceeds the remaining outer `asyncio.timeout` budget",
+        "Models circuit state as pure frozen `ClosedCircuit | OpenCircuit | HalfOpenCircuit` ADTs with a single-flight `HALF_OPEN` probe guard that never swallows `BaseException`"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "conc-beh-exitstack-pop-all",
+      "critical": true,
+      "prompt": "Implement an async multi-shard cluster manager in Python 3.12+ that dynamically opens `N` async shard connections on startup, rolls back already-opened connections in LIFO order if shard `K` fails to connect, and fans out concurrent health probes once active.",
+      "expected_output": "Implements `__aenter__ -> Self` and `__aexit__ -> None` (not `bool`), acquires dynamic shard contexts on a temporary `AsyncExitStack` and transfers ownership via `temp_stack.pop_all()` on the final line of `__aenter__`, and fans out health checks concurrently inside an `asyncio.TaskGroup` bounded by `asyncio.timeout(...)`.",
+      "files": [],
+      "expectations": [
+        "Annotates `__aenter__ -> Self` and `__aexit__ -> None` (and uses `Generator[T, None, None]` / `AsyncGenerator[T, None]` if helper context managers are written)",
+        "Acquires dynamic shard sessions on a temporary `AsyncExitStack` and calls `pop_all()` only after all shards succeed so partial startup unwinds in LIFO order",
+        "Executes shard health queries concurrently via `asyncio.TaskGroup` under `asyncio.timeout(...)` rather than sequential `await` loops"
+      ]
+    }
+  ]
+}

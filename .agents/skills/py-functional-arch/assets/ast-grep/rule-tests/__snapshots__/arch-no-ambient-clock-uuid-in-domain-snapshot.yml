@@ -1,0 +1,38 @@
+id: arch-no-ambient-clock-uuid-in-domain
+snapshots:
+  "cwd = Path.cwd()\n":
+    labels:
+    - source: Path.cwd()
+      style: primary
+      start: 6
+      end: 16
+    - source: Path.cwd
+      style: secondary
+      start: 6
+      end: 14
+  "new_id = uuid4()\n":
+    labels:
+    - source: uuid4()
+      style: primary
+      start: 9
+      end: 16
+    - source: uuid4
+      style: secondary
+      start: 9
+      end: 14
+  "now = datetime.now(UTC)\n":
+    labels:
+    - source: datetime.now(UTC)
+      style: primary
+      start: 6
+      end: 23
+    - source: datetime.now
+      style: secondary
+      start: 6
+      end: 18
+  "region = os.environ.get(\"AWS_REGION\")\n":
+    labels:
+    - source: os.environ
+      style: primary
+      start: 9
+      end: 19

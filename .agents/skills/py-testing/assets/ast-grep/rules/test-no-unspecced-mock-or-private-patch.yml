@@ -1,0 +1,57 @@
+id: test-no-unspecced-mock-or-private-patch
+language: Python
+severity: warning
+message: "Prefer structural Protocol fakes; when mocking external boundaries, require spec=/spec_set=/autospec=True and never patch private _attributes."
+note: "Unspecced Mock/AsyncMock/patch objects return Any and silently mask misspelled methods or drifted signatures."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - any:
+        - pattern: Mock($$$)
+        - pattern: MagicMock($$$)
+        - pattern: AsyncMock($$$)
+        - pattern: $MOD.Mock($$$)
+        - pattern: $MOD.MagicMock($$$)
+        - pattern: $MOD.AsyncMock($$$)
+      not:
+        has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            stopBy: neighbor
+            has:
+              field: name
+              regex: '^(?:spec|spec_set|wraps)$'
+    - any:
+        - pattern: patch($$$)
+        - pattern: $MOD.patch($$$)
+      not:
+        has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            stopBy: neighbor
+            any:
+              - all:
+                  - has:
+                      field: name
+                      regex: '^autospec$'
+                  - has:
+                      field: value
+                      regex: '^True$'
+              - has:
+                  field: name
+                  regex: '^(?:spec|spec_set|new|new_callable|wraps)$'
+    - any:
+        - pattern: patch.object($$$)
+        - pattern: $MOD.patch.object($$$)
+      has:
+        field: arguments
+        has:
+          kind: string
+          stopBy: neighbor
+          regex: '^["'']_[a-zA-Z0-9]'

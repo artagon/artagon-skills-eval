@@ -1,0 +1,30 @@
+id: db-no-psycopg2-legacy-driver
+language: Python
+severity: error
+message: "Do not use legacy psycopg2 imports or postgresql+psycopg2:// URLs; migrate to psycopg 3 (psycopg / psycopg_pool) or asyncpg."
+note: "psycopg2 lacks native asyncio support, server-side binding defaults, and modern psycopg_pool.AsyncConnectionPool lifecycle guarantees. Use postgresql+psycopg:// or postgresql+asyncpg://."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: '^psycopg2(?:\.|$)'
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: '^psycopg2(?:\.|$)'
+    - all:
+        - kind: string
+          regex: 'postgres(?:ql)?\+psycopg2:'
+        - not:
+            inside:
+              stopBy: end
+              kind: interpolation

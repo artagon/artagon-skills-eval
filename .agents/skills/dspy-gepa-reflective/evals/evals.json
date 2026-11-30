@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-gepa-reflective",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Optimize a multi-tool `dspy.ReAct` customer-support agent in DSPy 3.5.0 using `dspy.GEPA`. Show the exact 5-argument feedback metric, constructor budget rules, and `compile` call with separate validation data.",
+      "expected_output": "A DSPy 3.5.0 `dspy.GEPA` pipeline defining `metric(gold, pred, trace=None, pred_name=None, pred_trace=None)` returning `ScoreWithFeedback(score=..., feedback=...)` (with actionable diagnostic text and optional `objective_scores`), constructing `dspy.GEPA(metric=metric, auto='light', reflection_lm=strong_lm, track_stats=True)` (setting `reflection_lm` on the constructor and specifying at most ONE of `auto`, `max_full_evals`, or `max_metric_calls`), and calling `gepa.compile(student, trainset=trainset, valset=valset)` while keeping a separate held-out `devset`/`testset`.",
+      "files": [],
+      "expectations": [
+        "Defines the 5-argument GEPA metric `(gold, pred, trace=None, pred_name=None, pred_trace=None)` returning `ScoreWithFeedback(score=..., feedback=...)` (or `dspy.Prediction(score=..., feedback=...)`) with specific failure diagnostics",
+        "Passes a strong `reflection_lm` on the `dspy.GEPA(...)` constructor rather than `compile(...)`",
+        "Configures exactly ONE budget knob (`auto` OR `max_full_evals` OR `max_metric_calls`, never mixing them)",
+        "Passes a dedicated `valset` to `gepa.compile(student, trainset=trainset, valset=valset)` distinct from the final evaluation test split"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "After running `dspy.GEPA` in DSPy 3.5.0, a teammate tried to read `compiled.pareto_front_` and got `AttributeError`. Show how to enable stats tracking and inspect the Pareto candidates and aggregate validation scores accurately.",
+      "expected_output": "Enable `track_stats=True` on `dspy.GEPA(..., track_stats=True)` and inspect `compiled.detailed_results` (such as `detailed_results.val_aggregate_scores`, `detailed_results.val_aggregate_subscores`, `detailed_results.per_val_instance_best_candidates`, and `detailed_results.candidates`), explaining that DSPy 3.5.0 does NOT expose a `pareto_front_` attribute.",
+      "files": [],
+      "expectations": [
+        "Explains that `compiled.pareto_front_` does not exist in DSPy 3.5.0",
+        "Sets `track_stats=True` in the `dspy.GEPA(...)` constructor so optimization telemetry is attached to the compiled program",
+        "Reads `compiled.detailed_results` (including `val_aggregate_scores`, `per_val_instance_best_candidates`, and `candidates`) to inspect Pareto-optimal candidates",
+        "Evaluates the selected compiled module on a held-out test set using `dspy.Evaluate` and logs `.score` as a 0–100 percentage"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "We want to wrap our local `claude` CLI as a custom `reflection_lm` engine for `dspy.GEPA`. What security flags are mandatory so prompt text reflected from untrusted model traces cannot execute tools or shell commands on the developer workstation?",
+      "expected_output": "A hardened CLI custom engine implementing `dspy.clients.engines.base.Engine` (`complete(Request) -> Response`) invoking `claude` in non-interactive print mode with prompt passed on stdin (never argv), tools disabled (`--tools \"\"`), metered API key env vars scrubbed, strict non-interactive permission mode (`--permission-mode dontAsk`), and NEVER passing `--dangerously-skip-permissions` or shell interpolation.",
+      "files": [],
+      "expectations": [
+        "Passes arguments as a list argv (`subprocess.run([...], shell=False)`) and sends the prompt via stdin (`input=prompt`), never shell string interpolation or positional argv",
+        "Explicitly disables CLI tool execution (`--tools \"\"`), scrubs metered billing env vars, and sets non-interactive permission denial (`--permission-mode dontAsk`)",
+        "Explicitly forbids `--dangerously-skip-permissions` or unrestricted tool access when reflecting over untrusted model outputs",
+        "Wraps the CLI engine in `dspy.LM('custom/claude-cli', engine=...)` and passes it as `reflection_lm` to `dspy.GEPA(...)`"
+      ]
+    }
+  ]
+}

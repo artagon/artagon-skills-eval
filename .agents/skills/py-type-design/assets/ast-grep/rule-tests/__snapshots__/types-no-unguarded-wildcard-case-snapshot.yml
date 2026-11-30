@@ -1,0 +1,38 @@
+id: types-no-unguarded-wildcard-case
+snapshots:
+  "def bad_event(event: Event) -> None:\n    match event:\n        case Created():\n            return None\n        case _:\n            return None\n":
+    labels:
+    - source: |-
+        case _:
+                    return None
+      style: primary
+      start: 110
+      end: 141
+    - source: _
+      style: secondary
+      start: 115
+      end: 116
+  "def bad_policy(policy: Policy) -> str:\n    match policy:\n        case ReadOnly():\n            return \"ro\"\n        case _:\n            return \"other\"\n":
+    labels:
+    - source: |-
+        case _:
+                    return "other"
+      style: primary
+      start: 114
+      end: 148
+    - source: _
+      style: secondary
+      start: 119
+      end: 120
+  "def bad_status(status: Status) -> int:\n    match status:\n        case Status.OK:\n            return 0\n        case _:\n            raise ValueError(\"unknown\")\n":
+    labels:
+    - source: |-
+        case _:
+                    raise ValueError("unknown")
+      style: primary
+      start: 110
+      end: 157
+    - source: _
+      style: secondary
+      start: 115
+      end: 116

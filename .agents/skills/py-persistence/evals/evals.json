@@ -1,0 +1,62 @@
+{
+  "skill_name": "py-persistence",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "db-sqlalchemy2-uow-mappers-and-uuidv7",
+      "critical": true,
+      "prompt": "Design a SQLAlchemy 2.0 persistence adapter in `src/app/shell/persistence/` for `Order` and `OrderLine` aggregates with monetary amounts, eager collection loading, an explicit async Unit of Work, and primary keys targeting Python 3.12 on PostgreSQL 17 today while documenting the upgrade path to Python 3.14 and PostgreSQL 18.",
+      "expected_output": "Defines `DeclarativeBase` with `type_annotation_map` (`Decimal -> Numeric(19, 4)`, `datetime -> DateTime(timezone=True)`), `Mapped`/`mapped_column`, and `relationship(..., lazy='raise')` loaded via `selectinload`, configures `async_sessionmaker(engine, expire_on_commit=False, autoflush=False)` inside `AsyncUnitOfWorkPort` with pure `_to_domain()` mappers, uses `Identity(always=True)` for integer keys, and labels `uuid.uuid7()` accurately as Python `3.14+` stdlib and SQL `uuidv7()` as PostgreSQL `18+` (requiring app-side `uuid_utils`/`uuid6` on Python `3.12` + PostgreSQL `17` where `gen_random_uuid()` is UUIDv4 only).",
+      "files": [],
+      "expectations": [
+        "Confines `DeclarativeBase` models to `shell/persistence/` using `type_annotation_map` (`Decimal` -> `Numeric(19, 4)`, zero `float`), `Mapped[T]`/`mapped_column()`, and `relationship(..., lazy='raise')` paired with `selectinload`",
+        "Configures `async_sessionmaker(engine, expire_on_commit=False, autoflush=False)` behind an explicit `AsyncUnitOfWorkPort` and maps ORM rows to frozen domain ADTs via pure `_to_domain()` helpers before returning",
+        "Labels stdlib `uuid.uuid7()` as Python `3.14+` and server-side SQL `uuidv7()` as PostgreSQL `18+`, prescribing app-minted UUIDv7 (`uuid-utils`/`uuid6`) for Python `3.12` on PostgreSQL `17` alongside `GENERATED ALWAYS AS IDENTITY` (`Identity(always=True)`)"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "db-deadlock-free-locking-rls-and-savepoints",
+      "critical": true,
+      "prompt": "Fix three persistence bugs in our PostgreSQL 16 ledger service behind PgBouncer `pool_mode = transaction`: concurrent `transfer(from_id, to_id, amount)` calls deadlock, tenant isolation runs `SET app.tenant_id = ...` on pooled connections with `md5` auth, and an `asyncpg` helper executes raw `await conn.execute('SAVEPOINT sp1')` and validates `JSONB` metadata with `assert isinstance(meta.get('limit'), int)`.",
+      "expected_output": "Fixes transfer deadlocks by setting `SET LOCAL lock_timeout = '2s'` and locking `sorted((from_id, to_id))` in one `ORDER BY id FOR UPDATE` query with `Decimal`, switches tenant binding to transaction-scoped `SELECT set_config('app.tenant_id', $1, true)` (`SET LOCAL`) with `ENABLE`/`FORCE ROW LEVEL SECURITY` and `scram-sha-256` PgBouncer auth (`statement_cache_size=0` / `prepare_threshold=None`), replaces raw `SAVEPOINT` SQL with nested `async with conn.transaction():`, and replaces `assert isinstance` with a frozen Pydantic v2 model using `StrictInt`.",
+      "files": [],
+      "expectations": [
+        "Eliminates AB/BA transfer deadlocks by sorting distinct account IDs ascending in a single `SELECT ... ORDER BY id FOR UPDATE` query under `SET LOCAL lock_timeout`",
+        "Replaces session-scoped `SET` and `md5` auth with transaction-local `set_config('app.tenant_id', ..., true)` (`SET LOCAL`), `ENABLE` + `FORCE ROW LEVEL SECURITY`, and PgBouncer `scram-sha-256` transaction-pooling settings",
+        "Replaces raw `conn.execute('SAVEPOINT ...')` with native nested `async with conn.transaction():` in `asyncpg` and replaces `assert isinstance` JSONB checks with a frozen Pydantic v2 model (`StrictInt`)"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "db-alembic-zero-downtime-and-stairway",
+      "critical": true,
+      "prompt": "Write a zero-downtime Alembic migration plan for a 20M-row PostgreSQL `orders` table that makes nullable `tenant_id` `NOT NULL`, adds a composite `(tenant_id, created_at)` index without blocking writes, removes a `from app.shell.persistence.models import OrderRow` import in `alembic/versions/`, and verifies rollback safety in CI.",
+      "expected_output": "Splits the change into Expand -> Batched `SKIP LOCKED` Backfill -> Contract using `SET LOCAL lock_timeout = '2s'`, `ALTER TABLE orders ADD CONSTRAINT ... CHECK (tenant_id IS NOT NULL) NOT VALID`, `VALIDATE CONSTRAINT`, and `op.alter_column(..., nullable=False)` before dropping the redundant check, builds and drops the index inside `with op.get_context().autocommit_block():` with `postgresql_concurrently=True`, removes live ORM model imports from `alembic/versions/`, implements symmetric `downgrade()`, and runs an Alembic stairway `upgrade -> downgrade -> upgrade` CI check.",
+      "files": [],
+      "expectations": [
+        "Enforces `SET LOCAL lock_timeout` and uses `CHECK (tenant_id IS NOT NULL) NOT VALID` followed by `VALIDATE CONSTRAINT` before `alter_column(..., nullable=False)` to avoid a long `ACCESS EXCLUSIVE` table scan",
+        "Wraps `op.create_index` and `op.drop_index` in `op.get_context().autocommit_block()` with `postgresql_concurrently=True`",
+        "Eliminates live application ORM model imports inside `alembic/versions/`, provides a reversible `downgrade()`, and verifies revisions with an Alembic stairway test"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "db-psycopg3-copy-indexes-and-false-positives",
+      "critical": true,
+      "prompt": "Migrate a legacy `psycopg2.pool.ThreadedConnectionPool` bulk loader to `psycopg 3` async binary `COPY` with dynamic table names, choose PostgreSQL indexes for `WHERE payload @> '{\"tier\": \"enterprise\"}'` and `WHERE email LIKE '%@example.org'`, and check whether `sa.Column` inside `op.add_column` or `cursor.execute('SELECT 1 FROM orgs WHERE slug = %s', (slug,))` should be flagged.",
+      "expected_output": "Migrates to `psycopg_pool.AsyncConnectionPool` with `psycopg.sql.SQL` + `sql.Identifier(table_name)` and `cur.copy(...)` (`FORMAT BINARY`), prescribes a `GIN` index (`jsonb_path_ops`) on `payload` for `@>` containment and a `pg_trgm` `GIN` index (`gin_trgm_ops`) for leading-wildcard `LIKE '%...'`, and confirms neither `sa.Column` inside Alembic `op.add_column` nor parameterized `%s` tuple binding in `cursor.execute` is a defect.",
+      "files": [],
+      "expectations": [
+        "Replaces `psycopg2` pooling with `psycopg_pool.AsyncConnectionPool`, composing the dynamic table identifier via `psycopg.sql.Identifier` and streaming rows through `cur.copy(...)`",
+        "Selects `USING gin (payload jsonb_path_ops)` for JSONB `@>` queries and `pg_trgm` (`gin_trgm_ops`) for leading-wildcard `LIKE '%@example.org'` predicates",
+        "Confirms `sa.Column` in Alembic `op.add_column` and bound `(slug,)` parameters in `cursor.execute(..., (slug,))` are valid, safe idioms that must not be flagged"
+      ]
+    }
+  ]
+}

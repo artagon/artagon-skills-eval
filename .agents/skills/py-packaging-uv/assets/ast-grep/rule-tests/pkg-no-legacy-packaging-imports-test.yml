@@ -1,0 +1,26 @@
+id: pkg-no-legacy-packaging-imports
+valid:
+  - |
+    from importlib.metadata import PackageNotFoundError, entry_points, version
+    from importlib.resources import files
+  - |
+    import pathlib as imp
+  - |
+    schema_text = files("my_pkg").joinpath("data/schema.json").read_text(encoding="utf-8")
+invalid:
+  - |
+    import pkg_resources as pr
+  - |
+    from distutils.util import strtobool
+  - |
+    raw = importlib.resources.read_text("my_pkg.data", "schema.json")
+  - |
+    handle = importlib.resources.open_text("my_pkg.data", "schema.json")
+  - |
+    blob = importlib.resources.read_binary("my_pkg.data", "schema.bin")
+  - |
+    stream = importlib.resources.open_binary("my_pkg.data", "schema.bin")
+  - |
+    items = importlib.resources.contents("my_pkg.data")
+  - |
+    ctx = importlib.resources.path("my_pkg.data", "schema.json")

@@ -1,0 +1,26 @@
+id: fastapi-no-bare-depends-dto
+language: Python
+severity: error
+message: "Do not bind parameter DTOs or dependencies with empty Depends(); use Annotated[DTO, Query()/Header()/Cookie()] or Depends(provider_fn)."
+note: 'In FastAPI 0.115+, Annotated[DTO, Depends()] and = Depends() misclassify sequence fields (tuple/list) as JSON body inputs on GET routes and ignore ConfigDict(extra="forbid") on unknown query parameters.'
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern:
+        context: "def f(x: Annotated[$DTO, Depends()]): pass"
+        selector: generic_type
+    - pattern:
+        context: "def f(x: Annotated[$DTO, fastapi.Depends()]): pass"
+        selector: generic_type
+    - kind: typed_default_parameter
+      has:
+        field: value
+        any:
+          - pattern: Depends()
+          - pattern: fastapi.Depends()

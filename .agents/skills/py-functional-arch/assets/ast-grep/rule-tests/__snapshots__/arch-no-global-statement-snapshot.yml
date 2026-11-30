@@ -1,0 +1,20 @@
+id: arch-no-global-statement
+snapshots:
+  "async def set_client(client: object) -> None:\n    global _CLIENT\n    _CLIENT = client\n":
+    labels:
+    - source: global _CLIENT
+      style: primary
+      start: 50
+      end: 64
+  "def bump() -> None:\n    global _COUNT\n    _COUNT += 1\n":
+    labels:
+    - source: global _COUNT
+      style: primary
+      start: 24
+      end: 37
+  "def reset() -> None:\n    global CACHE, STATE\n    CACHE = {}\n":
+    labels:
+    - source: global CACHE, STATE
+      style: primary
+      start: 25
+      end: 44

@@ -1,0 +1,18 @@
+[
+  {"query": "get started with DSPy 3.5: configure dspy.LM, write a first Signature, and run ChainOfThought", "should_trigger": true},
+  {"query": "migrate legacy dspy.OpenAI, dspy.TypedPredictor, and dspy.settings.configure code to DSPy 3.5", "should_trigger": true},
+  {"query": "implement a custom DSPy 3.5 LM engine with complete(Request) -> Response without hitting api_key kwarg errors", "should_trigger": true},
+  {"query": "when should I pick Predict vs ChainOfThought vs ReAct vs RLM in DSPy 3.5?", "should_trigger": true},
+  {"query": "override the active dspy.LM safely per request in an async web service using dspy.context", "should_trigger": true},
+  {"query": "install DSPy with uv or pip and run a structured Pydantic output example on Anthropic and Ollama", "should_trigger": true},
+  {"query": "how do dspy.Example.with_inputs() and dspy.Prediction work for basic DSPy datasets?", "should_trigger": true},
+  {"query": "why did passing timeout=30 alongside engine=my_engine raise an error on dspy.LM in DSPy 3.5?", "should_trigger": true},
+  {"query": "tune MIPROv2 manual num_candidates and num_trials across 300 examples", "should_trigger": false},
+  {"query": "finetune LoRA weights from teacher traces with BootstrapFinetune", "should_trigger": false},
+  {"query": "inspect Pareto front candidates in compiled.detailed_results after running dspy.GEPA", "should_trigger": false},
+  {"query": "wrap a Haystack BM25 retriever inside DSPy and export prompts back to Haystack", "should_trigger": false},
+  {"query": "configure SIMBA bsize and max_steps for stochastic mini-batch optimization", "should_trigger": false},
+  {"query": "optimize a raw non-DSPy Dockerfile or prompt string with gepa.optimize_anything", "should_trigger": false},
+  {"query": "set up ruff, mypy, and basedpyright pre-commit hooks for Python 3.13", "should_trigger": false},
+  {"query": "review SQLAlchemy 2.0 session lifecycle and N+1 queries", "should_trigger": false}
+]

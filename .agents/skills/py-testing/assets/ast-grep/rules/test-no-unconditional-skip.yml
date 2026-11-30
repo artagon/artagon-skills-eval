@@ -1,0 +1,22 @@
+id: test-no-unconditional-skip
+language: Python
+severity: error
+message: "Do not use unconditional skip or importorskip in tests; fix missing dependencies or use @pytest.mark.xfail(reason=..., strict=True)."
+note: "Unconditional skips and importorskip silently disable regression coverage whenever --fail-on-skip is omitted."
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+ignores:
+  - "**/test_fail_on_skip*.py"
+rule:
+  any:
+    - pattern: pytest.mark.skip
+      not:
+        inside:
+          kind: call
+          field: function
+    - pattern: pytest.mark.skip($$$)
+    - pattern: pytest.skip($$$)
+    - pattern: pytest.importorskip($$$)

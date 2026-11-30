@@ -1,0 +1,151 @@
+id: conc-require-bounded-queue
+valid:
+  - |
+    queue: asyncio.Queue[str] = asyncio.Queue(maxsize=64)
+  - |
+    send_s, recv_s = anyio.create_memory_object_stream()
+  - |
+    send_zero, recv_zero = anyio.create_memory_object_stream(0)
+  - |
+    send_typed, recv_typed = create_memory_object_stream[JobItem]()
+  - |
+    send_buf, recv_buf = anyio.create_memory_object_stream[JobItem](max_buffer_size=32)
+  - |
+    class Queue:
+        def __init__(self, maxsize: int = 0) -> None:
+            self.maxsize = maxsize
+
+    local_q = Queue(0)
+  - |
+    from queue import Queue
+
+    sync_q = Queue(0)
+  - |
+    from asyncio import Queue
+
+    bounded_imported: Queue[int] = Queue[int](maxsize=16)
+  - |
+    bounded_hex = asyncio.Queue(0x10)
+    bounded_bin = asyncio.Queue(0b10)
+    bounded_oct = asyncio.Queue(0o10)
+    bounded_under = asyncio.Queue(1_000)
+  - |
+    from queue import Queue
+
+    def helper() -> object:
+        from asyncio import Queue
+
+        return Queue(maxsize=16)
+
+    def other() -> object:
+        return Queue(0)
+  - |
+    from asyncio import Queue
+
+    def other() -> object:
+        from queue import Queue
+
+        return Queue(0)
+  - |
+    bounded_commented_expr = asyncio.Queue(( # comment
+        0 + 1
+    ))
+  - |
+    from asyncio import Queue
+
+    def setup(Queue: object) -> object:
+        def inner() -> object:
+            return Queue(0)
+
+        return inner()
+invalid:
+  - |
+    bad_queue: asyncio.Queue[str] = asyncio.Queue()
+  - |
+    bad_generic_queue = asyncio.Queue[JobItem]()
+  - |
+    bad_zero_pos = asyncio.Queue(0)
+  - |
+    bad_hex_zero = asyncio.Queue(0x0)
+  - |
+    bad_under_zero = asyncio.Queue(0_0)
+  - |
+    bad_bin_zero = asyncio.Queue(0b0)
+  - |
+    bad_oct_zero_kw = asyncio.Queue(maxsize=0o0)
+  - |
+    bad_paren_zero = asyncio.Queue((0))
+  - |
+    bad_paren_comment_hex = asyncio.Queue(( # comment
+        0x0
+    ))
+  - |
+    bad_paren_neg_pos = asyncio.Queue(( # comment
+        -1
+    ))
+  - |
+    bad_paren_hex_kw = asyncio.Queue(maxsize=(0x0))
+  - |
+    bad_paren_neg_kw = asyncio.Queue(maxsize=( # comment
+        -1
+    ))
+  - |
+    bad_neg_pos = asyncio.Queue(-1)
+  - |
+    bad_generic_neg_pos = asyncio.Queue[int](-1)
+  - |
+    bad_lifo = asyncio.LifoQueue(maxsize=0)
+  - |
+    bad_neg_kw = asyncio.Queue(maxsize=-1)
+  - |
+    bad_generic_neg_kw = asyncio.Queue[int](maxsize=-5)
+  - |
+    from asyncio import Queue
+
+    bad_imported_pos = Queue(0)
+  - |
+    from asyncio import Queue
+
+    bad_imported_neg = Queue(-1)
+  - |
+    from asyncio import Queue
+
+    bad_imported_generic_neg_kw = Queue[int](maxsize=-1)
+  - |
+    from asyncio import Queue as AsyncQueue
+
+    bad_aliased_neg = AsyncQueue(-1)
+  - |
+    from asyncio import Queue as AsyncQueue
+
+    bad_aliased_generic_zero = AsyncQueue[int](0)
+  - |
+    def bad_local_imported_queue() -> object:
+        from asyncio import Queue
+
+        return Queue(0)
+  - |
+    def bad_local_imported_generic_queue() -> object:
+        from asyncio import Queue
+
+        return Queue[int](0)
+  - |
+    def setup(Queue: object) -> object:
+        def inner() -> object:
+            from asyncio import Queue
+
+            return Queue(0)
+
+        return inner()
+  - |
+    bad_stream = anyio.create_memory_object_stream(math.inf)
+  - |
+    bad_bare_inf_stream = create_memory_object_stream(inf)
+  - |
+    bad_float_infinity_stream = anyio.create_memory_object_stream(float("Infinity"))
+  - |
+    bad_typed_stream = create_memory_object_stream[JobItem](max_buffer_size=math.inf)
+  - |
+    bad_qualified_typed_inf = anyio.create_memory_object_stream[JobItem](max_buffer_size=inf)
+  - |
+    bad_float_upper_inf = anyio.create_memory_object_stream[JobItem](max_buffer_size=float("INF"))

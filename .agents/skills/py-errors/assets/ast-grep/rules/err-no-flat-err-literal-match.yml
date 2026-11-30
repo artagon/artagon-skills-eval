@@ -1,0 +1,22 @@
+id: err-no-flat-err-literal-match
+language: Python
+severity: warning
+message: "Do not match string or integer literals directly inside case Err(...) / Error(...); unpack 'case Err(error=err):' then run a nested 'match err:' with assert_never(err)."
+note: "mypy --strict and basedpyright strict do not prove exhaustiveness across literal unions nested inside outer Err/Error class patterns."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: class_pattern
+  all:
+    - has:
+        kind: dotted_name
+        stopBy: neighbor
+        regex: '^(Err|Error)$'
+    - has:
+        stopBy: end
+        any:
+          - kind: string
+          - kind: integer

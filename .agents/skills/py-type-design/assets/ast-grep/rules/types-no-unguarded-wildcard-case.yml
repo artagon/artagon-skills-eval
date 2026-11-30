@@ -1,0 +1,23 @@
+id: types-no-unguarded-wildcard-case
+language: Python
+severity: error
+message: "Do not use unguarded catch-all 'case _:' in domain match statements; enumerate every closed union or Enum variant and end with typing.assert_never(...)."
+note: "Unguarded 'case _:' silences mypy exhaustive-match and basedpyright reportMatchNotExhaustive when a new variant is added."
+files:
+  - "**/domain/**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: case_clause
+  all:
+    - has:
+        kind: case_pattern
+        stopBy: neighbor
+        regex: '^_$'
+    - not:
+        has:
+          field: guard
+          kind: if_clause

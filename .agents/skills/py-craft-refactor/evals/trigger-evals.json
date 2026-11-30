@@ -1,0 +1,186 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-craft-refactor",
+  "triggers": [
+    {
+      "query": "simplify this 500-line Python service by replacing its mutable accumulator loops with pure comprehensions and splitting high-complexity branches",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "craft-trigger-train"
+    },
+    {
+      "query": "eliminate boolean blindness in our Python order dataclass where status and four nullable timestamps cause nested if chains",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "craft-trigger-train"
+    },
+    {
+      "query": "sweep unused functions and commented-out code with vulture across src/ without breaking __all__ exports or pluggy hooks",
+      "should_trigger": true,
+      "split": "train",
+      "task_family": "craft-trigger-train"
+    },
+    {
+      "query": "extract pure pricing logic out of our coupled Python monolith into functional core modules with a differential equivalence plan",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "craft-trigger-val"
+    },
+    {
+      "query": "replace dynamic setattr loops and mutable module globals with dataclasses.replace, copy.replace, and MappingProxyType constants",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "craft-trigger-val"
+    },
+    {
+      "query": "split a 12-branch StrEnum match statement into literal-subset helpers so McCabe complexity drops below 8",
+      "should_trigger": true,
+      "split": "val",
+      "task_family": "craft-trigger-val"
+    },
+    {
+      "query": "modernize our legacy os.walk traversal and bare zip calls to Path.walk and strict zip across the Python codebase",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "upgrade our Python 3.12 modules to 3.14 idioms including t-strings and removing return jumps from finally blocks",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "run safe codemods to upgrade legacy Optional and Union annotations across Python modules without breaking forward references",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "break a circular import tangle across four Python modules and split a 450-line file into cohesive modules under 300 lines",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "replace manual chunk-slicing loops and index-based neighbor diffs with itertools.batched strict mode and itertools.pairwise",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "freeze mutable module-level globals and remove mutable list or dict default arguments across our Python modules",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "rewrite type-repeating docstrings into concise type-free Google style and reorder Python module headers cleanly",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "refactor nested try-except pyramids and flag parameters into small pure helpers and closed discriminated state records",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "consolidate three duplicated parser clones across Python modules using Rule of Three without pulling in pylint",
+      "should_trigger": true,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "review the staged Python diff on this branch and output a severity-calibrated merge verdict without modifying files",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "craft-trigger-train"
+    },
+    {
+      "query": "audit pull request #412 across our changed Python files using static gates and structural rule packs",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "craft-trigger-train"
+    },
+    {
+      "query": "design a phantom type-state session handle and TypeForm runtime schema inspector using PEP 695 generics and ReadOnly TypedDict",
+      "should_trigger": false,
+      "split": "train",
+      "task_family": "craft-trigger-train"
+    },
+    {
+      "query": "inspect my uncommitted Python changes on this feature branch, check callers, and report Critical and Major blockers only",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "craft-trigger-val"
+    },
+    {
+      "query": "run an explicit --full repository Python review with --parallel domain lenses and report missing rule packs cleanly",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "craft-trigger-val"
+    },
+    {
+      "query": "write a Hypothesis RuleBasedStateMachine with consumes() and a parametrized Port Contract Suite testing our fake and real repo",
+      "should_trigger": false,
+      "split": "val",
+      "task_family": "craft-trigger-val"
+    },
+    {
+      "query": "verify whether four candidate findings in my Python PR diff are genuine bugs or false positives under the 4-gate evidence protocol",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "audit our branch diff without executing pytest and check for leftover debuggers or production assert statements",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "explain Protocol attribute invariance versus read-only property covariance and why TypeIs narrows the else branch unlike TypeGuard",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "configure Unpack TypedDict kwargs forwarding and ParamSpec decorator signatures that pass mypy strict and basedpyright",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "set up pytest --fail-on-skip with a StashKey plugin and configure mutmut 3.3 mutation testing on src/domain/",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "write deterministic async cancellation tests using asyncio.Barrier and Hypothesis secret-redaction canary tests",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "configure Tier-3 pyproject.toml sections for ruff, mypy, basedpyright, import-linter, and coverage exclude_also",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "set up a check-only Stop hook script and SHA-pinned GitHub Actions CI workflow running ruff, mypy, and basedpyright via uv run --locked",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    },
+    {
+      "query": "add pre-commit hooks with prek and configure scoped Claude settings permissions for pytest coverage runs",
+      "should_trigger": false,
+      "split": "test",
+      "task_family": "craft-trigger-test"
+    }
+  ]
+}

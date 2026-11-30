@@ -1,0 +1,110 @@
+id: cfg-no-plain-str-cred-setting
+snapshots:
+  "class AppSettings(BaseSettings):\n    api_key: str | None = None\n":
+    labels:
+    - source: "api_key: str | None = None"
+      style: primary
+      start: 37
+      end: 63
+    - source: api_key
+      style: secondary
+      start: 37
+      end: 44
+    - source: str | None
+      style: secondary
+      start: 46
+      end: 56
+    - source: BaseSettings
+      style: secondary
+      start: 18
+      end: 30
+    - source: BaseSettings
+      style: secondary
+      start: 18
+      end: 30
+    - source: |-
+        class AppSettings(BaseSettings):
+            api_key: str | None = None
+      style: secondary
+      start: 0
+      end: 63
+    - source: "api_key: str | None = None"
+      style: secondary
+      start: 37
+      end: 63
+    - source: "api_key: str | None = None"
+      style: secondary
+      start: 37
+      end: 63
+  "class AppSettings(BaseSettings):\n    db_password: str\n":
+    labels:
+    - source: "db_password: str"
+      style: primary
+      start: 37
+      end: 53
+    - source: db_password
+      style: secondary
+      start: 37
+      end: 48
+    - source: str
+      style: secondary
+      start: 50
+      end: 53
+    - source: BaseSettings
+      style: secondary
+      start: 18
+      end: 30
+    - source: BaseSettings
+      style: secondary
+      start: 18
+      end: 30
+    - source: |-
+        class AppSettings(BaseSettings):
+            db_password: str
+      style: secondary
+      start: 0
+      end: 53
+    - source: "db_password: str"
+      style: secondary
+      start: 37
+      end: 53
+    - source: "db_password: str"
+      style: secondary
+      start: 37
+      end: 53
+  "class ServiceSettings(pydantic_settings.BaseSettings):\n    client_secret: str = Field(min_length=16)\n":
+    labels:
+    - source: "client_secret: str = Field(min_length=16)"
+      style: primary
+      start: 59
+      end: 100
+    - source: client_secret
+      style: secondary
+      start: 59
+      end: 72
+    - source: str
+      style: secondary
+      start: 74
+      end: 77
+    - source: pydantic_settings.BaseSettings
+      style: secondary
+      start: 22
+      end: 52
+    - source: pydantic_settings.BaseSettings
+      style: secondary
+      start: 22
+      end: 52
+    - source: |-
+        class ServiceSettings(pydantic_settings.BaseSettings):
+            client_secret: str = Field(min_length=16)
+      style: secondary
+      start: 0
+      end: 100
+    - source: "client_secret: str = Field(min_length=16)"
+      style: secondary
+      start: 59
+      end: 100
+    - source: "client_secret: str = Field(min_length=16)"
+      style: secondary
+      start: 59
+      end: 100

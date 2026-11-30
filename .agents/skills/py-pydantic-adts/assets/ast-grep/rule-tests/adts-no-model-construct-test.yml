@@ -1,0 +1,15 @@
+id: adts-no-model-construct
+valid:
+  - |
+    spec = JobSpec.model_validate(raw)
+  - |
+    spec = JobSpec(name="daily", retries=3)
+  - |
+    spec = JobSpec.model_validate_json(payload)
+invalid:
+  - |
+    spec = JobSpec.model_construct(name="bad", retries=-5)
+  - |
+    spec = cls.model_construct(_fields_set=fields, **data)
+  - |
+    child = Tier1Child.model_construct(quota=-3)

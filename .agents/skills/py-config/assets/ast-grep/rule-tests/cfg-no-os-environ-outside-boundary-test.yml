@@ -1,0 +1,22 @@
+id: cfg-no-os-environ-outside-boundary
+valid:
+  - |
+    timeout_s = app_ctx.settings.request_timeout_s
+  - |
+    def parse_header(environ: Mapping[str, str]) -> str | None:
+        return environ.get("HTTP_X_CORRELATION_ID")
+  - |
+    fd = os.open(target_path, os.O_RDONLY)
+invalid:
+  - |
+    raw_cred = os.environ["EXAMPLE_API_CRED"]
+  - |
+    timeout_s = os.getenv("REQUEST_TIMEOUT", "30")
+  - |
+    raw_port = getenv("APP_PORT")
+  - |
+    load_dotenv(".env.local")
+  - |
+    dotenv.load_dotenv()
+  - |
+    from os import environ

@@ -1,0 +1,29 @@
+id: cli-typer-require-no-completion
+language: Python
+severity: error
+message: "Construct typer.Typer(..., add_completion=False) so CLI shells do not expose shell-mutating completion flags."
+note: "Artagon CLI shells mandate add_completion=False (and no_args_is_help=True on root apps) for deterministic help output and sub-100ms cold starts. Baseline Ruff and static type checkers do not inspect Typer constructor flags."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: typer.Typer($$$ARGS)
+    - pattern: Typer($$$ARGS)
+  not:
+    has:
+      field: arguments
+      has:
+        kind: keyword_argument
+        stopBy: neighbor
+        all:
+          - has:
+              field: name
+              regex: '^add_completion$'
+          - has:
+              field: value
+              regex: '^False$'

@@ -1,0 +1,17 @@
+id: err-no-exit-or-http-exception-in-core
+valid:
+  - |
+    return Err(ValidationFailureAdt(message="bad_input"))
+  - |
+    raise DomainError("policy denied", reason_code=ReasonCode.POLICY_VIOLATION)
+  - |
+    code = ExitCode.VALIDATION
+invalid:
+  - |
+    sys.exit(2)
+  - |
+    raise typer.Exit(code=1)
+  - |
+    raise HTTPException(status_code=404)
+  - |
+    os._exit(1)

@@ -1,0 +1,26 @@
+id: cfg-settings-require-frozen-forbid
+snapshots:
+  "model_config = SettingsConfigDict(env_prefix=\"APP_\")\n":
+    labels:
+    - source: SettingsConfigDict(env_prefix="APP_")
+      style: primary
+      start: 15
+      end: 52
+  "model_config = SettingsConfigDict(env_prefix=\"APP_\", frozen=True)\n":
+    labels:
+    - source: SettingsConfigDict(env_prefix="APP_", frozen=True)
+      style: primary
+      start: 15
+      end: 65
+  "model_config = SettingsConfigDict(frozen=False, extra=\"ignore\")\n":
+    labels:
+    - source: SettingsConfigDict(frozen=False, extra="ignore")
+      style: primary
+      start: 15
+      end: 63
+  "model_config = pydantic_settings.SettingsConfigDict(env_prefix=\"APP_\", extra=\"forbid\")\n":
+    labels:
+    - source: pydantic_settings.SettingsConfigDict(env_prefix="APP_", extra="forbid")
+      style: primary
+      start: 15
+      end: 86

@@ -1,0 +1,84 @@
+id: conc-no-blocking-call-in-async
+valid:
+  - |
+    def sync_worker() -> None:
+        time.sleep(0.5)
+  - |
+    async def async_sleep_and_httpx(client: httpx.AsyncClient, url: str) -> bytes:
+        await asyncio.sleep(0.1)
+        resp = await client.get(url)
+        return resp.content
+  - |
+    async def offload_nested_sync() -> str:
+        def _blocking_git() -> str:
+            time.sleep(0.05)
+            return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True)
+        return await asyncio.to_thread(_blocking_git)
+  - |
+    async def offload_direct_to_thread() -> subprocess.CompletedProcess[str]:
+        return await asyncio.to_thread(subprocess.run, ["git", "status"], text=True, check=True)
+  - |
+    async def offload_sleep_callable() -> None:
+        await asyncio.to_thread(time.sleep, 2)
+  - |
+    async def offload_sleep_lambda() -> None:
+        await asyncio.to_thread(lambda: time.sleep(2))
+  - |
+    async def offload_nested_expr_lambda() -> tuple[None, int]:
+        return await asyncio.to_thread(lambda: (time.sleep(2), 1))
+  - |
+    async def offload_bound_lambda_to_thread() -> None:
+        cb = lambda: time.sleep(2)
+        await asyncio.to_thread(cb)
+  - |
+    async def offload_bound_lambda_executor(loop: asyncio.AbstractEventLoop) -> None:
+        cb = lambda: time.sleep(2)
+        await loop.run_in_executor(None, cb)
+  - |
+    async def offload_inline_lambda_executor(loop: asyncio.AbstractEventLoop) -> None:
+        await loop.run_in_executor(None, lambda: time.sleep(2))
+invalid:
+  - |
+    async def bad_sleep() -> None:
+        time.sleep(1.0)
+  - |
+    async def bad_eager_to_thread() -> None:
+        await asyncio.to_thread(time.sleep(2))
+  - |
+    async def bad_lambda_default_to_thread() -> None:
+        await asyncio.to_thread(lambda t=time.sleep(2): t)
+  - |
+    async def bad_bound_lambda_default_to_thread() -> None:
+        cb = lambda t=time.sleep(2): t
+        await asyncio.to_thread(cb)
+  - |
+    async def bad_bound_lambda_direct_call() -> None:
+        cb = lambda: time.sleep(2)
+        cb()
+  - |
+    async def bad_bound_lambda_eager_call_to_thread() -> None:
+        cb = lambda: time.sleep(2)
+        await asyncio.to_thread(cb())
+  - |
+    async def bad_bound_lambda_paren_call_before_to_thread() -> None:
+        cb = lambda: time.sleep(2)
+        (cb)()
+        await asyncio.to_thread(cb)
+  - |
+    async def bad_bound_lambda_nested_paren_call_before_to_thread() -> None:
+        cb = lambda: time.sleep(2)
+        ((cb))()
+        await asyncio.to_thread(cb)
+  - |
+    async def bad_iife_lambda_to_thread() -> None:
+        await asyncio.to_thread((lambda: time.sleep(2))())
+  - |
+    async def bad_requests(url: str) -> bytes:
+        return requests.get(url, timeout=3.0).content
+  - |
+    async def bad_urlopen(url: str) -> bytes:
+        with urllib.request.urlopen(url, timeout=3.0) as resp:
+            return resp.read()
+  - |
+    async def bad_subprocess() -> None:
+        subprocess.run(["git", "status"], check=True)

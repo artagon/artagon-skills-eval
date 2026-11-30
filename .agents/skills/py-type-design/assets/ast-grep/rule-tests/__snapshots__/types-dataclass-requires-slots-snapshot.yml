@@ -1,0 +1,26 @@
+id: types-dataclass-requires-slots
+snapshots:
+  "@dataclass\nclass Unslotted:\n    slug: str\n":
+    labels:
+    - source: "@dataclass"
+      style: primary
+      start: 0
+      end: 10
+  "@dataclass(frozen=True)\nclass MissingSlots:\n    slug: str\n":
+    labels:
+    - source: "@dataclass(frozen=True)"
+      style: primary
+      start: 0
+      end: 23
+  "@dataclasses.dataclass\nclass BareStdlib:\n    slug: str\n":
+    labels:
+    - source: "@dataclasses.dataclass"
+      style: primary
+      start: 0
+      end: 22
+  "@dataclasses.dataclass(frozen=True, slots=False)\nclass ExplicitFalseSlots:\n    slug: str\n":
+    labels:
+    - source: "@dataclasses.dataclass(frozen=True, slots=False)"
+      style: primary
+      start: 0
+      end: 48

@@ -1,0 +1,23 @@
+id: conc-no-unmanaged-open
+valid:
+  - |
+    with open("notes.txt", encoding="utf-8") as fh:
+        content = fh.read()
+  - |
+    with Path("notes.txt").open("r", encoding="utf-8") as fh:
+        content = fh.read()
+  - |
+    with ExitStack() as stack:
+        handles = [stack.enter_context(io.open(p, encoding="utf-8")) for p in paths]
+  - |
+    webbrowser.open("https://docs.python.org/3/")
+invalid:
+  - |
+    leaked_fh = open("leak.txt", encoding="utf-8")
+  - |
+    leaked_io = io.open("leak.txt", encoding="utf-8")
+  - |
+    inline_text = Path("leak.txt").open("r", encoding="utf-8").read()
+  - |
+    with consume_handle(pathlib.Path("leak.json").open("r", encoding="utf-8")) as parsed:
+        pass

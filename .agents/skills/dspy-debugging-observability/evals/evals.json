@@ -1,0 +1,41 @@
+{
+  "skill_name": "dspy-debugging-observability",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Set up production-ready MLflow tracing for a DSPy 3.5.0 service so interactive requests, `Evaluate` runs, and optimizer `compile` runs are all logged under an experiment on our MLflow server.",
+      "expected_output": "The 4-step MLflow setup (`mlflow.set_tracking_uri(...)`, `mlflow.set_experiment(...)`, `mlflow.dspy.autolog(log_traces=True, log_traces_from_compile=True, log_traces_from_eval=True, log_compiles=True, log_evals=True)`, then configuring/running DSPy) plus guidance on sampling or disabling compile trace logging if high-volume runs create overhead.",
+      "files": [],
+      "expectations": [
+        "Configures `mlflow.set_tracking_uri(...)` and `mlflow.set_experiment(...)` before enabling autologging",
+        "Calls `mlflow.dspy.autolog(...)` with explicit flags (`log_traces=True`, `log_traces_from_compile=True`, `log_traces_from_eval=True`, `log_compiles=True`, `log_evals=True`)",
+        "Initializes and runs the DSPy program after `mlflow.dspy.autolog` is registered",
+        "Notes trace volume/overhead controls for large compile/eval runs"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write a custom DSPy `BaseCallback` that tracks per-LM-call latency and token usage, redacts email addresses before logging prompts, and samples only 10% of calls in production.",
+      "expected_output": "A subclass of `dspy.utils.callback.BaseCallback` implementing `on_lm_start` and `on_lm_end` (keyed safely by `call_id`), reading `dspy.lm15.Response.usage` (`input_tokens`/`output_tokens`/`total_tokens`) for adapter calls while handling `list[str]` for direct calls without assuming hardcoded OpenAI pricing, applying regex email redaction before emitting structured logs, gating detailed logging with a configurable sampling rate, and attaching via `dspy.configure(lm=..., callbacks=[...])`.",
+      "files": [],
+      "expectations": [
+        "Subclasses `BaseCallback` from `dspy.utils.callback` and implements `on_lm_start` / `on_lm_end` (and/or module hooks) keyed by `call_id`",
+        "Redacts email PII from logged prompt/input payloads rather than writing raw user inputs to logs",
+        "Supports deterministic or probabilistic sampling (e.g., 10% rate) while keeping lightweight counters accurate",
+        "Registers the callback via `dspy.configure(..., callbacks=[callback])` or `with dspy.context(callbacks=[callback]):`"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "In a long-running DSPy worker, how do I inspect the last prompt sent to the LM during debugging, where is global call history stored in DSPy 3.5.0, and how do I prevent or tune history memory retention?",
+      "expected_output": "Interactive prompt inspection via `dspy.inspect_history(n=1)` and `lm.history`, plus `GLOBAL_HISTORY` from `dspy.clients.base_lm` (capped at 10,000 entries by default via `MAX_HISTORY_SIZE` / `dspy.settings.configure(max_history_size=...)` or disabling history retention in high-throughput workers).",
+      "files": [],
+      "expectations": [
+        "Shows `dspy.inspect_history(n=1)` and `lm.history[-1]` for inspecting rendered prompts, completions, and usage metadata",
+        "Identifies `from dspy.clients.base_lm import GLOBAL_HISTORY` and notes DSPy's default 10,000-entry cap (`MAX_HISTORY_SIZE` / `max_history_size`)",
+        "Shows how to lower `max_history_size` (or disable history growth) in memory-sensitive long-running workers",
+        "Explains checking rendered adapter messages when debugging signature formatting or tool-call parsing bugs"
+      ]
+    }
+  ]
+}

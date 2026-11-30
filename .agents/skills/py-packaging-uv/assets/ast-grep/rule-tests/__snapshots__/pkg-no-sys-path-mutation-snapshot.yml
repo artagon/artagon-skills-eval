@@ -1,0 +1,78 @@
+id: pkg-no-sys-path-mutation
+snapshots:
+  "import sys\nsys.meta_path += [CustomFinder()]\n":
+    labels:
+    - source: sys.meta_path += [CustomFinder()]
+      style: primary
+      start: 11
+      end: 44
+    - source: sys.meta_path
+      style: secondary
+      start: 11
+      end: 24
+  "import sys\nsys.meta_path = [CustomFinder()]\n":
+    labels:
+    - source: sys.meta_path = [CustomFinder()]
+      style: primary
+      start: 11
+      end: 43
+    - source: sys.meta_path
+      style: secondary
+      start: 11
+      end: 24
+  "import sys\nsys.meta_path.append(CustomFinder())\n":
+    labels:
+    - source: sys.meta_path.append(CustomFinder())
+      style: primary
+      start: 11
+      end: 47
+  "import sys\nsys.meta_path.extend([CustomFinder()])\n":
+    labels:
+    - source: sys.meta_path.extend([CustomFinder()])
+      style: primary
+      start: 11
+      end: 49
+  "import sys\nsys.meta_path.insert(0, CustomFinder())\n":
+    labels:
+    - source: sys.meta_path.insert(0, CustomFinder())
+      style: primary
+      start: 11
+      end: 50
+  "import sys\nsys.path += [\"packages/core/src\"]\n":
+    labels:
+    - source: sys.path += ["packages/core/src"]
+      style: primary
+      start: 11
+      end: 44
+    - source: sys.path
+      style: secondary
+      start: 11
+      end: 19
+  "import sys\nsys.path = [\"/override\"]\n":
+    labels:
+    - source: sys.path = ["/override"]
+      style: primary
+      start: 11
+      end: 35
+    - source: sys.path
+      style: secondary
+      start: 11
+      end: 19
+  "import sys\nsys.path.append(\"/tmp/vendor\")\n":
+    labels:
+    - source: sys.path.append("/tmp/vendor")
+      style: primary
+      start: 11
+      end: 41
+  "import sys\nsys.path.extend([\"packages/extra/src\"])\n":
+    labels:
+    - source: sys.path.extend(["packages/extra/src"])
+      style: primary
+      start: 11
+      end: 50
+  "import sys\nsys.path.insert(0, \"../core/src\")\n":
+    labels:
+    - source: sys.path.insert(0, "../core/src")
+      style: primary
+      start: 11
+      end: 44

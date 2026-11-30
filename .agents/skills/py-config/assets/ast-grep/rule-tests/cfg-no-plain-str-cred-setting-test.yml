@@ -1,0 +1,23 @@
+id: cfg-no-plain-str-cred-setting
+valid:
+  - |
+    class AppSettings(BaseSettings):
+        db_password: SecretStr
+        signing_key: SealedSecret
+  - |
+    class AppSettings(BaseSettings):
+        api_key_id: str = "kid-public-01"
+        next_page_token: str | None = None
+  - |
+    class PublicProfile(BaseModel):
+        webhook_secret_label: str
+invalid:
+  - |
+    class AppSettings(BaseSettings):
+        db_password: str
+  - |
+    class AppSettings(BaseSettings):
+        api_key: str | None = None
+  - |
+    class ServiceSettings(pydantic_settings.BaseSettings):
+        client_secret: str = Field(min_length=16)

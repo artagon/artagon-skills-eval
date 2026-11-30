@@ -1,0 +1,26 @@
+id: obs-no-simple-span-processor-in-prod
+snapshots:
+  "provider.add_span_processor(SimpleSpanProcessor(OTLPSpanExporter(endpoint=otlp_url)))\n":
+    labels:
+    - source: SimpleSpanProcessor(OTLPSpanExporter(endpoint=otlp_url))
+      style: primary
+      start: 28
+      end: 84
+  "provider.add_span_processor(export.SimpleSpanProcessor(otlp_exporter))\n":
+    labels:
+    - source: export.SimpleSpanProcessor(otlp_exporter)
+      style: primary
+      start: 28
+      end: 69
+  "raw_exporter = ConsoleSpanExporter()\n":
+    labels:
+    - source: ConsoleSpanExporter()
+      style: primary
+      start: 15
+      end: 36
+  "raw_qualified = export.ConsoleSpanExporter()\n":
+    labels:
+    - source: export.ConsoleSpanExporter()
+      style: primary
+      start: 16
+      end: 44

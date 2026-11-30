@@ -1,0 +1,45 @@
+id: rev-no-naive-datetime-now
+valid:
+  - |
+    def current_utc() -> datetime:
+        return datetime.now(UTC)
+  - |
+    def current_tz() -> datetime.datetime:
+        return datetime.datetime.now(tz=datetime.UTC)
+  - |
+    def from_epoch(ts: float) -> datetime:
+        return datetime.fromtimestamp(ts, tz=UTC)
+  - |
+    def injected(clock: ClockPort) -> datetime:
+        return clock.now()
+invalid:
+  - |
+    def bad_now() -> datetime:
+        return datetime.now()
+  - |
+    def bad_qualified_now() -> datetime.datetime:
+        return datetime.datetime.now()
+  - |
+    def bad_now_none() -> datetime:
+        return datetime.now(None)
+  - |
+    def bad_qualified_now_none() -> datetime.datetime:
+        return datetime.datetime.now(None)
+  - |
+    def bad_now_tz_none() -> datetime:
+        return datetime.now(tz=None)
+  - |
+    def bad_qualified_now_tz_none() -> datetime.datetime:
+        return datetime.datetime.now(tz=None)
+  - |
+    def bad_utcnow() -> datetime:
+        return datetime.utcnow()
+  - |
+    def bad_qualified_utcnow() -> datetime.datetime:
+        return datetime.datetime.utcnow()
+  - |
+    def bad_utcfromtimestamp(ts: float) -> datetime:
+        return datetime.utcfromtimestamp(ts)
+  - |
+    def bad_qualified_utcfromtimestamp(ts: float) -> datetime.datetime:
+        return datetime.datetime.utcfromtimestamp(ts)

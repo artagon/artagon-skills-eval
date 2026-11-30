@@ -1,0 +1,62 @@
+{
+  "contract_version": "artagon/skill-evals/v2",
+  "skill_name": "py-performance",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "perf-beh-importtime-constructs",
+      "critical": true,
+      "prompt": "Our Python CLI `--help` takes `210 ms` to start and an inner parser loop constructs 100,000 unslotted `@dataclass` and `TypeAdapter` objects per request while reading files via `.readlines()`. Diagnose and optimize it measurably.",
+      "expected_output": "Profiles cold-start imports with `python3 -B -X importtime` against the `<100 ms` Typer / `<50 ms` shim budgets (deferring `rich`/`pydantic`/`pydantic-settings`), replaces unslotted dataclasses (`144 B`) and `model_construct` with `@dataclass(frozen=True, slots=True, kw_only=True)` (`56 B`, `0.42 us/op`), hoists `TypeAdapter` to a module-level `Final` constant using `validate_json(raw_bytes)`, and streams UTF-8 file handles directly without `.readlines()`.",
+      "files": [],
+      "expectations": [
+        "Measures cold-start import latency with `-X importtime` and cites the canonical `<100 ms` Typer / `<50 ms` Tier-0 shim budgets to defer heavy top-level imports",
+        "Replaces unslotted dataclasses with `@dataclass(frozen=True, slots=True, kw_only=True)` (`56 B`) and hoists `TypeAdapter` to a module-level `Final` constant",
+        "Replaces eager `.readlines()` loop iteration and `+=` string concatenation with direct UTF-8 file streaming and `O(N)` `''.join(...)` accumulation"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "perf-beh-scalene-memray-rpds",
+      "critical": false,
+      "prompt": "A pure functional Python pipeline updating a 5,000-key `MappingProxyType` state map 300 times per batch exhibits high memory growth in native PyArrow buffers and slow CPU throughput. Choose the right profilers and fix the bottleneck.",
+      "expected_output": "Uses `scalene` (`--cpu --memory`) to separate Python interpreter time from C/Rust extension time and `memray` (alongside `tracemalloc`) to pinpoint native PyArrow + Python heap allocations, replaces `O(N)` `MappingProxyType` copies with `rpds.HashTrieMap` (`O(log32 N)` structural sharing, `1,754x` faster on repeated functional updates), and pushes tabular batch scans into `polars` / `pyarrow`.",
+      "files": [],
+      "expectations": [
+        "Selects `scalene` to separate Python vs C/Rust CPU/copy hotspots and `memray` to capture native C/Rust/PyArrow heap allocations invisible to `tracemalloc`",
+        "Replaces repeated `MappingProxyType` copies with `rpds.HashTrieMap` structural sharing (`O(log32 N)`)",
+        "Recommends `polars` / `pyarrow` / `numpy` vectorization for tabular or numerical batch loops and gates regressions with `pytest-benchmark`"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "perf-beh-free-threading-314t",
+      "critical": true,
+      "prompt": "Prepare a CPU-bound Python metric aggregator for free-threaded Python `3.13t` / `3.14t` (`--disable-gil`), replacing a shared `threading.Lock` counter that currently runs slower on 8 threads than 1 thread, and verify C-extension safety.",
+      "expected_output": "Replaces the contended per-item `threading.Lock` counter with lock-free shard-local pure reduction over immutable tuples into frozen slotted `ShardMetrics` + `rpds.HashTrieMap`, enforces an explicit `ThreadPoolExecutor` join synchronization boundary before `functools.reduce`, propagates `ContextVar` state via `contextvars.copy_context()`, and asserts `not sys._is_gil_enabled()` AFTER importing all C/Rust extensions to catch missing `Py_MOD_GIL_NOT_USED`.",
+      "files": [],
+      "expectations": [
+        "Eliminates per-increment `threading.Lock` contention in favor of lock-free shard-local pure computation into frozen slotted / `rpds.HashTrieMap` records",
+        "Synchronizes worker threads at the executor join boundary (`tuple(pool.map(...))`) before merging results with associative `functools.reduce`",
+        "Checks `not sys._is_gil_enabled()` AFTER importing all application dependencies to detect extensions lacking `Py_MOD_GIL_NOT_USED` rather than masking incompatibilities with `PYTHON_GIL=0`"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "perf-beh-zstd-subinterpreters-314",
+      "critical": true,
+      "prompt": "On standard GIL-enabled Python 3.14, design a high-throughput pipeline that streams compressed NDJSON archives without third-party compression wheels and hashes payload batches across CPU cores without `multiprocessing` fork overhead.",
+      "expected_output": "Uses Python 3.14+ stdlib `compression.zstd` (`zstd.open` for `O(1)` streaming NDJSON reads/writes and optional `zstd.train_dict` `ZstdDict` for small records, noting `zstandard` fallback on 3.12–3.13) and parallelizes CPU hashing via `concurrent.futures.InterpreterPoolExecutor` (explicitly imported from `concurrent.futures`, not `concurrent.interpreters`), passing only shareable immutable `bytes`/tuple arguments across isolated subinterpreter GILs.",
+      "files": [],
+      "expectations": [
+        "Uses Python 3.14+ stdlib `from compression import zstd` (`zstd.open` / `ZstdDict`) with bounded streaming rather than materializing entire archives in memory",
+        "Imports `InterpreterPoolExecutor` accurately from `concurrent.futures` (not `concurrent.interpreters`) for isolated per-interpreter GIL parallelism on Python 3.14+",
+        "Enforces the subinterpreter isolated-state contract by passing top-level pure functions and shareable immutable `bytes`/primitive tuples rather than stateful closures or sockets"
+      ]
+    }
+  ]
+}

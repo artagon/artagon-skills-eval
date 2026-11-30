@@ -1,0 +1,18 @@
+[
+  {"query": "build a parallel dspy.Evaluate benchmark suite with SemanticF1, JSON export, and a pytest regression gate", "should_trigger": true},
+  {"query": "write a custom multi-axis DSPy metric combining citation faithfulness, exact match, and conciseness", "should_trigger": true},
+  {"query": "why did returning a (score, feedback) tuple from my metric crash threaded dspy.Evaluate in DSPy 3.5.0?", "should_trigger": true},
+  {"query": "implement an LLM-as-judge DSPy metric pinned to a referee model via dspy.context(lm=judge_lm)", "should_trigger": true},
+  {"query": "use ScoreWithFeedback from dspy.teleprompt.gepa.gepa_utils so one metric works in both Evaluate and GEPA", "should_trigger": true},
+  {"query": "extract per-example failures from EvaluationResult.results without rescaling EvaluationResult.score twice", "should_trigger": true},
+  {"query": "isolate DSPY_CACHEDIR in pytest CI so evaluation regression tests do not read stale cached LM responses", "should_trigger": true},
+  {"query": "switch metric behavior between boolean threshold during trace bootstrapping (trace is not None) and float scoring in Evaluate", "should_trigger": true},
+  {"query": "finetune local Qwen weights with BootstrapFinetune and LoRA", "should_trigger": false},
+  {"query": "configure Deno 2.x and max_output_chars for dspy.RLM", "should_trigger": false},
+  {"query": "measure pytest branch coverage and mutmut mutation score on a regular Python web app", "should_trigger": false},
+  {"query": "run waza-skillopt trigger and behavior evals across Artagon plugins", "should_trigger": false},
+  {"query": "wrap a Haystack retriever inside a DSPy pipeline", "should_trigger": false},
+  {"query": "combine three predictors with dspy.teleprompt.Ensemble majority voting", "should_trigger": false},
+  {"query": "enable mlflow.dspy.autolog and custom BaseCallback PII redaction", "should_trigger": false},
+  {"query": "migrate deprecated dspy.Assert constraints to dspy.Refine", "should_trigger": false}
+]

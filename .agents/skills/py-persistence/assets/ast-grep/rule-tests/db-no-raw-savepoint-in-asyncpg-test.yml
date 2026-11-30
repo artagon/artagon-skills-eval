@@ -1,0 +1,30 @@
+id: db-no-raw-savepoint-in-asyncpg
+valid:
+  - |
+    async def transfer_with_savepoint(conn: asyncpg.Connection) -> None:
+        async with conn.transaction():
+            async with conn.transaction():
+                await conn.execute("INSERT INTO ledger_entries(id) VALUES ($1)", entry_id)
+  - |
+    async def nested_sqlalchemy(session: AsyncSession) -> None:
+        async with session.begin_nested():
+            await session.execute(insert(AuditRow), [{"event": "attempted"}])
+  - |
+    async def query_audit(conn: asyncpg.Connection, sp_name: str) -> None:
+        await conn.execute("SELECT * FROM savepoint_events WHERE label = $1", sp_name)
+  - |
+    async def set_tx_timeout(conn: asyncpg.Connection) -> None:
+        await conn.execute("SET LOCAL lock_timeout = '2s'")
+  - |
+    async def log_bound_param(conn: asyncpg.Connection) -> None:
+        await conn.execute("INSERT INTO savepoint_events(note) VALUES ($1)", "SAVEPOINT inner_tx")
+invalid:
+  - |
+    async def raw_sp(conn: asyncpg.Connection) -> None:
+        await conn.execute("SAVEPOINT inner_tx")
+  - |
+    async def raw_rollback(conn: asyncpg.Connection, name: str) -> None:
+        await conn.execute(f"ROLLBACK TO SAVEPOINT {name}", timeout=2.0)
+  - |
+    async def raw_sa_sp(session: AsyncSession) -> None:
+        await session.execute(text("RELEASE SAVEPOINT sp_batch"))

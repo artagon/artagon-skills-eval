@@ -1,0 +1,16 @@
+id: conc-no-gather-or-wait-for
+language: Python
+severity: error
+message: "Replace asyncio.gather / asyncio.wait_for with asyncio.TaskGroup and asyncio.timeout()."
+note: "asyncio.gather leaves sibling tasks running on failure unless manually cancelled, and asyncio.wait_for wraps an extra task with cancellation edge cases. Use asyncio.TaskGroup (wrapping per-item expected DomainError into Result[T, E] for partial collection) and async with asyncio.timeout(...) caught outside the with block."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: asyncio.gather($$$ARGS)
+    - pattern: asyncio.wait_for($$$ARGS)

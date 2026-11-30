@@ -1,0 +1,221 @@
+id: craft-no-legacy-optional-or-union
+snapshots:
+  "def decode(raw: typing.Optional[bytes]) -> str:\n    return \"\"\n":
+    labels:
+    - source: typing.Optional[bytes]
+      style: primary
+      start: 16
+      end: 38
+    - source: typing
+      style: secondary
+      start: 16
+      end: 22
+    - source: Optional
+      style: secondary
+      start: 23
+      end: 31
+    - source: typing.Optional
+      style: secondary
+      start: 16
+      end: 31
+    - source: typing
+      style: secondary
+      start: 16
+      end: 22
+    - source: typing
+      style: secondary
+      start: 16
+      end: 22
+    - source: typing.Optional[bytes]
+      style: secondary
+      start: 16
+      end: 38
+  "def find_user(user_id: str) -> Optional[User]:\n    return None\n":
+    labels:
+    - source: Optional[User]
+      style: primary
+      start: 31
+      end: 45
+    - source: Optional[User]
+      style: secondary
+      start: 31
+      end: 45
+  "def link_parent(node: Optional[\"Node\"]) -> None:\n    pass\n":
+    labels:
+    - source: Optional["Node"]
+      style: primary
+      start: 22
+      end: 38
+    - source: Optional["Node"]
+      style: secondary
+      start: 22
+      end: 38
+  "def parse(raw: typing_extensions.Union[str, bytes]) -> str:\n    return \"\"\n":
+    labels:
+    - source: typing_extensions.Union[str, bytes]
+      style: primary
+      start: 15
+      end: 50
+    - source: typing_extensions
+      style: secondary
+      start: 15
+      end: 32
+    - source: Union
+      style: secondary
+      start: 33
+      end: 38
+    - source: typing_extensions.Union
+      style: secondary
+      start: 15
+      end: 38
+    - source: typing_extensions
+      style: secondary
+      start: 15
+      end: 32
+    - source: typing_extensions
+      style: secondary
+      start: 15
+      end: 32
+    - source: typing_extensions.Union[str, bytes]
+      style: secondary
+      start: 15
+      end: 50
+  "from typing import Optional as Opt\n\ndef find_aliased(user_id: str) -> Opt[User]:\n    return None\n":
+    labels:
+    - source: Opt[User]
+      style: primary
+      start: 70
+      end: 79
+    - source: Opt
+      style: secondary
+      start: 70
+      end: 73
+    - source: typing
+      style: secondary
+      start: 5
+      end: 11
+    - source: Optional
+      style: secondary
+      start: 19
+      end: 27
+    - source: Opt
+      style: secondary
+      start: 31
+      end: 34
+    - source: Optional as Opt
+      style: secondary
+      start: 19
+      end: 34
+    - source: from typing import Optional as Opt
+      style: secondary
+      start: 0
+      end: 34
+    - source: |
+        from typing import Optional as Opt
+        
+        def find_aliased(user_id: str) -> Opt[User]:
+            return None
+      style: secondary
+      start: 0
+      end: 97
+    - source: Opt[User]
+      style: secondary
+      start: 70
+      end: 79
+  "from typing_extensions import Union as U\n\ntype AliasedPayload = U[str, int]\n":
+    labels:
+    - source: U[str, int]
+      style: primary
+      start: 64
+      end: 75
+    - source: U
+      style: secondary
+      start: 64
+      end: 65
+    - source: typing_extensions
+      style: secondary
+      start: 5
+      end: 22
+    - source: Union
+      style: secondary
+      start: 30
+      end: 35
+    - source: U
+      style: secondary
+      start: 39
+      end: 40
+    - source: Union as U
+      style: secondary
+      start: 30
+      end: 40
+    - source: from typing_extensions import Union as U
+      style: secondary
+      start: 0
+      end: 40
+    - source: |
+        from typing_extensions import Union as U
+        
+        type AliasedPayload = U[str, int]
+      style: secondary
+      start: 0
+      end: 76
+    - source: U[str, int]
+      style: secondary
+      start: 64
+      end: 75
+  "import typing as t\n\ndef decode_mod_alias(raw: t.Optional[bytes]) -> str:\n    return \"\"\n":
+    labels:
+    - source: t.Optional[bytes]
+      style: primary
+      start: 46
+      end: 63
+    - source: t
+      style: secondary
+      start: 46
+      end: 47
+    - source: Optional
+      style: secondary
+      start: 48
+      end: 56
+    - source: t.Optional
+      style: secondary
+      start: 46
+      end: 56
+    - source: typing
+      style: secondary
+      start: 7
+      end: 13
+    - source: t
+      style: secondary
+      start: 17
+      end: 18
+    - source: typing as t
+      style: secondary
+      start: 7
+      end: 18
+    - source: import typing as t
+      style: secondary
+      start: 0
+      end: 18
+    - source: |
+        import typing as t
+        
+        def decode_mod_alias(raw: t.Optional[bytes]) -> str:
+            return ""
+      style: secondary
+      start: 0
+      end: 87
+    - source: t.Optional[bytes]
+      style: secondary
+      start: 46
+      end: 63
+  "type Payload = Union[str, int]\n":
+    labels:
+    - source: Union[str, int]
+      style: primary
+      start: 15
+      end: 30
+    - source: Union[str, int]
+      style: secondary
+      start: 15
+      end: 30

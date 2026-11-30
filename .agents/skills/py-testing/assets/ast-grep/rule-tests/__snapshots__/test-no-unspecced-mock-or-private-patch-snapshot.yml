@@ -1,0 +1,84 @@
+id: test-no-unspecced-mock-or-private-patch
+snapshots:
+  "@patch(\"my_pkg.shell.http.fetch_json\")\ndef test_patch_missing_autospec(mock_fetch: MagicMock) -> None:\n    mock_fetch.return_value = {}\n":
+    labels:
+    - source: patch("my_pkg.shell.http.fetch_json")
+      style: primary
+      start: 1
+      end: 38
+  "@patch.object(OrderService, \"_validate_coupon\", autospec=True)\ndef test_private_helper_patched(mock_val: MagicMock) -> None:\n    mock_val.return_value = True\n":
+    labels:
+    - source: patch.object(OrderService, "_validate_coupon", autospec=True)
+      style: primary
+      start: 1
+      end: 62
+    - source: "\"_validate_coupon\""
+      style: secondary
+      start: 28
+      end: 46
+    - source: "\"_validate_coupon\""
+      style: secondary
+      start: 28
+      end: 46
+  "def test_mocker_patch_autospec_false(mocker: MockerFixture) -> None:\n    mocker.patch(\"my_pkg.shell.http.fetch_json\", autospec=False)\n":
+    labels:
+    - source: mocker.patch("my_pkg.shell.http.fetch_json", autospec=False)
+      style: primary
+      start: 73
+      end: 133
+  "def test_mocker_private_patch_object(mocker: MockerFixture) -> None:\n    mocker.patch.object(OrderService, \"_parse_token\", autospec=True)\n":
+    labels:
+    - source: mocker.patch.object(OrderService, "_parse_token", autospec=True)
+      style: primary
+      start: 73
+      end: 137
+    - source: "\"_parse_token\""
+      style: secondary
+      start: 107
+      end: 121
+    - source: "\"_parse_token\""
+      style: secondary
+      start: 107
+      end: 121
+  "def test_unspecced_async_mock() -> None:\n    client = AsyncMock()\n    client.get.return_value = {}\n":
+    labels:
+    - source: AsyncMock()
+      style: primary
+      start: 54
+      end: 65
+  "def test_unspecced_magic_mock() -> None:\n    client = MagicMock()\n    client.get.return_value = {}\n":
+    labels:
+    - source: MagicMock()
+      style: primary
+      start: 54
+      end: 65
+  "def test_unspecced_mock() -> None:\n    client = Mock()\n    client.get.return_value = {}\n":
+    labels:
+    - source: Mock()
+      style: primary
+      start: 48
+      end: 54
+  "def test_unspecced_qualified_async_mock() -> None:\n    client = unittest.mock.AsyncMock()\n    client.call.return_value = 1\n":
+    labels:
+    - source: unittest.mock.AsyncMock()
+      style: primary
+      start: 64
+      end: 89
+  "def test_unspecced_qualified_magic_mock() -> None:\n    client = unittest.mock.MagicMock()\n    client.call.return_value = 1\n":
+    labels:
+    - source: unittest.mock.MagicMock()
+      style: primary
+      start: 64
+      end: 89
+  "def test_unspecced_qualified_mock() -> None:\n    client = unittest.mock.MagicMock()\n    client.call.return_value = 1\n":
+    labels:
+    - source: unittest.mock.MagicMock()
+      style: primary
+      start: 58
+      end: 83
+  "def test_unspecced_qualified_mock() -> None:\n    client = unittest.mock.Mock()\n    client.call.return_value = 1\n":
+    labels:
+    - source: unittest.mock.Mock()
+      style: primary
+      start: 58
+      end: 78

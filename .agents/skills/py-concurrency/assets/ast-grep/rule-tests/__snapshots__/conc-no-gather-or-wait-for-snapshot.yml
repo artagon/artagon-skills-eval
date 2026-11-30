@@ -1,0 +1,20 @@
+id: conc-no-gather-or-wait-for
+snapshots:
+  "async def bad_deadline(url: str) -> bytes:\n    return await asyncio.wait_for(fetch_bytes(url), timeout=3.0)\n":
+    labels:
+    - source: asyncio.wait_for(fetch_bytes(url), timeout=3.0)
+      style: primary
+      start: 60
+      end: 107
+  "async def bad_fanout() -> tuple[str, str]:\n    return await asyncio.gather(fetch_a(), fetch_b())\n":
+    labels:
+    - source: asyncio.gather(fetch_a(), fetch_b())
+      style: primary
+      start: 60
+      end: 96
+  "async def bad_partial(coros: list[Awaitable[str]]) -> list[object]:\n    return await asyncio.gather(*coros, return_exceptions=True)\n":
+    labels:
+    - source: asyncio.gather(*coros, return_exceptions=True)
+      style: primary
+      start: 85
+      end: 131

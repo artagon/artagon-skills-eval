@@ -1,0 +1,271 @@
+id: conc-require-bounded-queue
+language: Python
+severity: error
+message: "Pass a positive maxsize to asyncio queues and never pass math.inf or infinite float bounds to AnyIO memory streams."
+note: "asyncio.Queue(), maxsize=0, and negative maxsize values create unbounded queues that exhaust memory under fast producers. Conversely, anyio.create_memory_object_stream() defaults to 0 (valid synchronous rendezvous backpressure) and only becomes unbounded when math.inf, inf, or float('inf'/'Infinity') is passed."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-asyncio-queue-import:
+    kind: import_from_statement
+    all:
+      - has:
+          field: module_name
+          regex: '^asyncio(?:\.queues)?$'
+      - has:
+          stopBy: neighbor
+          any:
+            - kind: dotted_name
+              all:
+                - regex: '^(Queue|LifoQueue|PriorityQueue)$'
+                - has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $Q
+            - kind: aliased_import
+              all:
+                - has:
+                    field: name
+                    regex: '^(Queue|LifoQueue|PriorityQueue)$'
+                - has:
+                    field: alias
+                    pattern: $Q
+  has-body-shadow-queue:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $Q
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $Q
+        - kind: assignment
+          has:
+            field: left
+            kind: identifier
+            pattern: $Q
+        - kind: import_from_statement
+          all:
+            - not:
+                has:
+                  field: module_name
+                  regex: '^asyncio(?:\.queues)?$'
+            - has:
+                stopBy: neighbor
+                any:
+                  - kind: dotted_name
+                    has:
+                      kind: identifier
+                      stopBy: neighbor
+                      pattern: $Q
+                  - kind: aliased_import
+                    has:
+                      field: alias
+                      pattern: $Q
+  is-clean-asyncio-queue-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-asyncio-queue-import
+      - not:
+          matches: has-body-shadow-queue
+  is-locally-shadowed-queue:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy:
+        matches: is-clean-asyncio-queue-block
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $Q
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $Q
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $Q
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $Q
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $Q
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $Q
+        - has:
+            field: body
+            matches: has-body-shadow-queue
+  is-asyncio-queue-base:
+    any:
+      - kind: attribute
+        all:
+          - has:
+              field: object
+              regex: '^asyncio$'
+          - has:
+              field: attribute
+              regex: '^(Queue|LifoQueue|PriorityQueue)$'
+      - all:
+          - kind: identifier
+            pattern: $Q
+          - inside:
+              stopBy: end
+              any:
+                - kind: module
+                  not:
+                    has:
+                      stopBy: neighbor
+                      kind: class_definition
+                      has:
+                        field: name
+                        pattern: $Q
+                - kind: block
+                  inside:
+                    field: body
+                    kind: function_definition
+                    stopBy: neighbor
+                  not:
+                    matches: has-body-shadow-queue
+              has:
+                stopBy:
+                  any:
+                    - kind: function_definition
+                    - kind: class_definition
+                matches: is-asyncio-queue-import
+          - not:
+              matches: is-locally-shadowed-queue
+  is-asyncio-queue-fn:
+    any:
+      - matches: is-asyncio-queue-base
+      - kind: subscript
+        has:
+          field: value
+          matches: is-asyncio-queue-base
+  is-non-positive-int-leaf:
+    any:
+      - kind: integer
+        regex: '^(?:0(?:_?0)*|0[xXoObB](?:_?0)+)$'
+      - kind: unary_operator
+        regex: '^(?:-\s*(?:\(\s*(?:#[^\n]*\n\s*)*)*(?:[0-9][0-9_]*|0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+)(?:\s*(?:#[^\n]*\n\s*)*\))*|\+\s*(?:\(\s*(?:#[^\n]*\n\s*)*)*(?:0(?:_?0)*|0[xXoObB](?:_?0)+)(?:\s*(?:#[^\n]*\n\s*)*\))*)$'
+  is-non-positive-int:
+    any:
+      - matches: is-non-positive-int-leaf
+      - kind: parenthesized_expression
+        has:
+          stopBy:
+            not:
+              kind: parenthesized_expression
+          matches: is-non-positive-int-leaf
+  is-anyio-stream-base:
+    any:
+      - kind: identifier
+        regex: '^create_memory_object_stream$'
+      - kind: attribute
+        all:
+          - has:
+              field: object
+              regex: '^anyio$'
+          - has:
+              field: attribute
+              regex: '^create_memory_object_stream$'
+  is-anyio-stream-fn:
+    any:
+      - matches: is-anyio-stream-base
+      - kind: subscript
+        has:
+          field: value
+          matches: is-anyio-stream-base
+  is-infinite-size:
+    any:
+      - pattern: math.inf
+      - kind: identifier
+        regex: '^inf$'
+      - kind: call
+        all:
+          - has:
+              field: function
+              kind: identifier
+              regex: '^float$'
+          - has:
+              field: arguments
+              has:
+                kind: string
+                stopBy: neighbor
+                regex: '(?i)^[''"]\s*\+?\s*inf(?:inity)?\s*[''"]$'
+rule:
+  kind: call
+  any:
+    - has:
+        field: function
+        matches: is-asyncio-queue-fn
+      any:
+        - not:
+            has:
+              field: arguments
+              has:
+                regex: '[^()\s]'
+        - has:
+            field: arguments
+            has:
+              stopBy: neighbor
+              any:
+                - matches: is-non-positive-int
+                - kind: keyword_argument
+                  all:
+                    - has:
+                        field: name
+                        regex: '^maxsize$'
+                    - has:
+                        field: value
+                        matches: is-non-positive-int
+    - all:
+        - has:
+            field: function
+            matches: is-anyio-stream-fn
+        - has:
+            field: arguments
+            has:
+              stopBy: neighbor
+              any:
+                - matches: is-infinite-size
+                - kind: keyword_argument
+                  all:
+                    - has:
+                        field: name
+                        regex: '^max_buffer_size$'
+                    - has:
+                        field: value
+                        matches: is-infinite-size

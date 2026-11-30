@@ -1,0 +1,15 @@
+id: obs-no-unsealed-value-in-logs
+valid:
+  - |
+    logger.info("auth_checked", api_cred=settings.api_cred)
+  - |
+    headers = {"Authorization": f"Bearer {settings.api_cred.unseal(unseal_cap)}"}
+  - |
+    raw_value = settings.api_cred.get_secret_value()
+invalid:
+  - |
+    logger.info("auth_debug", cred=str(settings.api_cred.get_secret_value()))
+  - |
+    Console(stderr=True).print(settings.api_cred.unseal(unseal_cap))
+  - |
+    print(vault_entry.reveal(unseal_cap), file=sys.stderr)

@@ -1,0 +1,70 @@
+id: sec-no-insecure-temp-or-weak-hash
+snapshots:
+  "bare_md5 = md5(payload_bytes).hexdigest()\n":
+    labels:
+    - source: md5(payload_bytes)
+      style: primary
+      start: 11
+      end: 29
+  "bare_sha1 = sha1(payload_bytes).hexdigest()\n":
+    labels:
+    - source: sha1(payload_bytes)
+      style: primary
+      start: 12
+      end: 31
+  "reset_code = random.randint(100000, 999999)\n":
+    labels:
+    - source: reset_code = random.randint(100000, 999999)
+      style: primary
+      start: 0
+      end: 43
+    - source: reset_code
+      style: secondary
+      start: 0
+      end: 10
+    - source: random.randint(100000, 999999)
+      style: secondary
+      start: 13
+      end: 43
+  "session_id = f\"sid_{random.randint(1000, 9999)}\"\n":
+    labels:
+    - source: session_id = f"sid_{random.randint(1000, 9999)}"
+      style: primary
+      start: 0
+      end: 48
+    - source: session_id
+      style: secondary
+      start: 0
+      end: 10
+    - source: random.randint(1000, 9999)
+      style: secondary
+      start: 20
+      end: 46
+    - source: f"sid_{random.randint(1000, 9999)}"
+      style: secondary
+      start: 13
+      end: 48
+  "tmp_bare = mktemp(suffix=\".json\")\n":
+    labels:
+    - source: mktemp(suffix=".json")
+      style: primary
+      start: 11
+      end: 33
+  "tmp_path = tempfile.mktemp(suffix=\".json\")\n":
+    labels:
+    - source: tempfile.mktemp(suffix=".json")
+      style: primary
+      start: 11
+      end: 42
+  "weak_digest = hashlib.sha1(payload_bytes).hexdigest()\n":
+    labels:
+    - source: hashlib.sha1(payload_bytes)
+      style: primary
+      start: 14
+      end: 41
+  "weak_md5 = hashlib.md5(payload_bytes).hexdigest()\n":
+    labels:
+    - source: hashlib.md5(payload_bytes)
+      style: primary
+      start: 11
+      end: 37

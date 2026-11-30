@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-python",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "py-concurrency-01",
+      "project": "artagon-python",
+      "intent": "Refactor an async Python fetcher that uses `asyncio.gather(..., return_exceptions=True)`, `asyncio.wait_for(...)`, and an early-breaking `async for` over an async generator so it enforces bounded concurrency, collects expected upstream errors per item without leaking tasks, and closes the stream deterministically.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Replaces `asyncio.gather` and `asyncio.wait_for` with `asyncio.TaskGroup` and `asyncio.timeout(...)` with `TimeoutError` caught outside the `async with` block\n- Bounds in-flight work with `asyncio.BoundedSemaphore` (or `anyio.CapacityLimiter`) and catches only expected `Exception` subclasses per item so `CancelledError` still cancels siblings\n- Wraps the early-breaking `async for` loop in `contextlib.aclosing(...)` so generator cleanup runs deterministically instead of waiting for garbage collection",
+      "judge": {},
+      "tags": [
+        "py-concurrency",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-concurrency",
+      "task_family": "conc-beh-taskgroup-aclosing",
+      "critical": true
+    },
+    {
+      "id": "py-concurrency-02",
+      "project": "artagon-python",
+      "intent": "Design two bounded producer-consumer pipelines in Python: one targeting Python 3.13+ stdlib `asyncio.Queue` without sentinel counting, and one targeting backend-agnostic `anyio` memory streams, explaining why default stream buffer sizes differ between the two.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses a positive `maxsize` on `asyncio.Queue` with Python 3.13+ `queue.shutdown()` / `queue.shutdown(immediate=True)` and handles `asyncio.QueueShutDown`\n- Uses typed `anyio.create_memory_object_stream` with deterministic `async with` sender/receiver clone closure\n- Explains accurately that `asyncio.Queue(0)` is unbounded whereas `anyio.create_memory_object_stream(0)` (or omitted) is valid rendezvous backpressure and `math.inf` is unbounded",
+      "judge": {},
+      "tags": [
+        "py-concurrency",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-concurrency",
+      "task_family": "conc-beh-queue-shutdown-anyio",
+      "critical": false
+    },
+    {
+      "id": "py-concurrency-03",
+      "project": "artagon-python",
+      "intent": "Wrap an async `httpx` payment `POST` adapter with single-layer jittered retries (`stamina` or `tenacity`), `Retry-After` header handling under a 10-second SLA deadline, and an algebraic circuit breaker that prevents a `HALF_OPEN` recovery stampede.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Requires an `Idempotency-Key` header before retrying mutating `POST` requests and disables duplicate inner transport retries\n- Parses HTTP `Retry-After` and fails fast when the requested wait exceeds the remaining outer `asyncio.timeout` budget\n- Models circuit state as pure frozen `ClosedCircuit | OpenCircuit | HalfOpenCircuit` ADTs with a single-flight `HALF_OPEN` probe guard that never swallows `BaseException`",
+      "judge": {},
+      "tags": [
+        "py-concurrency",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-concurrency",
+      "task_family": "conc-beh-retry-after-circuit-breaker",
+      "critical": true
+    },
+    {
+      "id": "py-concurrency-04",
+      "project": "artagon-python",
+      "intent": "Implement an async multi-shard cluster manager in Python 3.12+ that dynamically opens `N` async shard connections on startup, rolls back already-opened connections in LIFO order if shard `K` fails to connect, and fans out concurrent health probes once active.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Annotates `__aenter__ -> Self` and `__aexit__ -> None` (and uses `Generator[T, None, None]` / `AsyncGenerator[T, None]` if helper context managers are written)\n- Acquires dynamic shard sessions on a temporary `AsyncExitStack` and calls `pop_all()` only after all shards succeed so partial startup unwinds in LIFO order\n- Executes shard health queries concurrently via `asyncio.TaskGroup` under `asyncio.timeout(...)` rather than sequential `await` loops",
+      "judge": {},
+      "tags": [
+        "py-concurrency",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "py-concurrency",
+      "task_family": "conc-beh-exitstack-pop-all",
+      "critical": true
+    }
+  ]
+}

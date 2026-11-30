@@ -1,0 +1,336 @@
+id: types-prefer-typeis-over-typeguard
+language: Python
+severity: warning
+message: "Prefer PEP 742 TypeIs[T] over TypeGuard[T] for sound bidirectional narrowing in both if and else branches."
+note: "TypeGuard[T] does not narrow the else branch and permits unsound narrowing; use TypeIs[T] (typing on 3.13+, typing_extensions on 3.12) whenever the predicate is exact. Respects local shadowing and catches aliased typing/typing_extensions imports."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-shadowed-typeguard:
+    inside:
+      kind: module
+      stopBy: end
+      has:
+        stopBy: end
+        any:
+          - kind: class_definition
+            has:
+              field: name
+              regex: '^TypeGuard$'
+          - kind: type_alias_statement
+            has:
+              field: left
+              regex: '^TypeGuard(?:\[|$)'
+          - kind: assignment
+            inside:
+              kind: expression_statement
+              inside:
+                kind: module
+            has:
+              field: left
+              regex: '^TypeGuard$'
+          - kind: import_from_statement
+            all:
+              - not:
+                  has:
+                    field: module_name
+                    regex: '^(typing|typing_extensions)$'
+              - has:
+                  stopBy: neighbor
+                  any:
+                    - kind: dotted_name
+                      regex: '^TypeGuard$'
+                    - kind: aliased_import
+                      has:
+                        field: alias
+                        regex: '^TypeGuard$'
+  is-locally-shadowed-typeguard:
+    any:
+      - inside:
+          field: body
+          kind: function_definition
+          stopBy: end
+          any:
+            - has:
+                field: parameters
+                has:
+                  stopBy: neighbor
+                  any:
+                    - kind: identifier
+                      regex: '^TypeGuard$'
+                    - kind: typed_parameter
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^TypeGuard$'
+                    - kind: default_parameter
+                      has:
+                        field: name
+                        regex: '^TypeGuard$'
+                    - kind: typed_default_parameter
+                      has:
+                        field: name
+                        regex: '^TypeGuard$'
+                    - kind: list_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^TypeGuard$'
+                    - kind: dictionary_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        regex: '^TypeGuard$'
+            - has:
+                field: body
+                has:
+                  stopBy:
+                    any:
+                      - kind: function_definition
+                      - kind: class_definition
+                  any:
+                    - kind: class_definition
+                      has:
+                        field: name
+                        regex: '^TypeGuard$'
+                    - kind: type_alias_statement
+                      has:
+                        field: left
+                        regex: '^TypeGuard(?:\[|$)'
+                    - kind: assignment
+                      has:
+                        field: left
+                        kind: identifier
+                        regex: '^TypeGuard$'
+      - inside:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+          stopBy: end
+          has:
+            field: type_parameters
+            has:
+              kind: type
+              stopBy: neighbor
+              has:
+                kind: identifier
+                stopBy: neighbor
+                regex: '^TypeGuard$'
+  is-locally-shadowed-alias:
+    any:
+      - inside:
+          field: body
+          kind: function_definition
+          stopBy: end
+          any:
+            - has:
+                field: parameters
+                has:
+                  stopBy: neighbor
+                  any:
+                    - kind: identifier
+                      pattern: $ALIAS
+                    - kind: typed_parameter
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        pattern: $ALIAS
+                    - kind: default_parameter
+                      has:
+                        field: name
+                        pattern: $ALIAS
+                    - kind: typed_default_parameter
+                      has:
+                        field: name
+                        pattern: $ALIAS
+                    - kind: list_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        pattern: $ALIAS
+                    - kind: dictionary_splat_pattern
+                      has:
+                        kind: identifier
+                        stopBy: neighbor
+                        pattern: $ALIAS
+            - has:
+                field: body
+                has:
+                  stopBy:
+                    any:
+                      - kind: function_definition
+                      - kind: class_definition
+                  any:
+                    - kind: class_definition
+                      has:
+                        field: name
+                        pattern: $ALIAS
+                    - kind: assignment
+                      has:
+                        field: left
+                        kind: identifier
+                        pattern: $ALIAS
+      - inside:
+          kind: module
+          stopBy: end
+          has:
+            stopBy: neighbor
+            any:
+              - kind: class_definition
+                has:
+                  field: name
+                  pattern: $ALIAS
+              - kind: expression_statement
+                has:
+                  stopBy: neighbor
+                  kind: assignment
+                  has:
+                    field: left
+                    kind: identifier
+                    pattern: $ALIAS
+      - inside:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+          stopBy: end
+          has:
+            field: type_parameters
+            has:
+              kind: type
+              stopBy: neighbor
+              has:
+                kind: identifier
+                stopBy: neighbor
+                pattern: $ALIAS
+  is-locally-shadowed-mod:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: end
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $MOD
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $MOD
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $MOD
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $MOD
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $MOD
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $MOD
+        - has:
+            field: body
+            has:
+              stopBy:
+                any:
+                  - kind: function_definition
+                  - kind: class_definition
+              kind: assignment
+              has:
+                field: left
+                kind: identifier
+                pattern: $MOD
+  is-typing-mod-alias:
+    inside:
+      kind: module
+      stopBy: end
+      has:
+        stopBy: end
+        kind: import_statement
+        has:
+          kind: aliased_import
+          stopBy: neighbor
+          all:
+            - has:
+                field: name
+                regex: '^(typing|typing_extensions)$'
+            - has:
+                field: alias
+                pattern: $MOD
+rule:
+  inside:
+    kind: type
+    stopBy: end
+  any:
+    - all:
+        - kind: generic_type
+        - has:
+            kind: identifier
+            stopBy: neighbor
+            regex: '^TypeGuard$'
+        - not:
+            matches: is-shadowed-typeguard
+        - not:
+            matches: is-locally-shadowed-typeguard
+    - all:
+        - kind: generic_type
+        - has:
+            kind: identifier
+            stopBy: neighbor
+            pattern: $ALIAS
+        - inside:
+            kind: module
+            stopBy: end
+            has:
+              stopBy: end
+              kind: import_from_statement
+              all:
+                - has:
+                    field: module_name
+                    regex: '^(typing|typing_extensions)$'
+                - has:
+                    kind: aliased_import
+                    stopBy: neighbor
+                    all:
+                      - has:
+                          field: name
+                          regex: '^TypeGuard$'
+                      - has:
+                          field: alias
+                          pattern: $ALIAS
+        - not:
+            matches: is-locally-shadowed-alias
+    - all:
+        - kind: subscript
+        - has:
+            field: value
+            kind: attribute
+            all:
+              - has:
+                  field: object
+                  pattern: $MOD
+              - has:
+                  field: attribute
+                  regex: '^TypeGuard$'
+        - any:
+            - has:
+                field: value
+                has:
+                  field: object
+                  regex: '^(typing|typing_extensions)$'
+            - matches: is-typing-mod-alias
+        - not:
+            matches: is-locally-shadowed-mod

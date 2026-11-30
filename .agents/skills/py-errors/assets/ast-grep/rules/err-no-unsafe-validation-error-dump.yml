@@ -1,0 +1,48 @@
+id: err-no-unsafe-validation-error-dump
+language: Python
+severity: error
+message: "Never call json.dumps(exc.errors(...)) or exc.json(...) without include_input=False and include_context=False; project via public_validation_errors()."
+note: "exc.errors() embeds non-JSON-serializable ValueError objects in ctx['error'], and default include_input=True echoes raw unparsed SecretStr values."
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: json.dumps($EXC.errors($$$ARGS))
+    - all:
+        - pattern: $EXC.json($$$ARGS)
+        - has:
+            field: function
+            kind: attribute
+            has:
+              field: object
+              regex: '^(exc|err|e|validation_err|val_err)$'
+        - any:
+            - not:
+                has:
+                  field: arguments
+                  has:
+                    kind: keyword_argument
+                    stopBy: neighbor
+                    all:
+                      - has:
+                          field: name
+                          regex: '^include_input$'
+                      - has:
+                          field: value
+                          pattern: "False"
+            - not:
+                has:
+                  field: arguments
+                  has:
+                    kind: keyword_argument
+                    stopBy: neighbor
+                    all:
+                      - has:
+                          field: name
+                          regex: '^include_context$'
+                      - has:
+                          field: value
+                          pattern: "False"

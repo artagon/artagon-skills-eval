@@ -1,0 +1,20 @@
+id: gate-no-unscoped-suppression-comments
+language: Python
+severity: error
+message: "Type-checker ignore comments (# type: ignore, # pyright: ignore, # basedpyright: ignore, # ty: ignore) and bare # noqa comments are forbidden in production code."
+note: "Fix static typing errors structurally (Protocols, TypeIs, assert_never). When a Ruff exemption is unavoidable, scope it explicitly as # noqa: RULE_ID."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: comment
+  any:
+    - regex: '#\s*(?:type|pyright|basedpyright|ty):\s*ignore\b'
+    - all:
+        - regex: '#\s*noqa\b'
+        - not:
+            regex: '#\s*noqa\s*:'

@@ -1,0 +1,14 @@
+id: rev-no-assert-in-production
+language: Python
+severity: error
+message: "Do not use assert statements in production code; validate invariants explicitly with exceptions or typed Result values."
+note: "Python strips assert statements under -O / PYTHONOPTIMIZE=1. Replace runtime guards with explicit conditional raises or Pydantic/TypeIs checks."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  kind: assert_statement

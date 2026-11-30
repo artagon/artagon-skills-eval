@@ -1,0 +1,534 @@
+id: conc-require-network-timeout
+language: Python
+severity: error
+message: "Pass an explicit non-None timeout= on HTTP and URL requests and never disable timeouts with timeout=None."
+note: "Top-level requests.*, httpx.*, urllib.request.urlopen, and aiohttp.request calls without a bounded timeout (or any requests/httpx/urllib/aiohttp call with timeout=None or ClientTimeout(total=None)) can hang indefinitely on blackholed peers."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  is-none-expr:
+    regex: '^(?:\(\s*(?:#[^\n]*\n\s*)*)*None(?:\s*(?:#[^\n]*\n\s*)*\))*$'
+  is-aiohttp-session-import:
+    kind: import_from_statement
+    all:
+      - has:
+          field: module_name
+          regex: '^aiohttp(?:\.client)?$'
+      - has:
+          stopBy: neighbor
+          any:
+            - kind: dotted_name
+              all:
+                - regex: '^ClientSession$'
+                - has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $CS
+            - kind: aliased_import
+              all:
+                - has:
+                    field: name
+                    regex: '^ClientSession$'
+                - has:
+                    field: alias
+                    pattern: $CS
+  has-body-shadow-aiohttp-session:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $CS
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $CS
+        - kind: assignment
+          has:
+            field: left
+            kind: identifier
+            pattern: $CS
+        - kind: import_from_statement
+          all:
+            - not:
+                has:
+                  field: module_name
+                  regex: '^aiohttp(?:\.client)?$'
+            - has:
+                stopBy: neighbor
+                any:
+                  - kind: dotted_name
+                    has:
+                      kind: identifier
+                      stopBy: neighbor
+                      pattern: $CS
+                  - kind: aliased_import
+                    has:
+                      field: alias
+                      pattern: $CS
+  is-clean-aiohttp-session-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-aiohttp-session-import
+      - not:
+          matches: has-body-shadow-aiohttp-session
+  is-imported-aiohttp-session:
+    kind: call
+    all:
+      - has:
+          field: function
+          kind: identifier
+          pattern: $CS
+      - inside:
+          stopBy: end
+          any:
+            - kind: module
+              not:
+                has:
+                  stopBy: neighbor
+                  kind: class_definition
+                  has:
+                    field: name
+                    pattern: $CS
+            - kind: block
+              inside:
+                field: body
+                kind: function_definition
+                stopBy: neighbor
+              not:
+                matches: has-body-shadow-aiohttp-session
+          has:
+            stopBy:
+              any:
+                - kind: function_definition
+                - kind: class_definition
+            matches: is-aiohttp-session-import
+      - not:
+          inside:
+            field: body
+            kind: function_definition
+            stopBy:
+              matches: is-clean-aiohttp-session-block
+            any:
+              - has:
+                  field: parameters
+                  has:
+                    stopBy: neighbor
+                    any:
+                      - kind: identifier
+                        pattern: $CS
+                      - kind: typed_parameter
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $CS
+                      - kind: default_parameter
+                        has:
+                          field: name
+                          pattern: $CS
+                      - kind: typed_default_parameter
+                        has:
+                          field: name
+                          pattern: $CS
+                      - kind: list_splat_pattern
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $CS
+                      - kind: dictionary_splat_pattern
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $CS
+              - has:
+                  field: body
+                  matches: has-body-shadow-aiohttp-session
+  is-httpx-client-import:
+    kind: import_from_statement
+    all:
+      - has:
+          field: module_name
+          regex: '^httpx(?:\.|$)'
+      - has:
+          stopBy: neighbor
+          any:
+            - kind: dotted_name
+              all:
+                - regex: '^(Client|AsyncClient)$'
+                - has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $HC
+            - kind: aliased_import
+              all:
+                - has:
+                    field: name
+                    regex: '^(Client|AsyncClient)$'
+                - has:
+                    field: alias
+                    pattern: $HC
+  has-body-shadow-httpx-client:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $HC
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $HC
+        - kind: assignment
+          has:
+            field: left
+            kind: identifier
+            pattern: $HC
+        - kind: import_from_statement
+          all:
+            - not:
+                has:
+                  field: module_name
+                  regex: '^httpx(?:\.|$)'
+            - has:
+                stopBy: neighbor
+                any:
+                  - kind: dotted_name
+                    has:
+                      kind: identifier
+                      stopBy: neighbor
+                      pattern: $HC
+                  - kind: aliased_import
+                    has:
+                      field: alias
+                      pattern: $HC
+  is-clean-httpx-client-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-httpx-client-import
+      - not:
+          matches: has-body-shadow-httpx-client
+  is-imported-httpx-client:
+    kind: call
+    all:
+      - has:
+          field: function
+          kind: identifier
+          pattern: $HC
+      - inside:
+          stopBy: end
+          any:
+            - kind: module
+              not:
+                has:
+                  stopBy: neighbor
+                  kind: class_definition
+                  has:
+                    field: name
+                    pattern: $HC
+            - kind: block
+              inside:
+                field: body
+                kind: function_definition
+                stopBy: neighbor
+              not:
+                matches: has-body-shadow-httpx-client
+          has:
+            stopBy:
+              any:
+                - kind: function_definition
+                - kind: class_definition
+            matches: is-httpx-client-import
+      - not:
+          inside:
+            field: body
+            kind: function_definition
+            stopBy:
+              matches: is-clean-httpx-client-block
+            any:
+              - has:
+                  field: parameters
+                  has:
+                    stopBy: neighbor
+                    any:
+                      - kind: identifier
+                        pattern: $HC
+                      - kind: typed_parameter
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $HC
+                      - kind: default_parameter
+                        has:
+                          field: name
+                          pattern: $HC
+                      - kind: typed_default_parameter
+                        has:
+                          field: name
+                          pattern: $HC
+                      - kind: list_splat_pattern
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $HC
+                      - kind: dictionary_splat_pattern
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $HC
+              - has:
+                  field: body
+                  matches: has-body-shadow-httpx-client
+  is-aiohttp-timeout-import:
+    kind: import_from_statement
+    all:
+      - has:
+          field: module_name
+          regex: '^aiohttp(?:\.client)?$'
+      - has:
+          stopBy: neighbor
+          any:
+            - kind: dotted_name
+              all:
+                - regex: '^ClientTimeout$'
+                - has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $CT
+            - kind: aliased_import
+              all:
+                - has:
+                    field: name
+                    regex: '^ClientTimeout$'
+                - has:
+                    field: alias
+                    pattern: $CT
+  has-body-shadow-aiohttp-timeout:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $CT
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $CT
+        - kind: assignment
+          has:
+            field: left
+            kind: identifier
+            pattern: $CT
+        - kind: import_from_statement
+          all:
+            - not:
+                has:
+                  field: module_name
+                  regex: '^aiohttp(?:\.client)?$'
+            - has:
+                stopBy: neighbor
+                any:
+                  - kind: dotted_name
+                    has:
+                      kind: identifier
+                      stopBy: neighbor
+                      pattern: $CT
+                  - kind: aliased_import
+                    has:
+                      field: alias
+                      pattern: $CT
+  is-clean-aiohttp-timeout-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-aiohttp-timeout-import
+      - not:
+          matches: has-body-shadow-aiohttp-timeout
+  is-imported-aiohttp-timeout:
+    kind: call
+    all:
+      - has:
+          field: function
+          kind: identifier
+          pattern: $CT
+      - inside:
+          stopBy: end
+          any:
+            - kind: module
+              not:
+                has:
+                  stopBy: neighbor
+                  kind: class_definition
+                  has:
+                    field: name
+                    pattern: $CT
+            - kind: block
+              inside:
+                field: body
+                kind: function_definition
+                stopBy: neighbor
+              not:
+                matches: has-body-shadow-aiohttp-timeout
+          has:
+            stopBy:
+              any:
+                - kind: function_definition
+                - kind: class_definition
+            matches: is-aiohttp-timeout-import
+      - not:
+          inside:
+            field: body
+            kind: function_definition
+            stopBy:
+              matches: is-clean-aiohttp-timeout-block
+            any:
+              - has:
+                  field: parameters
+                  has:
+                    stopBy: neighbor
+                    any:
+                      - kind: identifier
+                        pattern: $CT
+                      - kind: typed_parameter
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $CT
+                      - kind: default_parameter
+                        has:
+                          field: name
+                          pattern: $CT
+                      - kind: typed_default_parameter
+                        has:
+                          field: name
+                          pattern: $CT
+                      - kind: list_splat_pattern
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $CT
+                      - kind: dictionary_splat_pattern
+                        has:
+                          kind: identifier
+                          stopBy: neighbor
+                          pattern: $CT
+              - has:
+                  field: body
+                  matches: has-body-shadow-aiohttp-timeout
+rule:
+  any:
+    - all:
+        - any:
+            - kind: call
+              has:
+                field: function
+                kind: attribute
+                all:
+                  - has:
+                      field: object
+                      regex: '^(requests|httpx)$'
+                  - has:
+                      field: attribute
+                      regex: '^(get|post|put|delete|patch|head|options|request)$'
+            - pattern: urllib.request.urlopen($$$ARGS)
+            - pattern: aiohttp.request($$$ARGS)
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                stopBy: neighbor
+                all:
+                  - has:
+                      field: name
+                      regex: '^timeout$'
+                  - has:
+                      field: value
+                      not:
+                        matches: is-none-expr
+    - all:
+        - any:
+            - kind: call
+              has:
+                field: function
+                kind: attribute
+                all:
+                  - has:
+                      field: object
+                      regex: '^httpx$'
+                  - has:
+                      field: attribute
+                      regex: '^(Client|AsyncClient)$'
+            - pattern: aiohttp.ClientSession($$$ARGS)
+            - matches: is-imported-aiohttp-session
+            - matches: is-imported-httpx-client
+        - has:
+            field: arguments
+            has:
+              kind: keyword_argument
+              stopBy: neighbor
+              all:
+                - has:
+                    field: name
+                    regex: '^timeout$'
+                - has:
+                    field: value
+                    matches: is-none-expr
+    - all:
+        - any:
+            - pattern: aiohttp.ClientTimeout($$$ARGS)
+            - matches: is-imported-aiohttp-timeout
+        - has:
+            field: arguments
+            has:
+              kind: keyword_argument
+              stopBy: neighbor
+              all:
+                - has:
+                    field: name
+                    regex: '^total$'
+                - has:
+                    field: value
+                    matches: is-none-expr

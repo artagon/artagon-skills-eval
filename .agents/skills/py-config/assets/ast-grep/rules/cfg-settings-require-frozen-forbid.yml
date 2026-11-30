@@ -1,0 +1,42 @@
+id: cfg-settings-require-frozen-forbid
+language: Python
+severity: error
+message: "SettingsConfigDict(...) must declare both frozen=True and extra='forbid' (plus hide_input_in_errors=True on credential-bearing models)."
+note: "Mutable or open BaseSettings models violate Algebraic Data Type immutability and allow silent configuration drift regardless of keyword order."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+rule:
+  any:
+    - pattern: SettingsConfigDict($$$ARGS)
+    - pattern: pydantic_settings.SettingsConfigDict($$$ARGS)
+  not:
+    all:
+      - has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            stopBy: neighbor
+            all:
+              - has:
+                  field: name
+                  regex: '^frozen$'
+              - has:
+                  field: value
+                  regex: '^True$'
+      - has:
+          field: arguments
+          has:
+            kind: keyword_argument
+            stopBy: neighbor
+            all:
+              - has:
+                  field: name
+                  regex: '^extra$'
+              - has:
+                  field: value
+                  regex: '^["\x27]forbid["\x27]$'

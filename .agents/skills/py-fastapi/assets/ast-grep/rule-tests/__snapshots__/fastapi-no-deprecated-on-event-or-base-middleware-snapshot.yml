@@ -1,0 +1,37 @@
+id: fastapi-no-deprecated-on-event-or-base-middleware
+snapshots:
+  "@app.on_event(\"startup\")\nasync def startup_db() -> None:\n    await init_pool()\n":
+    labels:
+    - source: app.on_event("startup")
+      style: primary
+      start: 1
+      end: 24
+  "app.add_event_handler(\"shutdown\", close_pool)\n":
+    labels:
+    - source: app.add_event_handler("shutdown", close_pool)
+      style: primary
+      start: 0
+      end: 45
+  "app.add_middleware(BaseHTTPMiddleware, dispatch=trace_requests)\n":
+    labels:
+    - source: app.add_middleware(BaseHTTPMiddleware, dispatch=trace_requests)
+      style: primary
+      start: 0
+      end: 63
+  "class TimingMiddleware(BaseHTTPMiddleware):\n    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:\n        return await call_next(request)\n":
+    labels:
+    - source: |-
+        class TimingMiddleware(BaseHTTPMiddleware):
+            async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+                return await call_next(request)
+      style: primary
+      start: 0
+      end: 179
+    - source: BaseHTTPMiddleware
+      style: secondary
+      start: 23
+      end: 41
+    - source: BaseHTTPMiddleware
+      style: secondary
+      start: 23
+      end: 41

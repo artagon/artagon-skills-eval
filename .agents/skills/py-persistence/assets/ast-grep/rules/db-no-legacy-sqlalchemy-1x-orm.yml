@@ -1,0 +1,457 @@
+id: db-no-legacy-sqlalchemy-1x-orm
+language: Python
+severity: error
+message: "Do not use legacy SQLAlchemy 1.x ORM APIs (session.query, declarative_base, bulk_insert_mappings, or class-body Column); use SQLAlchemy 2.0 DeclarativeBase, Mapped/mapped_column, select(), and insert()."
+note: "SQLAlchemy 1.x Column() descriptors erase static Mapped[T] types, and session.query() / bulk_insert_mappings() / declarative_base() are retired 1.x APIs. Keep sa.Column() strictly for Alembic op.add_column() or Core sa.Table()."
+files:
+  - "**/*.py"
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/conftest.py"
+utils:
+  has-sqlalchemy-import:
+    inside:
+      stopBy: end
+      any:
+        - kind: module
+        - kind: block
+          inside:
+            field: body
+            kind: function_definition
+            stopBy: neighbor
+      has:
+        stopBy:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+        any:
+          - kind: import_statement
+            regex: '\bsqlalchemy\b'
+          - kind: import_from_statement
+            has:
+              field: module_name
+              regex: '^sqlalchemy(\.|$)'
+  is-sa-ctor-import-stmt:
+    kind: import_from_statement
+    all:
+      - has:
+          field: module_name
+          regex: '^sqlalchemy(?:\.|$)'
+      - has:
+          stopBy: neighbor
+          any:
+            - kind: dotted_name
+              all:
+                - regex: '^(?:Session|AsyncSession|ScopedSession|scoped_session|sessionmaker|async_sessionmaker)$'
+                - has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SA_CTOR
+            - kind: aliased_import
+              all:
+                - has:
+                    field: name
+                    regex: '^(?:Session|AsyncSession|ScopedSession|scoped_session|sessionmaker|async_sessionmaker)$'
+                - has:
+                    field: alias
+                    pattern: $SA_CTOR
+  is-non-sa-ctor-import-stmt:
+    any:
+      - kind: import_from_statement
+        all:
+          - not:
+              has:
+                field: module_name
+                regex: '^sqlalchemy(?:\.|$)'
+          - has:
+              stopBy: neighbor
+              any:
+                - kind: dotted_name
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SA_CTOR
+                - kind: aliased_import
+                  has:
+                    field: alias
+                    pattern: $SA_CTOR
+      - kind: import_statement
+        has:
+          kind: aliased_import
+          stopBy: neighbor
+          all:
+            - not:
+                has:
+                  field: name
+                  regex: '^sqlalchemy(?:\.|$)'
+            - has:
+                field: alias
+                pattern: $SA_CTOR
+  has-sa-ctor-body-shadow:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $SA_CTOR
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $SA_CTOR
+        - kind: assignment
+          all:
+            - has:
+                field: left
+                kind: identifier
+                pattern: $SA_CTOR
+            - not:
+                has:
+                  field: right
+                  kind: call
+                  regex: '(?i)\b(?:(?:async|scoped)_?)?session(?:maker|factory)\s*\('
+        - matches: is-non-sa-ctor-import-stmt
+  is-clean-sa-ctor-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          matches: is-sa-ctor-import-stmt
+      - not:
+          matches: has-sa-ctor-body-shadow
+  is-sqlalchemy-session-import:
+    inside:
+      stopBy: end
+      any:
+        - kind: module
+          not:
+            has:
+              stopBy: neighbor
+              any:
+                - kind: class_definition
+                  has:
+                    field: name
+                    pattern: $SA_CTOR
+                - matches: is-non-sa-ctor-import-stmt
+        - kind: block
+          inside:
+            field: body
+            kind: function_definition
+            stopBy: neighbor
+          not:
+            matches: has-sa-ctor-body-shadow
+      has:
+        stopBy:
+          any:
+            - kind: function_definition
+            - kind: class_definition
+        matches: is-sa-ctor-import-stmt
+  is-shadowed-sa-ctor:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy:
+        matches: is-clean-sa-ctor-block
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $SA_CTOR
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SA_CTOR
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $SA_CTOR
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $SA_CTOR
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SA_CTOR
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SA_CTOR
+        - has:
+            field: body
+            matches: has-sa-ctor-body-shadow
+  is-shadowed-rhs-session-ctor:
+    any:
+      - all:
+          - any:
+              - has:
+                  field: function
+                  kind: identifier
+                  pattern: $SA_CTOR
+              - has:
+                  field: function
+                  kind: call
+                  has:
+                    field: function
+                    kind: identifier
+                    pattern: $SA_CTOR
+          - any:
+              - matches: is-shadowed-sa-ctor
+              - inside:
+                  kind: module
+                  stopBy:
+                    matches: is-clean-sa-ctor-block
+                  has:
+                    stopBy: neighbor
+                    any:
+                      - kind: class_definition
+                        has:
+                          field: name
+                          pattern: $SA_CTOR
+                      - matches: is-non-sa-ctor-import-stmt
+      - has:
+          field: function
+          kind: attribute
+          has:
+            field: object
+            regex: '^(?:requests|aiohttp|httpx|pandas|pd|boto3)$'
+  is-orm-session-rhs-call:
+    kind: call
+    all:
+      - regex: '(?i)\b(?:(?:async|scoped)_?)?session(?:maker|local|factory)?\s*\(|\b(?:get|make|create|new)_session\s*\('
+      - not:
+          matches: is-shadowed-rhs-session-ctor
+  has-session-var-body-shadow:
+    has:
+      stopBy:
+        any:
+          - kind: function_definition
+          - kind: class_definition
+      any:
+        - kind: class_definition
+          has:
+            field: name
+            pattern: $SESSION
+        - kind: function_definition
+          has:
+            field: name
+            pattern: $SESSION
+        - kind: assignment
+          all:
+            - has:
+                field: left
+                kind: identifier
+                pattern: $SESSION
+            - not:
+                has:
+                  field: right
+                  matches: is-orm-session-rhs-call
+  is-clean-session-var-block:
+    kind: block
+    inside:
+      field: body
+      kind: function_definition
+      stopBy: neighbor
+    all:
+      - has:
+          stopBy:
+            any:
+              - kind: function_definition
+              - kind: class_definition
+          kind: assignment
+          all:
+            - has:
+                field: left
+                pattern: $SESSION
+            - has:
+                field: right
+                matches: is-orm-session-rhs-call
+      - not:
+          matches: has-session-var-body-shadow
+  is-shadowed-session-var:
+    inside:
+      field: body
+      kind: function_definition
+      stopBy:
+        matches: is-clean-session-var-block
+      any:
+        - has:
+            field: parameters
+            has:
+              stopBy: neighbor
+              any:
+                - kind: identifier
+                  pattern: $SESSION
+                - kind: typed_parameter
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SESSION
+                - kind: default_parameter
+                  has:
+                    field: name
+                    pattern: $SESSION
+                - kind: typed_default_parameter
+                  has:
+                    field: name
+                    pattern: $SESSION
+                - kind: list_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SESSION
+                - kind: dictionary_splat_pattern
+                  has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SESSION
+        - has:
+            field: body
+            matches: has-session-var-body-shadow
+  has-orm-session-param:
+    inside:
+      kind: function_definition
+      stopBy:
+        kind: function_definition
+      has:
+        field: parameters
+        has:
+          stopBy: neighbor
+          any:
+            - kind: typed_parameter
+              all:
+                - has:
+                    kind: identifier
+                    stopBy: neighbor
+                    pattern: $SESSION
+                - has:
+                    field: type
+                    regex: '(?:^|\.)(?:Async|Scoped)?Session$|scoped_session'
+            - kind: typed_default_parameter
+              all:
+                - has:
+                    field: name
+                    pattern: $SESSION
+                - has:
+                    field: type
+                    regex: '(?:^|\.)(?:Async|Scoped)?Session$|scoped_session'
+rule:
+  any:
+    - all:
+        - pattern: $SESSION.query($$$ARGS)
+        - any:
+            - matches: has-orm-session-param
+            - has:
+                field: function
+                kind: attribute
+                has:
+                  field: object
+                  kind: call
+                  all:
+                    - any:
+                        - has:
+                            field: function
+                            kind: identifier
+                            pattern: $SA_CTOR
+                        - has:
+                            field: function
+                            kind: call
+                            has:
+                              field: function
+                              kind: identifier
+                              pattern: $SA_CTOR
+                    - matches: is-sqlalchemy-session-import
+                    - not:
+                        matches: is-shadowed-sa-ctor
+            - all:
+                - matches: has-sqlalchemy-import
+                - any:
+                    - has:
+                        field: function
+                        kind: attribute
+                        has:
+                          field: object
+                          regex: '(?i)^(?:self\.)?(?:(?:db|async|orm|sa|sql)_?)?session$'
+                    - all:
+                        - inside:
+                            stopBy: end
+                            any:
+                              - kind: module
+                              - kind: block
+                                inside:
+                                  field: body
+                                  kind: function_definition
+                                  stopBy: neighbor
+                                not:
+                                  matches: has-session-var-body-shadow
+                            has:
+                              stopBy:
+                                any:
+                                  - kind: function_definition
+                                  - kind: class_definition
+                              kind: assignment
+                              all:
+                                - has:
+                                    field: left
+                                    pattern: $SESSION
+                                - has:
+                                    field: right
+                                    matches: is-orm-session-rhs-call
+                        - not:
+                            matches: is-shadowed-session-var
+                    - inside:
+                        kind: with_statement
+                        stopBy:
+                          kind: function_definition
+                        has:
+                          kind: with_clause
+                          stopBy: neighbor
+                          has:
+                            kind: as_pattern
+                            stopBy: end
+                            all:
+                              - has:
+                                  field: alias
+                                  kind: as_pattern_target
+                                  has:
+                                    kind: identifier
+                                    stopBy: neighbor
+                                    pattern: $SESSION
+                              - has:
+                                  stopBy: neighbor
+                                  matches: is-orm-session-rhs-call
+    - pattern: $SESSION.bulk_insert_mappings($$$ARGS)
+    - pattern: $SESSION.bulk_save_objects($$$ARGS)
+    - pattern: declarative_base($$$ARGS)
+    - pattern: $MOD.declarative_base($$$ARGS)
+    - all:
+        - any:
+            - pattern: $COL = Column($$$ARGS)
+            - pattern: $COL = sa.Column($$$ARGS)
+        - inside:
+            stopBy: neighbor
+            kind: expression_statement
+            inside:
+              stopBy: neighbor
+              kind: block
+              inside:
+                stopBy: neighbor
+                kind: class_definition

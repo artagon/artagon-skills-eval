@@ -1,0 +1,17 @@
+id: obs-no-simple-span-processor-in-prod
+valid:
+  - |
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=otlp_url)))
+  - |
+    test_processor = SimpleSpanProcessor(InMemorySpanExporter())
+  - |
+    diag_exporter = ConsoleSpanExporter(out=sys.stderr)
+invalid:
+  - |
+    provider.add_span_processor(SimpleSpanProcessor(OTLPSpanExporter(endpoint=otlp_url)))
+  - |
+    provider.add_span_processor(export.SimpleSpanProcessor(otlp_exporter))
+  - |
+    raw_exporter = ConsoleSpanExporter()
+  - |
+    raw_qualified = export.ConsoleSpanExporter()

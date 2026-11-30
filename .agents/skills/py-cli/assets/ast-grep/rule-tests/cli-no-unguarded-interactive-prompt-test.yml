@@ -1,0 +1,94 @@
+id: cli-no-unguarded-interactive-prompt
+valid:
+  - |
+    def purge(yes: bool) -> None:
+        if not yes:
+            if not sys.stdin.isatty():
+                raise typer.Exit(code=2)
+            if not typer.confirm("Proceed?"):
+                raise typer.Exit(code=1)
+  - |
+    def ask_label() -> str:
+        if sys.stdin.isatty():
+            return Prompt.ask("Label")
+        raise typer.Exit(code=2)
+  - |
+    def ask_in_negated_else() -> bool:
+        if not sys.stdin.isatty():
+            raise typer.Exit(code=2)
+        else:
+            return typer.confirm("Proceed?")
+  - |
+    def ask_positive_and_guard(allow: bool) -> bool:
+        if sys.stdin.isatty() and allow:
+            return typer.confirm("Proceed?")
+        return False
+  - |
+    def ask_negated_or_early_exit(non_interactive: bool) -> bool:
+        if not sys.stdin.isatty() or non_interactive:
+            return False
+        return typer.confirm("Proceed?")
+  - |
+    opt = typer.Option(None, "--label", prompt=False)
+invalid:
+  - |
+    def bad_option(target: Annotated[str, typer.Option(prompt=True)]) -> None:
+        return None
+  - |
+    def bad_bare_option(target: Annotated[str, Option(prompt=True)]) -> None:
+        return None
+  - |
+    def bad_confirm() -> None:
+        if not typer.confirm("Overwrite target?"):
+            raise typer.Exit(code=1)
+  - |
+    def bad_typer_prompt() -> str:
+        return typer.prompt("Target name")
+  - |
+    def bad_click_prompt() -> str:
+        return click.prompt("Target name")
+  - |
+    def bad_rich_prompt() -> str:
+        return Prompt.ask("Label")
+  - |
+    def bad_rich_confirm() -> bool:
+        return Confirm.ask("Continue?")
+  - |
+    def bad_wrong_stream() -> None:
+        if sys.stderr.isatty():
+            click.confirm("Continue?")
+  - |
+    def bad_after_prompt() -> None:
+        confirmed = typer.confirm("Continue?")
+        if not sys.stdin.isatty():
+            raise typer.Exit(code=2)
+  - |
+    def bad_else_branch() -> None:
+        if sys.stdin.isatty():
+            return None
+        else:
+            typer.confirm("Continue?")
+  - |
+    def bad_inverted_tty_guard() -> None:
+        if not sys.stdin.isatty():
+            typer.confirm("Continue?")
+  - |
+    def bad_non_terminating_tty_guard() -> None:
+        if not sys.stdin.isatty():
+            logger.warning("stdin is not a tty")
+        typer.confirm("Continue?")
+  - |
+    def bad_positive_or_guard(allow: bool) -> None:
+        if sys.stdin.isatty() or allow:
+            typer.confirm("Continue?")
+  - |
+    def bad_negated_and_early_exit(flag: bool) -> None:
+        if not sys.stdin.isatty() and flag:
+            return
+        typer.confirm("Continue?")
+  - |
+    def bad_negated_and_else(flag: bool) -> None:
+        if not sys.stdin.isatty() and flag:
+            return
+        else:
+            typer.confirm("Continue?")
