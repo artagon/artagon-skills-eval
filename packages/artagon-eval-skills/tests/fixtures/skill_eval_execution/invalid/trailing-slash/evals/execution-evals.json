@@ -1,0 +1,21 @@
+{
+  "skill_name": "trailing-slash",
+  "contract_version": "artagon/skill-evals/v2",
+  "evaluation_tier": "execution",
+  "rubric_version": "execution-v1",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "trailing-slash-fam",
+      "prompt": "Run invalid fixture check for trailing-slash.",
+      "expected_output": "Rejected before staging.",
+      "files": [
+        "fixtures/"
+      ],
+      "expectations": [
+        "Must fail closed during contract validation."
+      ]
+    }
+  ]
+}

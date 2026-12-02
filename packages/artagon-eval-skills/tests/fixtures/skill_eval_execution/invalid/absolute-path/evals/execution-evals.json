@@ -1,0 +1,21 @@
+{
+  "skill_name": "absolute-path",
+  "contract_version": "artagon/skill-evals/v2",
+  "evaluation_tier": "execution",
+  "rubric_version": "execution-v1",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "absolute-path-fam",
+      "prompt": "Run invalid fixture check for absolute-path.",
+      "expected_output": "Rejected before staging.",
+      "files": [
+        "/etc/hosts"
+      ],
+      "expectations": [
+        "Must fail closed during contract validation."
+      ]
+    }
+  ]
+}

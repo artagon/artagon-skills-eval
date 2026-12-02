@@ -140,6 +140,7 @@ version = "0.2.0"
 source = { editable = "packages/artagon-eval-skills" }
 dependencies = [
     { name = "artagon-eval-core" },
+    { name = "jsonschema" },
     { name = "skills-ref" },
     { name = "strictyaml" },
 ]
@@ -147,6 +148,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "artagon-eval-core", editable = "packages/artagon-eval-core" },
+    { name = "jsonschema", specifier = ">=4.23.0" },
     { name = "skills-ref", specifier = ">=0.1.1,<0.2" },
     { name = "strictyaml", specifier = ">=1.7.3" },
 ]

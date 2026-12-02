@@ -1,5 +1,105 @@
-"""Frozen eval-v2 skill suite contracts (Phase 3)."""
+"""Frozen eval-v2 skill suite, result, inventory, and overlay contracts (Phase 3).
+
+Importing this package performs zero disk reads: packaged rubrics and canonical schemas
+are loaded lazily by the explicit `load_*` / `validate_*` functions.
+"""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from artagon_eval_skills.contracts.inventory import (
+    EvalFormatSpec,
+    EvalTier,
+    ExecutionRubricSpec,
+    RubricDimension,
+    RubricSpec,
+    SkillEvalInventory,
+    SkillInventoryEntry,
+    UnsupportedSource,
+    load_inventory,
+    load_packaged_execution_rubric,
+    load_packaged_rubric,
+    parse_execution_rubric,
+    parse_inventory,
+    parse_rubric,
+)
+from artagon_eval_skills.contracts.overlays import (
+    OverlayLayer,
+    SkillRepoOverlays,
+    load_skill_repo_overlays,
+)
+from artagon_eval_skills.contracts.results import (
+    ArtifactRef,
+    CaseResult,
+    LaneRecord,
+    PromotedResultBundle,
+    SkillEvalResultRecord,
+    bundle_results,
+    load_skill_eval_result,
+    validate_skill_eval_result,
+)
+from artagon_eval_skills.contracts.suite import (
+    CONTRACT_V1,
+    CONTRACT_V2,
+    EvalCaseV2,
+    ExecutionAssertionSpec,
+    ExecutionEvalCase,
+    ExecutionEvalSuite,
+    InlineFixture,
+    SkillEvalSuiteV2,
+    SuiteExpectations,
+    TriggerEvalItem,
+    TriggerEvalSuite,
+    check_suite_pair,
+    load_eval_suite,
+    load_execution_suite,
+    load_trigger_suite,
+    parse_eval_suite,
+    parse_execution_suite,
+    parse_trigger_suite,
+)
+
+__all__ = [
+    "CONTRACT_V1",
+    "CONTRACT_V2",
+    "ArtifactRef",
+    "CaseResult",
+    "EvalCaseV2",
+    "EvalFormatSpec",
+    "EvalTier",
+    "ExecutionAssertionSpec",
+    "ExecutionEvalCase",
+    "ExecutionEvalSuite",
+    "ExecutionRubricSpec",
+    "InlineFixture",
+    "LaneRecord",
+    "OverlayLayer",
+    "PromotedResultBundle",
+    "RubricDimension",
+    "RubricSpec",
+    "SkillEvalInventory",
+    "SkillEvalResultRecord",
+    "SkillEvalSuiteV2",
+    "SkillInventoryEntry",
+    "SkillRepoOverlays",
+    "SuiteExpectations",
+    "TriggerEvalItem",
+    "TriggerEvalSuite",
+    "UnsupportedSource",
+    "bundle_results",
+    "check_suite_pair",
+    "load_eval_suite",
+    "load_execution_suite",
+    "load_inventory",
+    "load_packaged_execution_rubric",
+    "load_packaged_rubric",
+    "load_skill_eval_result",
+    "load_skill_repo_overlays",
+    "load_trigger_suite",
+    "parse_eval_suite",
+    "parse_execution_rubric",
+    "parse_execution_suite",
+    "parse_inventory",
+    "parse_rubric",
+    "parse_trigger_suite",
+    "validate_skill_eval_result",
+]

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterable, Mapping
-from functools import wraps
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from functools import lru_cache, wraps
 from typing import Final
 
+from detect_secrets.core.plugins.initialize import from_plugin_classname
 from detect_secrets.core.scan import scan_line
+from detect_secrets.plugins.base import BasePlugin
 from detect_secrets.settings import transient_settings
 from rpds import HashTrieMap
 
@@ -46,35 +48,79 @@ _DETECT_SECRETS_PLUGINS: Final[tuple[str, ...]] = (
 )
 
 
-def _serialize_scans(scan: Callable[[str], list[str]]) -> Callable[[str], list[str]]:
+_PLUGIN_INIT_LOCK: Final = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _load_detect_secrets_plugins() -> tuple[BasePlugin, ...]:
+    return tuple(from_plugin_classname(name) for name in _DETECT_SECRETS_PLUGINS)
+
+
+def _detect_secrets_plugins() -> tuple[BasePlugin, ...]:
+    with _PLUGIN_INIT_LOCK:
+        return _load_detect_secrets_plugins()
+
+
+def _prefilter_candidates(text: str) -> tuple[str, ...]:
+    hits = {
+        match
+        for plugin in _detect_secrets_plugins()
+        for match in plugin.analyze_string(text)
+        if len(match) >= 12 and match not in ALL_REDACTION_PLACEHOLDERS
+    }
+    return tuple(hits)
+
+
+def _lines_with_candidates(text: str, candidates: tuple[str, ...]) -> tuple[str, ...]:
+    needles = tuple(
+        part
+        for candidate in candidates
+        for part in (candidate.splitlines()[:1] or [candidate])
+        if part
+    )
+    return tuple(
+        line
+        for line in text.splitlines()
+        if len(line) >= 12 and any(needle in line for needle in needles)
+    )
+
+
+def _extract_scan_hits(line: str) -> Iterator[str]:
+    for candidate in scan_line(line):
+        secret_val = candidate.secret_value
+        if (
+            isinstance(secret_val, str)
+            and len(secret_val) >= 12
+            and secret_val not in ALL_REDACTION_PLACEHOLDERS
+        ):
+            yield secret_val
+
+
+def _serialize_scans(
+    scan: Callable[[tuple[str, ...]], list[str]],
+) -> Callable[[tuple[str, ...]], list[str]]:
     lock = threading.Lock()
 
     @wraps(scan)
-    def locked(line: str) -> list[str]:
+    def locked(lines: tuple[str, ...]) -> list[str]:
         with lock:
-            return scan(line)
+            return scan(lines)
 
     return locked
 
 
 @_serialize_scans
-def _detect_secrets_values(line: str) -> list[str]:
-    if not line or len(line) < 12:
+def _detect_secrets_in_lines(lines: tuple[str, ...]) -> list[str]:
+    if not lines:
         return []
     config: dict[str, object] = {
         "plugins_used": [{"name": plugin_name} for plugin_name in _DETECT_SECRETS_PLUGINS]
     }
-    found: list[str] = []
+    found: set[str] = set()
     with transient_settings(config):
-        for candidate in scan_line(line):
-            secret_val = candidate.secret_value
-            if (
-                isinstance(secret_val, str)
-                and len(secret_val) >= 12
-                and secret_val not in ALL_REDACTION_PLACEHOLDERS
-            ):
-                found.append(secret_val)
-    return sorted(set(found), key=len, reverse=True)
+        for line in lines:
+            found.update(_extract_scan_hits(line))
+    return sorted(found, key=len, reverse=True)
 
 
 def _decode_stream_text(raw: str | bytes | None) -> str:
@@ -108,11 +154,13 @@ class SecretVault(StdlibSecretScrubber):
 
     def scrub_text(self, text: str) -> str:
         out = super().scrub_text(text)
-        if not out or not self._enable_detect_secrets:
+        if not out or len(out) < 12 or not self._enable_detect_secrets:
             return out
-        for line in out.splitlines():
-            for candidate in _detect_secrets_values(line):
-                out = self._replace_outside_placeholders(out, candidate)
+        candidates = _prefilter_candidates(out)
+        if not candidates:
+            return out
+        for candidate in _detect_secrets_in_lines(_lines_with_candidates(out, candidates)):
+            out = self._replace_outside_placeholders(out, candidate)
         return out
 
     def scrub(self, raw: str) -> RedactedStr:

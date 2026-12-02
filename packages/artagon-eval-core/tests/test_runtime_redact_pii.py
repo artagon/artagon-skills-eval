@@ -176,3 +176,58 @@ def test_effort_wire_round_trip(force_stdlib: bool) -> None:
     assert decode({**payload, "effort": "high"}).effort == "high"
     with pytest.raises(ValueError, match="Expected string or None"):
         _ = decode({**payload, "effort": 2})
+
+
+@pytest.mark.parametrize(
+    "clean_text",
+    [
+        "### Phase 1: Basic Inspection with inspect_history",
+        "Basic configuration and basic search/fetch mode",
+        "name: exec-basic\ndescription: Run execution task",
+        "Basic TypeScript and Basic JavaScript",
+        '("orders")\\n\\n@app.task(bind=True)\\ndef run(): pass',
+        "import celery as c\\n\\n@c.task(max_retries=None)",
+        'import pytest\\n\\n@pytest.fixture(scope="session")',
+        "@app.task\ndef handler(): pass",
+        "n@app.task(bind=True)",
+    ],
+)
+def test_scrubber_avoids_prose_and_decorator_false_positives(clean_text: str) -> None:
+    scrubber = StdlibSecretScrubber()
+    assert scrubber.scrub_text(clean_text) == clean_text
+    assert scrubber.redacted_count == 0
+    vault = SecretVault(enable_detect_secrets=True)
+    assert vault.scrub(clean_text) == clean_text
+    assert vault.redacted_count == 0
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Authorization: Basic dXNlcjpwYXNz", f"Authorization: Basic {SECRET}"),
+        ("Proxy-Authorization: Basic dXNlcjpwYXNz", f"Proxy-Authorization: Basic {SECRET}"),
+        ('{"Authorization": "Basic dXNlcjpwYXNz"}', f'{{"Authorization": "Basic {SECRET}"}}'),
+        ("Basic dXNlcjpwdw==", f"Basic {SECRET}"),
+        ("Basic YWRtaW46c2VjcmV0", f"Basic {SECRET}"),
+        ("Authorization: Bearer abcdefghijklmnop", f"Authorization: Bearer {SECRET}"),
+        ("Bearer super_secret_token_value_12345", f"Bearer {SECRET}"),
+        ('\\"john@example.com\\"', f'\\"{PII}\\"'),
+        ("Contact (alice@example.org) for help.", f"Contact ({PII}) for help."),
+    ],
+)
+def test_scrubber_redacts_real_auth_headers_and_emails(raw: str, expected: str) -> None:
+    scrubber = StdlibSecretScrubber()
+    assert scrubber.scrub_text(raw) == expected
+    assert scrubber.redacted_count == 1
+    assert scrubber.scrub_text(expected) == expected
+
+
+def test_secret_vault_prefilter_preserves_detect_secrets_findings_and_filters() -> None:
+    vault = SecretVault(enable_detect_secrets=True)
+    aws_key = "AKIA" + "Q7XJ2LMNP4RSTUVW"
+    multiline = f"line 1\naws_access_key_id = {aws_key}\nline 3\n"
+    scrubbed = vault.scrub(multiline)
+    assert aws_key not in scrubbed
+    assert SECRET in scrubbed
+    templated = "https://user:${PASSWORD}@example.com/api"
+    assert vault.scrub(templated) == templated

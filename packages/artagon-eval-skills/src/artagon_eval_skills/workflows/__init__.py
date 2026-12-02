@@ -1,5 +1,3 @@
-"""Skill evaluation supervisor, lane orchestration, gate, and promotion workflows (Phase 3)."""
+"""Subscription-only skill evaluation workflows and typed integration ports."""
 
 from __future__ import annotations
-
-__all__: list[str] = []

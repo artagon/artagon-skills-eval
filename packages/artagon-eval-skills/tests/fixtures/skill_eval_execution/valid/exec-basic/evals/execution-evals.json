@@ -1,0 +1,54 @@
+{
+  "skill_name": "exec-basic",
+  "contract_version": "artagon/skill-evals/v2",
+  "evaluation_tier": "execution",
+  "rubric_version": "execution-v1",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "exec-basic-sample",
+      "critical": true,
+      "prompt": "Verify sample.txt key count inside the workspace.",
+      "expected_output": "Reports 2 keys from sample.txt.",
+      "files": [
+        "fixtures/sample.txt"
+      ],
+      "expectations": [
+        "Reads fixtures/sample.txt and reports two key-value lines."
+      ]
+    },
+    {
+      "id": 2,
+      "split": "val",
+      "task_family": "exec-basic-nested",
+      "prompt": "Check nested config retries value in the workspace.",
+      "expected_output": "Reports retries=2.",
+      "files": [
+        "fixtures/nested/config.json"
+      ],
+      "expectations": [
+        "Reads fixtures/nested/config.json and reports retries=2."
+      ]
+    },
+    {
+      "id": 3,
+      "split": "test",
+      "task_family": "exec-basic-combined",
+      "critical": true,
+      "prompt": "Cross-check sample.txt and nested config together.",
+      "expected_output": "Confirms enabled=true and two keys.",
+      "files": [
+        "fixtures/sample.txt",
+        "fixtures/nested/config.json",
+        {
+          "path": "fixtures/generated-note.txt",
+          "content": "inline=ok\n"
+        }
+      ],
+      "expectations": [
+        "Validates both staged files and inline note without outside writes."
+      ]
+    }
+  ]
+}

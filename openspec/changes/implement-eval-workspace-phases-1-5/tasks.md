@@ -40,21 +40,21 @@ All tasks operate inside `artagon-skills-eval` with zero edits to consumer repos
 
 ## Phase 3: `artagon-eval-skills`, `skills-ref` Linter & Unified `skill-eval` CLI
 
-- [ ] 3.1 Implement `artagon_eval_skills.contracts` (`suite`, `results`, `inventory`, `overlays`) using strict `FrozenModel` with zero import-time disk I/O and fail-closed overlay validation.
+- [x] 3.1 Implement `artagon_eval_skills.contracts` (`suite`, `results`, `inventory`, `overlays`) using strict `FrozenModel` with zero import-time disk I/O and fail-closed overlay validation.
   - Proof: `HYPOTHESIS_PROFILE=ci uv run --frozen pytest packages/artagon-eval-skills/tests --fail-on-skip -q`
-  - Status: not run
-- [ ] 3.2 Implement `artagon_eval_skills.lint` (`portability`, `security` with hidden Unicode + `SecretVault`, `plugin_parity`, `runner`) on top of isolated `spec_adapter.py` and verify `skills-ref` isolation via `lint-imports`.
+  - Status: passed (full CI workspace 1306 passed, 0 failed, 0 skipped, 88.76% branch coverage; `tests/integration/ packages/artagon-eval-skills/tests` 523 passed, 0 failed, 0 skipped; direct `jsonschema>=4.23.0` declared; zero import-time disk I/O verified)
+- [x] 3.2 Implement `artagon_eval_skills.lint` (`portability`, `security` with hidden Unicode + `SecretVault`, `plugin_parity`, `runner`) on top of isolated `spec_adapter.py` and verify `skills-ref` isolation via `lint-imports`.
   - Proof: `uv run --frozen pytest packages/artagon-eval-skills/tests --fail-on-skip -q && uv run --frozen lint-imports`
-  - Status: not run
-- [ ] 3.3 Implement PyYAML `artagon_eval_skills.generator.emitters` (`eval.yaml`, `tasks/*.yaml`, `trigger_tests.yaml`, `tasks.skillopt.json` with `--check`) and migrate the single canonical 47-file fixture tree to `packages/artagon-eval-skills/tests/fixtures/skill_eval_execution/`.
+  - Status: passed (523 passed in integration+skills suite; `lint-imports` 6/6 kept with `skills_ref` strictly isolated to `spec_adapter.py`; `SecretVault` two-stage cached `detect-secrets` prefilter reduced 34-skill security scan to 1.59s; `shims/scrub.py` tightened against `Basic <prose>` and `\n@app.task` false positives; `skill-lint --skills-dir skills` exit 0 with 3/3 skills passed)
+- [x] 3.3 Implement PyYAML `artagon_eval_skills.generator.emitters` (`eval.yaml`, `tasks/*.yaml`, `trigger_tests.yaml`, `tasks.skillopt.json` with `--check`) and migrate the single canonical 47-file fixture tree to `packages/artagon-eval-skills/tests/fixtures/skill_eval_execution/`.
   - Proof: `uv run --frozen pytest packages/artagon-eval-skills/tests --fail-on-skip -q`
-  - Status: not run
-- [ ] 3.4 Implement `artagon_eval_skills.workflows` (`lanes_build`, `lanes_run`, `lanes_score`, `gate`, `promote`, `report`, `purge`, `ntm_lab`, `native_compat`) and unified `skill-eval` / `skill-lint` Typer CLIs enforcing holdout quarantine and `GateAccepted -> 100644 promotion.patch`.
+  - Status: passed (523 passed in integration+skills suite; 47/47 fixtures byte-verified with inventory SHA-256 `bf77385a3d622f1a1ddbd865a067422e52d5a931429da9f6f40c7754b537ceb3`; Waza `model: default` and SkillOpt train/val holdout quarantine verified)
+- [x] 3.4 Implement `artagon_eval_skills.workflows` (`lanes_build`, `lanes_run`, `lanes_score`, `gate`, `promote`, `report`, `purge`, `ntm_lab`, `native_compat`) and unified `skill-eval` / `skill-lint` Typer CLIs enforcing holdout quarantine and `GateAccepted -> 100644 promotion.patch`.
   - Proof: `HYPOTHESIS_PROFILE=ci uv run --frozen pytest packages/artagon-eval-skills/tests --fail-on-skip -q && uv run --frozen radon cc -n C packages/artagon-eval-skills/src`
-  - Status: not run
-- [ ] 3.5 Execute read-only cross-repo parity check (`skill-eval generate --check`, `skill-eval validate-results --all`, `skill-lint --all-plugins`) against an external multi-plugin Agent Skill repository via `--repo-root` and confirm zero hardcoded `artagon-scripts` paths under `packages/*/src/`.
+  - Status: passed (full CI workspace 1306 passed, 88.76% branch coverage; `radon cc -n C packages/*/src` 0 Grade-C+ functions; 196/196 `packages/*/src/**/*.py` <= 300 LOC; `runtime/patch.py` supports both `skills/<skill>/...` and `plugins/<plugin>/skills/<skill>/...` unified-diff targets while confining staged `0600` patches strictly under `0700` `scratch/`; `skill-eval --help`, `skill-lint --help`, `mypy` 0 errors/197 files, `basedpyright` 0 errors, `ruff check` & `format` clean, `harness-eval-nix-check --offline` exit 0)
+- [x] 3.5 Execute read-only cross-repo parity check (`skill-eval generate --check`, `skill-eval validate-results --all`, `skill-lint --all-plugins`) against an external multi-plugin Agent Skill repository via `--repo-root` and confirm zero hardcoded `artagon-scripts` paths under `packages/*/src/`.
   - Proof: `uv run --frozen pytest tests/integration/ --fail-on-skip -q && ast-grep scan --config sgconfig.yml`
-  - Status: not run
+  - Status: passed (`tests/integration/` 13 passed, 0 failed, 0 skipped; `ast-grep test` 5/5 passed & `ast-grep scan` 0 findings; real read-only parity run against sibling multi-plugin repo verified `validate-results --all` exit 0 [16 artifacts: 3 legacy manifests, 13 audited legacy summaries], `generate --check` read-only drift detection exit 2 [1174 legacy artifacts], `skill-lint --all-plugins` fail-closed exit 2 on legacy kimi manifest refs, `skill-lint --plugin-dir` exit 0 on `artagon-ste` [13/13] & `artagon-ripwire` [17/17], sibling `git status --short` unchanged, 0 sibling-repo literals under `packages/*/src/`; `openspec validate --all --strict` 1/1 passed)
 
 ## Phase 4: Benchmark/Validation Adapters (`waza`, `skillspec`) & Plugin/APM Packaging
 

@@ -96,7 +96,7 @@ _PII_DOTTED_PREFIXES: tuple[str, ...] = (
 @lru_cache(maxsize=1)
 def _email_pii_re() -> re.Pattern[str]:
     return re.compile(
-        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b(?![:]|\.[A-Za-z0-9-])"
+        r"(?<![\\A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b(?![:(]|\.[A-Za-z0-9-])"
     )
 
 
@@ -120,6 +120,18 @@ def field_placeholder(key: str) -> str | None:
     return REDACTED_PII_PLACEHOLDER if is_pii_field_name(key) else None
 
 
+_AUTH_HEADER_PATTERN: Final[str] = (
+    r"(?i)((?:(?<![A-Za-z0-9_-])Bearer|"
+    r"(?:Proxy-)?Authorization[\"']?[ \t]*[:=][ \t]*[\"']?Basic)[ \t]+)[A-Za-z0-9._~+/=-]{10,}"
+)
+_BASIC_B64_PATTERN: Final[str] = (
+    r"(?<![A-Za-z0-9_-])(Basic[ \t]+)"
+    r"(?:[A-Za-z0-9+/]{10,}={1,2}"
+    r"|(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[A-Z])(?=[A-Za-z0-9+/]*[0-9])[A-Za-z0-9+/]{12,}={0,2})"
+    r"(?![A-Za-z0-9._~+/=-])"
+)
+_AUTH_PATTERN_NAMES: Final[frozenset[str]] = frozenset({"auth_header", "basic_auth_b64"})
+
 SECRET_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
     ("anthropic_key", r"\bsk-ant-[A-Za-z0-9_-]{10,}\b"),
     ("openai_key", r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{16,}\b"),
@@ -128,7 +140,8 @@ SECRET_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
     ("jwt", r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
     ("google_oauth_access", r"\bya29\.[A-Za-z0-9._-]{12,}\b"),
     ("google_oauth_refresh", r"(?<![A-Za-z0-9])1//[0-9A-Za-z_-]{16,}\b"),
-    ("auth_header", r"(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]{10,}"),
+    ("auth_header", _AUTH_HEADER_PATTERN),
+    ("basic_auth_b64", _BASIC_B64_PATTERN),
 )
 
 _SAFE_METADATA_KEYS: Final[frozenset[str]] = frozenset(
@@ -153,11 +166,13 @@ _SENSITIVE_FAST_SUBSTRINGS: Final[tuple[str, ...]] = (
 
 
 @lru_cache(maxsize=1)
-def _compiled_patterns() -> tuple[re.Pattern[str], re.Pattern[str]]:
-    direct_union = "|".join(f"(?:{pat})" for name, pat in SECRET_PATTERNS if name != "auth_header")
+def _compiled_patterns() -> tuple[re.Pattern[str], tuple[re.Pattern[str], ...]]:
+    direct_union = "|".join(
+        f"(?:{pat})" for name, pat in SECRET_PATTERNS if name not in _AUTH_PATTERN_NAMES
+    )
     direct_re = re.compile(direct_union)
-    auth_re = re.compile(r"(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9._~+/=-]{10,}")
-    return direct_re, auth_re
+    auth_patterns = (re.compile(_AUTH_HEADER_PATTERN), re.compile(_BASIC_B64_PATTERN))
+    return direct_re, auth_patterns
 
 
 @lru_cache(maxsize=1)
@@ -242,11 +257,12 @@ class StdlibSecretScrubber:
     def _scrub_patterns(self, text: str) -> str:
         out = text
         if len(out) >= 16:
-            direct_re, auth_re = _compiled_patterns()
+            direct_re, auth_patterns = _compiled_patterns()
             out, n_direct = direct_re.subn(REDACTED_PLACEHOLDER, out)
             self._bump_count(n_direct)
-            out, n_auth = auth_re.subn(rf"\1{REDACTED_PLACEHOLDER}", out)
-            self._bump_count(n_auth)
+            for auth_re in auth_patterns:
+                out, n_auth = auth_re.subn(rf"\1{REDACTED_PLACEHOLDER}", out)
+                self._bump_count(n_auth)
         if "@" in out:
             out, n_pii = _email_pii_re().subn(REDACTED_PII_PLACEHOLDER, out)
             self._bump_count(n_pii)

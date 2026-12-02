@@ -16,6 +16,7 @@ from artagon_eval_core.runtime.logging import configure_stderr_logger, log_eval_
 from artagon_eval_core.runtime.patch import (
     PromotionPatch,
     render_unified_skill_patch,
+    stage_promotion_patch,
     verify_patch_confinement,
 )
 from artagon_eval_core.runtime.pins import (
@@ -55,6 +56,7 @@ __all__ = [
     "log_eval_error",
     "render_unified_skill_patch",
     "sign_curation_record",
+    "stage_promotion_patch",
     "validate_pin_manifest",
     "verify_curation_record",
     "verify_patch_confinement",

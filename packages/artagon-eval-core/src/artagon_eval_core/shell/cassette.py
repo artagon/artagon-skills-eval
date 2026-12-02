@@ -64,7 +64,8 @@ def _field(params: JsonValue, key: str) -> JsonValue:
 
 def _tool_name(method: str, params: JsonValue) -> Option[str]:
     name = _field(params, "name")
-    return Some(name) if method == "tools/call" and isinstance(name, str) and name else NOTHING
+    cleaned = name.strip() if method == "tools/call" and isinstance(name, str) else ""
+    return Some(cleaned) if cleaned else NOTHING
 
 
 def _tool_json(tool: CassetteTool) -> JsonValue:

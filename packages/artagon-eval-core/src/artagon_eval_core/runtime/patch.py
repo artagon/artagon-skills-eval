@@ -12,9 +12,25 @@ from expression import Error
 from pydantic import ValidationError, model_validator
 
 from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError
-from artagon_eval_core.domain.primitives import RelativeRepoPath, static_redacted_literal
+from artagon_eval_core.domain.primitives import (
+    ConfinedScratchPath,
+    RelativeRepoPath,
+    static_redacted_literal,
+)
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.ports.filesystem import FilesystemPort
+
+
+def _is_valid_skill_patch_target(path: str) -> bool:
+    """Allow only repo-relative skill files (`skills/<skill>/...` or `plugins/<plugin>/skills/<skill>/...`)."""
+    parts = path.split("/")
+    if any(part.casefold() in {".git", ".github"} for part in parts):
+        return False
+    if len(parts) >= 3 and parts[0] == "skills":
+        return not parts[1].startswith(".")
+    if len(parts) >= 5 and parts[0] == "plugins" and parts[2] == "skills":
+        return not parts[1].startswith(".") and not parts[3].startswith(".")
+    return False
 
 
 def _lines(text: str) -> list[str]:
@@ -60,8 +76,7 @@ class PromotionPatch(FrozenModel):
 
     @model_validator(mode="after")
     def _validate_diff(self) -> Self:
-        parts = self.path.casefold().split("/")
-        if parts[0] == "plugins" or ".git" in parts:
+        if not _is_valid_skill_patch_target(self.path):
             msg = "Invalid promotion patch target"
             raise ValueError(msg)
         if "\0" in self.before or "\0" in self.after:
@@ -99,6 +114,7 @@ def verify_patch_confinement(
 def render_unified_skill_patch(
     fs: FilesystemPort, root: Path, path: str, before: str, after: str
 ) -> EvalResult[PromotionPatch]:
+    """Render an unapplied 100644 unified diff targeting a confined skill file without mutating disk."""
     try:
         patch = PromotionPatch(
             path=path, before=before, after=after, diff=_render(path, before, after)
@@ -106,3 +122,24 @@ def render_unified_skill_patch(
     except (ValidationError, UnicodeError):
         return Error(_invalid())
     return fs.resolve_contained(root, path).map(lambda _: patch)
+
+
+def stage_promotion_patch(
+    fs: FilesystemPort,
+    repo_root: Path,
+    scratch_run: ConfinedScratchPath,
+    patch: PromotionPatch,
+    *,
+    filename: RelativeRepoPath = "promotion.patch",
+) -> EvalResult[Path]:
+    """Write an unapplied verified patch strictly inside a 0700 scratch run dir, never under plugins/."""
+    return (
+        verify_patch_confinement(fs, repo_root, patch)
+        .bind(lambda _: fs.confine_scratch_dir(repo_root, scratch_run.path, create=True))
+        .bind(lambda confined: fs.resolve_contained(confined.path, filename))
+        .bind(
+            lambda output_path: fs.atomic_write_0600(output_path, patch.diff.encode("utf-8")).map(
+                lambda _: output_path
+            )
+        )
+    )

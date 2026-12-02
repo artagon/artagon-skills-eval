@@ -1,0 +1,15 @@
+id: "parent-traversal-01"
+name: "parent-traversal execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for parent-traversal."
+  files:
+    - path: "../SKILL.md"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "parent-traversal"
+      mode: "any_order"
+      allow_extra: true

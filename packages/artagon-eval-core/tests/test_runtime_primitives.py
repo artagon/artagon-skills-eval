@@ -48,6 +48,7 @@ from artagon_eval_core.runtime.latch import CampaignAbortLatch, LaunchBudget
 from artagon_eval_core.runtime.patch import (
     PromotionPatch,
     render_unified_skill_patch,
+    stage_promotion_patch,
     verify_patch_confinement,
 )
 from artagon_eval_core.runtime.pins import validate_pin_manifest, verify_pin_sha256
@@ -157,6 +158,14 @@ def test_pins_and_patch_validate_confinement() -> None:
         "../file",
         "plugins/skill",
         "Plugins/skill",
+        "Plugins/alpha/skills/demo/SKILL.md",
+        "plugins/alpha/plugin.json",
+        "plugins/alpha/scripts/run.sh",
+        "plugins/.git/skills/demo/SKILL.md",
+        "skills/demo/.git/config",
+        "skills/demo/.github/workflows/ci.yml",
+        ".github/workflows/ci.yml",
+        "README.md",
         "a/../plugins/x",
         "/absolute",
         ".git/config",
@@ -170,6 +179,39 @@ def test_patch_rejects_unsafe_paths(path: str) -> None:
     )
     assert isinstance(result, Error)
     assert isinstance(result.error, IsolationTamperError)
+
+
+def test_stage_promotion_patch_confines_output_to_scratch_for_plugin_targets(
+    tmp_path: Path,
+) -> None:
+    from artagon_eval_core.shell.custody_fs import PosixFilesystemPort
+
+    fs = PosixFilesystemPort()
+    rel = "plugins/alpha/skills/demo/SKILL.md"
+    skill = tmp_path / rel
+    skill.parent.mkdir(parents=True)
+    _ = skill.write_text("# Before\n", encoding="utf-8")
+
+    patch = render_unified_skill_patch(fs, tmp_path, rel, "# Before\n", "# After\n")
+    assert isinstance(patch, Ok)
+    run = fs.confine_scratch_dir(tmp_path, "scratch/skill-eval/run-1", create=True)
+    assert isinstance(run, Ok)
+
+    staged = stage_promotion_patch(fs, tmp_path, run.ok, patch.ok)
+    assert isinstance(staged, Ok)
+    assert staged.ok == run.ok.path / "promotion.patch"
+    assert (staged.ok.stat().st_mode & 0o777) == 0o600
+    assert (run.ok.path.stat().st_mode & 0o777) == 0o700
+    assert f"a/{rel}" in staged.ok.read_text(encoding="utf-8")
+    assert skill.read_text(encoding="utf-8") == "# Before\n"
+
+    other_root = tmp_path / "other-repo"
+    other_root.mkdir()
+    other_run = fs.confine_scratch_dir(other_root, "scratch/skill-eval/run-1", create=True)
+    assert isinstance(other_run, Ok)
+    cross_repo = stage_promotion_patch(fs, tmp_path, other_run.ok, patch.ok)
+    assert isinstance(cross_repo, Error)
+    assert isinstance(cross_repo.error, IsolationTamperError)
 
 
 @pytest.mark.parametrize(
@@ -308,12 +350,21 @@ def test_projected_child_paths_require_a_confined_root() -> None:
     assert builder.build_subscription_env(spec).is_error()
 
 
-@pytest.mark.parametrize("path", ["SKILL.md", "skill with space.md", "文書.md"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "skills/demo/SKILL.md",
+        "skills/demo/skill with space.md",
+        "skills/demo/文書.md",
+        "plugins/alpha/skills/demo/SKILL.md",
+    ],
+)
 def test_git_accepts_canonical_patch_with_missing_final_lf(tmp_path: Path, path: str) -> None:
     git = which("git")
     assert git is not None
     before, after = "first\r\nlast", "changed\r\nlast\n"
     target = tmp_path / path
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(before.encode())
     patch = render_unified_skill_patch(make_fake_runtime_deps().fs, tmp_path, path, before, after)
     assert isinstance(patch, Ok)

@@ -1,0 +1,15 @@
+id: "absolute-path-01"
+name: "absolute-path execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for absolute-path."
+  files:
+    - path: "/etc/hosts"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "absolute-path"
+      mode: "any_order"
+      allow_extra: true
