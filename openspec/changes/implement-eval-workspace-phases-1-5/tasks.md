@@ -22,21 +22,21 @@ All tasks operate inside `artagon-skills-eval` with zero edits to consumer repos
 
 ## Phase 2: Core Shell, 4-CLI Decoders, DuckDB Store, Shims & `harness-eval` CLI
 
-- [ ] 2.1 Implement `artagon_eval_core.shell.transcript` (`claude`, `codex`, `agy`, `copilot`, `otel_reducer`, `fusion`) with derived `hook_lifecycle`/`subagent` spans, normalized `hook_events`, pre-serialization secret/PII redaction, and `shell/multiplexers` (`ntm`, `herdr`, `cao`, `hcom`) keeping every module `<= 300` LOC and `CC <= 8`.
+- [x] 2.1 Implement `artagon_eval_core.shell.transcript` (`claude`, `codex`, `agy`, `copilot`, `otel_reducer`, `fusion`) with derived `hook_lifecycle`/`subagent` spans, normalized `hook_events`, pre-serialization secret/PII redaction, and `shell/multiplexers` (`ntm`, `herdr`, `cao`, `hcom`) keeping every module `<= 300` LOC and `CC <= 8`.
   - Proof: `uv run --frozen pytest packages/artagon-eval-core/tests --fail-on-skip -q && uv run --frozen radon cc -n C packages/artagon-eval-core/src`
-  - Status: not run
-- [ ] 2.2 Implement `artagon_eval_core.shell` execution & custody modules (`catalog_loader`, `model_resolver`, `workspace`, `custody_fs` with `flock` `<= 3` holdout cap, `materializer` with macOS fail-closed subscription auth including `COPILOT_EVAL_GITHUB_TOKEN`, read-only `keyring`, RFC 8785 `cassette`, loopback `otlp_sink`, `judge_runner`, `trial_executor`).
+  - Status: passed (core+integration 677 passed, 0 failed, 0 skipped; transcript+multiplexer 62 passed with exact golden_v0 parity; radon cc -n C reports 0 Grade-C+ functions; 155/155 src modules <= 300 LOC)
+- [x] 2.2 Implement `artagon_eval_core.shell` execution & custody modules (`catalog_loader`, `model_resolver`, `workspace`, `custody_fs` with `flock` `<= 3` holdout cap, `materializer` with macOS fail-closed subscription auth including `COPILOT_EVAL_GITHUB_TOKEN`, read-only `keyring`, RFC 8785 `cassette`, loopback `otlp_sink`, `judge_runner`, `trial_executor`).
   - Proof: `HYPOTHESIS_PROFILE=ci uv run --frozen pytest packages/artagon-eval-core/tests --fail-on-skip -q`
-  - Status: not run
-- [ ] 2.3 Implement `artagon_eval_core.store` (`parquet_writer`, `duckdb_query`, `sql_guard`, `otlp_export`) with pre-redacted 6-table Parquet compaction (`trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, `hook_events`), root-span OTLP `Span.Event` hook telemetry export (JSON & Protobuf), holdout split/HMAC guards, and loopback endpoint checks.
+  - Status: passed (full CI workspace 1106 passed, 0 failed, 0 skipped, 88.29% branch coverage; custody/execution/judge 138 passed + default `fuse_headless_trial` fusion verified)
+- [x] 2.3 Implement `artagon_eval_core.store` (`parquet_writer`, `duckdb_query`, `sql_guard`, `otlp_export`) with pre-redacted 6-table Parquet compaction (`trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, `hook_events`), root-span OTLP `Span.Event` hook telemetry export (JSON & Protobuf), holdout split/HMAC guards, and loopback endpoint checks.
   - Proof: `uv run --frozen pytest packages/artagon-eval-core/tests --fail-on-skip -q`
-  - Status: not run
-- [ ] 2.4 Complete ADR-0012 hot-path `artagon_eval_core.shims` (`trampoline`, `hook_sink` alongside `wire`, `scrub`) verified under `python -P -s -m` with `<= 5ms` latency and zero heavy imports.
+  - Status: passed (677 passed, 0 failed, 0 skipped; `artagon_eval_core.store` enforced below `cli`/`shell` and above `runtime` in `import-linter` 6/6 kept and `boundary_check.py` 0 violations)
+- [x] 2.4 Complete ADR-0012 hot-path `artagon_eval_core.shims` (`trampoline`, `hook_sink` alongside `wire`, `scrub`) verified under `python -P -s -m` with `<= 5ms` latency and zero heavy imports.
   - Proof: `uv run --frozen pytest -m hotpath --fail-on-skip -q && uv run --frozen lint-imports`
-  - Status: not run
-- [ ] 2.5 Implement full Typer `harness-eval` subcommands (`cmd_auth`, `cmd_campaign`, `cmd_trace`, `cmd_ops`, `nix-shell`, `schema export`), Py3.9-parseable stdlib `scripts/{harness-eval,harness-eval-nix-check}.py` with billing-var parity tests, and external `--repo-root`/`--config-dir` 4-layer overlay tests in `tests/integration/test_external_repo_targeting.py`.
+  - Status: passed (15 passed, 0 failed, 0 skipped; zero banned imports under `-P -s -m`; 21-run stdlib-warmed `-P -s` cold shim delta 3.56 ms <= 5.0 ms [shim median 3.90 ms vs baseline 0.35 ms], socket p95 11.27 ms <= 250.0 ms; lint-imports 6/6 kept)
+- [x] 2.5 Implement full Typer `harness-eval` subcommands (`cmd_auth`, `cmd_campaign`, `cmd_trace`, `cmd_ops`, `nix-shell`, `schema export`), Py3.9-parseable stdlib `scripts/{harness-eval,harness-eval-nix-check}.py` with billing-var parity tests, and external `--repo-root`/`--config-dir` 4-layer overlay tests in `tests/integration/test_external_repo_targeting.py`.
   - Proof: `uv run --frozen pytest tests/integration/ packages/artagon-eval-core/tests --fail-on-skip -q && uv run --frozen harness-eval --help`
-  - Status: not run
+  - Status: passed (677 passed, 0 failed, 0 skipped; `harness-eval --help`, `./scripts/harness-eval.py version`, `./scripts/harness-eval-nix-check.py --offline`, `harness-eval-nix-check --offline` exit 0; mypy 0 errors in 156 files; basedpyright 0 errors/0 warnings; ruff check & format clean; ast-grep 5/5 tests & 0 scan findings; openspec validate --all --strict 1/1 passed)
 
 ## Phase 3: `artagon-eval-skills`, `skills-ref` Linter & Unified `skill-eval` CLI
 

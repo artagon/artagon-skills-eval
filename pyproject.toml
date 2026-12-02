@@ -241,6 +241,7 @@ type = "layers"
 layers = [
   "artagon_eval_core.cli",
   "artagon_eval_core.shell",
+  "artagon_eval_core.store",
   "artagon_eval_core.runtime",
   "artagon_eval_core.plugins",
   "artagon_eval_core.ports",

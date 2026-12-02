@@ -118,6 +118,7 @@
               ./flake.nix
               ./flake.lock
               ./nix/locked-versions.json
+              ./scripts
               ./src
               ./packages/artagon-eval-core/pyproject.toml
               ./packages/artagon-eval-core/src
@@ -268,6 +269,9 @@
               "artagon_eval_core.ports"
               "artagon_eval_core.runtime"
               "artagon_eval_core.plugins"
+              "artagon_eval_core.store"
+              "artagon_eval_core.shell"
+              "artagon_eval_core.cli.app"
               "artagon_eval_core.shims.wire"
             ];
           };
@@ -545,7 +549,8 @@
               python -m pytest -q -p no:cacheprovider --import-mode=importlib \
                 packages/artagon-eval-core/tests \
                 packages/artagon-eval-skills/tests \
-                tests/packaging
+                tests/packaging \
+                tests/integration
 
               touch "$out"
             '';

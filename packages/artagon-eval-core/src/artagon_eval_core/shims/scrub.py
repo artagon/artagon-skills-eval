@@ -240,13 +240,16 @@ class StdlibSecretScrubber:
         return out
 
     def _scrub_patterns(self, text: str) -> str:
-        direct_re, auth_re = _compiled_patterns()
-        out, n_direct = direct_re.subn(REDACTED_PLACEHOLDER, text)
-        self._bump_count(n_direct)
-        out, n_auth = auth_re.subn(rf"\1{REDACTED_PLACEHOLDER}", out)
-        self._bump_count(n_auth)
-        out, n_pii = _email_pii_re().subn(REDACTED_PII_PLACEHOLDER, out)
-        self._bump_count(n_pii)
+        out = text
+        if len(out) >= 16:
+            direct_re, auth_re = _compiled_patterns()
+            out, n_direct = direct_re.subn(REDACTED_PLACEHOLDER, out)
+            self._bump_count(n_direct)
+            out, n_auth = auth_re.subn(rf"\1{REDACTED_PLACEHOLDER}", out)
+            self._bump_count(n_auth)
+        if "@" in out:
+            out, n_pii = _email_pii_re().subn(REDACTED_PII_PLACEHOLDER, out)
+            self._bump_count(n_pii)
         return out
 
     def scrubbed_keys(self, keys: Iterable[str]) -> Iterator[tuple[str, str]]:

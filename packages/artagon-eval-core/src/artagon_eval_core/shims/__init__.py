@@ -20,12 +20,17 @@ from artagon_eval_core.shims.wire import (
     encode_json_bytes,
 )
 
+HOOK_SINK_MODULE = "artagon_eval_core.shims.hook_sink"
+TRAMPOLINE_MODULE = "artagon_eval_core.shims.trampoline"
+
 __all__ = [
     "ALL_REDACTION_PLACEHOLDERS",
     "HAVE_MSGSPEC",
+    "HOOK_SINK_MODULE",
     "REDACTED_PII_PLACEHOLDER",
     "REDACTED_PLACEHOLDER",
     "SECRET_PATTERNS",
+    "TRAMPOLINE_MODULE",
     "HotPathShimDescriptor",
     "StdlibSecretScrubber",
     "decode_descriptor_bytes",

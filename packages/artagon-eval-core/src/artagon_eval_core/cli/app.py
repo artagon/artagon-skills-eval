@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Literal, TextIO
 
 import structlog
@@ -12,6 +13,17 @@ import typer
 from expression import Error, Ok
 
 from artagon_eval_core import __version__
+from artagon_eval_core.cli.cmd_auth import register_auth_commands
+from artagon_eval_core.cli.cmd_campaign import register_campaign_commands
+from artagon_eval_core.cli.cmd_ops import register_ops_commands
+from artagon_eval_core.cli.cmd_trace import register_trace_commands
+from artagon_eval_core.cli.services import (
+    CliRuntimeContext,
+    ConfigDir,
+    RepoRoot,
+    configure_runtime_context,
+)
+from artagon_eval_core.cli.wiring import build_live_services
 from artagon_eval_core.domain.errors import (
     ErrEnvelope,
     EvalResult,
@@ -82,11 +94,17 @@ app = typer.Typer(
 )
 
 
-def _get_ctx(
+def _read_ctx_obj(
     ctx: typer.Context,
     _read_attr: Callable[[object, str], object] = getattr,
-) -> AppContext:
-    raw_obj = _read_attr(ctx, "obj")
+) -> object:
+    return _read_attr(ctx, "obj")
+
+
+def _get_ctx(ctx: typer.Context) -> AppContext:
+    raw_obj = _read_ctx_obj(ctx)
+    if isinstance(raw_obj, CliRuntimeContext):
+        return raw_obj.app
     if isinstance(raw_obj, AppContext):
         return raw_obj
     vault = SecretVault()
@@ -104,12 +122,49 @@ def _init_context(
         Literal["json", "text"],
         typer.Option("--output", help="Output format for command envelopes."),
     ] = "json",
+    repo_root: RepoRoot = None,
+    config_dir: ConfigDir = None,
+    skills_dir: Annotated[
+        Path | None, typer.Option("--skills-dir", help="Target skills directory override.")
+    ] = None,
+    work_dir: Annotated[
+        Path | None, typer.Option("--work-dir", help="Isolated trial work directory.")
+    ] = None,
+    cli_overlay: Annotated[
+        Path | None, typer.Option("--cli-overlay", help="JSON overlay file for CLI overrides.")
+    ] = None,
+    operator_cache: Annotated[
+        Path | None,
+        typer.Option("--operator-cache", help="Read-only JSON overlay for operator cache."),
+    ] = None,
 ) -> None:
+    if isinstance(_read_ctx_obj(ctx), CliRuntimeContext):
+        configure_runtime_context(
+            ctx,
+            output=output,
+            repo_root=repo_root,
+            config_dir=config_dir,
+            skills_dir=skills_dir,
+            work_dir=work_dir,
+            cli_overlay=cli_overlay,
+            operator_cache=operator_cache,
+        )
+        return
     vault = SecretVault()
     ctx.obj = AppContext(
         output_format=output,
         scrubber=vault,
         logger=configure_stderr_logger(vault),
+    )
+    configure_runtime_context(
+        ctx,
+        repo_root=repo_root,
+        config_dir=config_dir,
+        skills_dir=skills_dir,
+        work_dir=work_dir,
+        cli_overlay=cli_overlay,
+        operator_cache=operator_cache,
+        services=build_live_services(scrubber=vault),
     )
 
 
@@ -142,6 +197,12 @@ def adapters(ctx: typer.Context) -> None:
         output_format=app_ctx.output_format,
     )
     raise typer.Exit(code=code)
+
+
+register_auth_commands(app)
+register_campaign_commands(app)
+register_trace_commands(app)
+register_ops_commands(app)
 
 
 def main() -> None:

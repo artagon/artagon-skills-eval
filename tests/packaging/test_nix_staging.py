@@ -24,6 +24,7 @@ from artagon_eval_core.packaging.staging import (
 
 _WORKSPACE = Path(__file__).resolve().parents[2]
 _DIRECTORIES = (
+    "scripts",
     "src",
     *(
         f"packages/artagon-eval-{name}/src"
@@ -164,6 +165,9 @@ def test_stage_rejects_hardlink_to_unlisted_file(source: Path) -> None:
     ("module", "statement", "contract"),
     [
         ("artagon_eval_core/domain/a.py", "import artagon_eval_core.runtime", "FCIS layers"),
+        ("artagon_eval_core/domain/a.py", "import artagon_eval_core.store", "FCIS layers"),
+        ("artagon_eval_core/store/a.py", "import artagon_eval_core.cli", "FCIS layers"),
+        ("artagon_eval_core/store/a.py", "import artagon_eval_core.shell", "FCIS layers"),
         ("artagon_eval_core/domain/a.py", "import subprocess", "pure domain"),
         ("artagon_eval_core/shims/a.py", "import pydantic", "ADR-0012 shims"),
         ("artagon_eval_core/a.py", "import artagon_eval_waza", "core and skills adapter isolation"),

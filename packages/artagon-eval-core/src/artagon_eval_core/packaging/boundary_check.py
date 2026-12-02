@@ -10,7 +10,8 @@ _CORE = "artagon_eval_core"
 _SKILLS = "artagon_eval_skills"
 _SPEC_ADAPTER = f"{_SKILLS}.spec_adapter"
 _LAYERS = tuple(
-    f"{_CORE}.{layer}" for layer in ("cli", "shell", "runtime", "plugins", "ports", "domain")
+    f"{_CORE}.{layer}"
+    for layer in ("cli", "shell", "store", "runtime", "plugins", "ports", "domain")
 )
 _ADAPTERS = tuple(
     f"artagon_eval_{name}"
