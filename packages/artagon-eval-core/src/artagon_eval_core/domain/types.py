@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Annotated, Self, dataclass_transform, get_args
+from collections.abc import Callable, Mapping, Set as AbstractSet
+from typing import TYPE_CHECKING, Annotated, Never, Self, TypeGuard, dataclass_transform, get_args
 
 from pydantic import (
     BaseModel,
@@ -19,30 +18,89 @@ from pydantic_core import CoreSchema, core_schema
 from rpds import HashTrieMap, HashTrieSet
 
 
+def _is_trie_map(value: object) -> TypeGuard[HashTrieMap[object, object]]:
+    return isinstance(value, HashTrieMap)
+
+
+def _is_obj_mapping(value: object) -> TypeGuard[Mapping[object, object]]:
+    return isinstance(value, Mapping)
+
+
+def _is_trie_set(value: object) -> TypeGuard[HashTrieSet[object]]:
+    return isinstance(value, HashTrieSet)
+
+
+def _is_obj_seq(value: object) -> TypeGuard[frozenset[object] | tuple[object, ...] | list[object]]:
+    return isinstance(value, (frozenset, tuple, list))
+
+
+def _unwrap_mapping(value: object) -> object:
+    if _is_trie_map(value):
+        return dict(value.items())
+    return value
+
+
 def _from_mapping(value: object) -> HashTrieMap[object, object]:
-    if isinstance(value, HashTrieMap):
+    if _is_trie_map(value):
         return value
-    if isinstance(value, Mapping):
+    if _is_obj_mapping(value):
         return HashTrieMap(value)
     msg = f"Expected Mapping or HashTrieMap, got {type(value).__name__}"
     raise ValueError(msg)
 
 
-def _serialize_map(value: HashTrieMap[object, object]) -> dict[object, object]:
-    return {k: value[k] for k in sorted(value.keys(), key=str)}
+def _serialize_map(
+    value: HashTrieMap[object, object],
+    handler: Callable[[object], object],
+    info: core_schema.SerializationInfo[object],
+) -> object:
+    if info.mode != "json":
+        return value
+    ordered = {k: value[k] for k in sorted(value.keys(), key=str)}
+    return handler(ordered)
+
+
+def _unwrap_set(value: object) -> object:
+    if _is_trie_set(value):
+        return list(value)
+    return value
 
 
 def _from_iterable(value: object) -> HashTrieSet[object]:
-    if isinstance(value, HashTrieSet):
+    if _is_trie_set(value):
         return value
-    if isinstance(value, (frozenset, tuple, list)):
+    if _is_obj_seq(value):
         return HashTrieSet(value)
     msg = f"Expected HashTrieSet or sequence, got {type(value).__name__}"
     raise ValueError(msg)
 
 
-def _serialize_set(value: HashTrieSet[object]) -> list[object]:
-    return sorted(value, key=str)
+def _serialize_set(
+    value: HashTrieSet[object],
+    handler: Callable[[object], object],
+    info: core_schema.SerializationInfo[object],
+) -> object:
+    if info.mode != "json":
+        return value
+    return handler(sorted(value, key=str))
+
+
+def _is_json_or_python(schema: CoreSchema) -> TypeGuard[core_schema.JsonOrPythonSchema]:
+    return bool(schema["type"] == "json-or-python")
+
+
+def _is_union_schema(schema: CoreSchema) -> TypeGuard[core_schema.UnionSchema]:
+    return bool(schema["type"] == "union")
+
+
+def _unwrap_json_union_schema(schema: CoreSchema) -> CoreSchema:
+    if _is_json_or_python(schema):
+        inner = schema["json_schema"]
+        if _is_union_schema(inner) and inner["choices"]:
+            first = inner["choices"][0]
+            if not isinstance(first, tuple):
+                return first
+    return schema
 
 
 class _HashTrieMapPydanticAnnotation:
@@ -63,21 +121,21 @@ class _HashTrieMapPydanticAnnotation:
         )
 
         dict_schema = core_schema.dict_schema(keys_schema=key_schema, values_schema=val_schema)
-        python_schema = core_schema.union_schema(
-            [
-                core_schema.is_instance_schema(HashTrieMap),
-                core_schema.no_info_after_validator_function(_from_mapping, dict_schema),
-            ]
+        json_direct = core_schema.no_info_after_validator_function(_from_mapping, dict_schema)
+        python_schema = core_schema.no_info_after_validator_function(
+            _from_mapping,
+            core_schema.no_info_before_validator_function(_unwrap_mapping, dict_schema),
         )
-        json_schema = core_schema.no_info_after_validator_function(_from_mapping, dict_schema)
+        json_schema = core_schema.union_schema([json_direct, python_schema])
 
         return core_schema.json_or_python_schema(
             json_schema=json_schema,
             python_schema=python_schema,
-            serialization=core_schema.plain_serializer_function_ser_schema(
+            serialization=core_schema.wrap_serializer_function_ser_schema(
                 _serialize_map,
-                return_schema=dict_schema,
-                when_used="json-unless-none",
+                schema=dict_schema,
+                info_arg=True,
+                when_used="unless-none",
             ),
         )
 
@@ -87,7 +145,7 @@ class _HashTrieMapPydanticAnnotation:
         schema: CoreSchema,
         handler: GetJsonSchemaHandler,
     ) -> JsonSchemaValue:
-        return handler(schema)
+        return handler(_unwrap_json_union_schema(schema))
 
 
 class _HashTrieSetPydanticAnnotation:
@@ -102,19 +160,21 @@ class _HashTrieSetPydanticAnnotation:
         args = get_args(source_type)
         item_schema = handler.generate_schema(args[0]) if args else core_schema.str_schema()
         seq_schema = core_schema.list_schema(items_schema=item_schema)
+        json_direct = core_schema.no_info_after_validator_function(_from_iterable, seq_schema)
+        python_schema = core_schema.no_info_after_validator_function(
+            _from_iterable,
+            core_schema.no_info_before_validator_function(_unwrap_set, seq_schema),
+        )
+        json_schema = core_schema.union_schema([json_direct, python_schema])
 
         return core_schema.json_or_python_schema(
-            json_schema=core_schema.no_info_after_validator_function(_from_iterable, seq_schema),
-            python_schema=core_schema.union_schema(
-                [
-                    core_schema.is_instance_schema(HashTrieSet),
-                    core_schema.no_info_after_validator_function(_from_iterable, seq_schema),
-                ]
-            ),
-            serialization=core_schema.plain_serializer_function_ser_schema(
+            json_schema=json_schema,
+            python_schema=python_schema,
+            serialization=core_schema.wrap_serializer_function_ser_schema(
                 _serialize_set,
-                return_schema=seq_schema,
-                when_used="json-unless-none",
+                schema=seq_schema,
+                info_arg=True,
+                when_used="unless-none",
             ),
         )
 
@@ -124,7 +184,7 @@ class _HashTrieSetPydanticAnnotation:
         schema: CoreSchema,
         handler: GetJsonSchemaHandler,
     ) -> JsonSchemaValue:
-        return handler(schema)
+        return handler(_unwrap_json_union_schema(schema))
 
 
 # PyO3 rpds.HashTrieMap / HashTrieSet provide generic .pyi stubs for static checkers
@@ -138,12 +198,12 @@ else:
     type PersistentSet[T] = Annotated[AbstractSet[T], _HashTrieSetPydanticAnnotation]
 
 
-def empty_persistent_map[K, V]() -> HashTrieMap[K, V]:
+def empty_persistent_map() -> HashTrieMap[Never, Never]:
     """Typed zero-cost empty persistent map factory for Pydantic Field(default_factory=...)."""
     return HashTrieMap()
 
 
-def empty_persistent_set[T]() -> HashTrieSet[T]:
+def empty_persistent_set() -> HashTrieSet[Never]:
     """Typed zero-cost empty persistent set factory for Pydantic Field(default_factory=...)."""
     return HashTrieSet()
 

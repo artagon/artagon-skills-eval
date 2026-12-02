@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.resources
 import io
 import json
+import warnings
 from pathlib import Path
 
 import pytest
@@ -13,8 +14,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 from rpds import HashTrieMap, HashTrieSet
 from typer.testing import CliRunner
 
-from artagon_eval_core.cli.app import app as harness_app
-from artagon_eval_core.cli.app import emit_cli_result
+from artagon_eval_core.cli.app import app as harness_app, emit_cli_result
 from artagon_eval_core.domain.errors import (
     AdapterUnavailableError,
     BillingGuardError,
@@ -41,7 +41,9 @@ from artagon_eval_core.domain.primitives import (
     ConfinedScratchPath,
     HarnessName,
     NonEmptyStr,
+    RedactedJsonValue,
     RedactedStr,
+    UnitFloat,
     parse_safe_newtype,
     parse_task_split,
     static_redacted_literal,
@@ -303,3 +305,93 @@ def test_parse_task_split_aliases() -> None:
     assert parse_task_split("selection") == Ok("val")
     assert parse_task_split("holdout") == Ok("test")
     assert parse_task_split("unknown").is_error()
+
+
+class _StrictDefaultsAndValues(FrozenModel):
+    name: NonEmptyStr
+    opt_tuple: NullableOption[tuple[str, ...]] = NOTHING
+    scores: PersistentMap[str, UnitFloat] = Field(default_factory=empty_persistent_map)
+    redacted_meta: PersistentMap[str, RedactedJsonValue] = Field(
+        default_factory=empty_persistent_map
+    )
+    int_tags: PersistentSet[int] = Field(default_factory=empty_persistent_set)
+
+
+def test_persistent_containers_validate_prebuilt_items_and_json_defaults_without_warnings() -> None:
+    # Pre-built HashTrieMap / HashTrieSet must not bypass element validation
+    with pytest.raises(ValidationError):
+        _ = _StrictDefaultsAndValues(
+            name="bad-raw",
+            redacted_meta=HashTrieMap({"k": "raw-unsealed"}),  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValidationError):
+        _ = _StrictDefaultsAndValues(
+            name="bad-nested-raw",
+            redacted_meta=HashTrieMap({"nested": HashTrieMap({"inner": "raw-unsealed"})}),  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValidationError):
+        _ = _StrictDefaultsAndValues(name="bad-unit", scores=HashTrieMap({"s": 2.5}))
+    with pytest.raises(ValidationError):
+        _ = _StrictDefaultsAndValues(name="bad-bool-set", int_tags=HashTrieSet({True}))
+
+    # JSON-mode validation must accept omitted NOTHING / HashTrieMap() / HashTrieSet() defaults
+    omitted = _StrictDefaultsAndValues.model_validate_json('{"name":"demo"}')
+    assert omitted.opt_tuple is NOTHING
+    assert omitted.scores == HashTrieMap()
+    assert omitted.int_tags == HashTrieSet()
+
+    # JSON-mode validation must still parse JSON arrays into NullableOption[tuple[str, ...]]
+    with_tuple = _StrictDefaultsAndValues.model_validate_json(
+        '{"name":"demo","opt_tuple":["a","b"],"scores":{"x":0.5},"int_tags":[1,2]}'
+    )
+    assert with_tuple.opt_tuple == Some(("a", "b"))
+    assert with_tuple.scores["x"] == 0.5
+    assert 2 in with_tuple.int_tags
+
+    # Python-mode model_dump() must emit zero PydanticSerializationUnexpectedValue warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        dumped_py = with_tuple.model_dump()
+        dumped_json = with_tuple.model_dump_json()
+        schema = _StrictDefaultsAndValues.model_json_schema()
+
+    assert dumped_py["opt_tuple"] == ("a", "b")
+    assert omitted.model_dump()["opt_tuple"] is None
+    assert isinstance(dumped_py["scores"], HashTrieMap)
+    assert isinstance(dumped_py["int_tags"], HashTrieSet)
+    assert _StrictDefaultsAndValues.model_validate(dumped_py) == with_tuple
+    assert _StrictDefaultsAndValues.model_validate(omitted.model_dump()) == omitted
+    assert _StrictDefaultsAndValues.model_validate_json(dumped_json) == with_tuple
+    assert (
+        schema["properties"]["scores"].get("type") == "object"
+        or "$ref" in schema["properties"]["scores"]
+    )
+    assert (
+        schema["properties"]["int_tags"].get("type") == "array"
+        or "$ref" in schema["properties"]["int_tags"]
+    )
+    assert (
+        "anyOf" in schema["properties"]["opt_tuple"] or "$ref" in schema["properties"]["opt_tuple"]
+    )
+
+
+def test_wave1_package_barrels_export_public_api() -> None:
+    from artagon_eval_core import domain, packaging, plugins, ports, runtime, shims
+
+    assert hasattr(domain, "FrozenManifest")
+    assert hasattr(domain, "QuarantinedSuiteSplit")
+    assert hasattr(domain, "analyze_campaign")
+    assert hasattr(domain, "build_trial_plan")
+    assert hasattr(domain, "build_pareto_frontier")
+    assert hasattr(ports, "FakePortsBundle")
+    assert hasattr(ports, "make_fake_runtime_deps")
+    assert hasattr(runtime, "CampaignAbortLatch")
+    assert hasattr(runtime, "jcs_sha256")
+    assert hasattr(runtime, "PromotionPatch")
+    assert hasattr(plugins, "PluginRegistry")
+    assert hasattr(plugins, "create_hook_plugin_manager")
+    assert hasattr(packaging, "stage_environment")
+    assert hasattr(packaging, "check_workspace_boundaries")
+    assert hasattr(packaging, "run_offline_selfcheck")
+    assert hasattr(shims, "REDACTED_PII_PLACEHOLDER")
+    assert hasattr(shims, "is_pii_field_name")

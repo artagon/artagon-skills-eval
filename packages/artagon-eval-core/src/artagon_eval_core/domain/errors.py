@@ -172,8 +172,7 @@ def map_error_to_exit_code(err: EvalError) -> NormativeExitCode:
             | AdapterUnavailableError()
         ):
             return err.exit_code
-        case unreachable:
-            assert_never(unreachable)
+    assert_never(err)
 
 
 def parse_model[T: FrozenModel](model_cls: type[T], raw: object) -> EvalResult[T]:

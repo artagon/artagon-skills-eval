@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from expression import NOTHING, Error, Ok, Some
-from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis import given, strategies as st
 from pydantic import ValidationError
 from rpds import HashTrieMap
 

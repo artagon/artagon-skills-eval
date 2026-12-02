@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Literal, TextIO
 
@@ -81,9 +82,13 @@ app = typer.Typer(
 )
 
 
-def _get_ctx(ctx: typer.Context) -> AppContext:
-    if isinstance(ctx.obj, AppContext):
-        return ctx.obj
+def _get_ctx(
+    ctx: typer.Context,
+    _read_attr: Callable[[object, str], object] = getattr,
+) -> AppContext:
+    raw_obj = _read_attr(ctx, "obj")
+    if isinstance(raw_obj, AppContext):
+        return raw_obj
     vault = SecretVault()
     return AppContext(
         output_format="json",

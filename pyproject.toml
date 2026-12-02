@@ -135,12 +135,25 @@ ignore = ["E501"]
 [tool.ruff.lint.mccabe]
 max-complexity = 8
 
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
 # ---------------------------------------------------------------------------
 # basedpyright (strict, zero-Any in domain/ports, unused Result errors)
 # ---------------------------------------------------------------------------
 [tool.basedpyright]
 pythonVersion = "3.12"
-include = ["src", "packages/*/src"]
+include = [
+  "src",
+  "packages/artagon-eval-core/src",
+  "packages/artagon-eval-skills/src",
+  "packages/artagon-eval-waza/src",
+  "packages/artagon-eval-dspy/src",
+  "packages/artagon-eval-skillopt/src",
+  "packages/artagon-eval-evoskill/src",
+  "packages/artagon-eval-skillspec/src",
+  "packages/artagon-eval-observability/src",
+]
 stubPath = "typings"
 typeCheckingMode = "strict"
 reportAny = "error"

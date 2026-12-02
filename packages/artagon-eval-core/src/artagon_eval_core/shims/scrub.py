@@ -3,11 +3,122 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from functools import lru_cache
 from typing import Final
 
 REDACTED_PLACEHOLDER: Final[str] = "[REDACTED_SECRET]"
+
+REDACTED_PII_PLACEHOLDER: Final[str] = "[REDACTED_PII]"
+ALL_REDACTION_PLACEHOLDERS: Final = frozenset((REDACTED_PLACEHOLDER, REDACTED_PII_PLACEHOLDER))
+
+_PII_EXACT_KEYS_LOWER: frozenset[str] = frozenset(
+    {
+        "user.email",
+        "user.account_id",
+        "user.account_uuid",
+        "user.id",
+        "user.name",
+        "user.full_name",
+        "user.hash",
+        "user.roles",
+        "user.scope",
+        "enduser.id",
+        "enduser.email",
+        "enduser.name",
+        "enduser.role",
+        "enduser.scope",
+        "organization.id",
+        "organization.name",
+        "organization.uuid",
+        "org.id",
+        "org.uuid",
+        "account.id",
+        "account.uuid",
+        "account.email",
+        "account.name",
+        "customer.id",
+        "customer.email",
+        "tenant.id",
+        "github.user",
+        "github.login",
+        "github.email",
+        "copilot.user",
+        "anthropic.user_id",
+        "openai.organization",
+        "openai.org_id",
+        "user_email",
+        "useremail",
+        "email",
+        "email_address",
+        "emailaddress",
+        "operator_email",
+        "account_email",
+        "account_id",
+        "accountid",
+        "account_uuid",
+        "accountuuid",
+        "user_account_id",
+        "useraccountid",
+        "user_account_uuid",
+        "useraccountuuid",
+        "user_id",
+        "userid",
+        "enduser_id",
+        "enduserid",
+        "user_name",
+        "username",
+        "full_name",
+        "fullname",
+        "organization_id",
+        "organizationid",
+        "organization_uuid",
+        "organizationuuid",
+        "org_id",
+        "orgid",
+        "org_uuid",
+        "orguuid",
+        "customer_id",
+        "customerid",
+        "customer_email",
+        "customeremail",
+        "tenant_id",
+        "tenantid",
+    }
+)
+_PII_DOTTED_PREFIXES: tuple[str, ...] = (
+    "enduser.",
+    "account.",
+    "customer.",
+)
+
+
+@lru_cache(maxsize=1)
+def _email_pii_re() -> re.Pattern[str]:
+    return re.compile(
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b(?![:]|\.[A-Za-z0-9-])"
+    )
+
+
+def is_pii_field_name(key_str: str) -> bool:
+    name = key_str.lower()
+    return name in _PII_EXACT_KEYS_LOWER or name.startswith(_PII_DOTTED_PREFIXES)
+
+
+def unique_scrubbed_key(existing: Collection[str], scrubbed_key: str, raw_key: str) -> str:
+    if raw_key == scrubbed_key or scrubbed_key not in existing:
+        return scrubbed_key
+    index = 2
+    while f"{scrubbed_key}_{index}" in existing:
+        index += 1
+    return f"{scrubbed_key}_{index}"
+
+
+def field_placeholder(key: str) -> str | None:
+    if is_sensitive_field_name(key):
+        return REDACTED_PLACEHOLDER
+    return REDACTED_PII_PLACEHOLDER if is_pii_field_name(key) else None
+
 
 SECRET_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
     ("anthropic_key", r"\bsk-ant-[A-Za-z0-9_-]{10,}\b"),
@@ -108,21 +219,20 @@ class StdlibSecretScrubber:
         return self._scrub_patterns(out)
 
     def _replace_outside_placeholders(self, text: str, secret: str) -> str:
-        parts = text.split(REDACTED_PLACEHOLDER)
-        hits = sum(part.count(secret) for part in parts)
+        parts = re.split(r"(\[REDACTED_SECRET\]|\[REDACTED_PII\])", text)
+        hits = sum(part.count(secret) for part in parts[::2])
         if hits == 0:
             return text
         self._bump_count(hits)
-        return REDACTED_PLACEHOLDER.join(
-            part.replace(secret, REDACTED_PLACEHOLDER) for part in parts
-        )
+        parts[::2] = [part.replace(secret, REDACTED_PLACEHOLDER) for part in parts[::2]]
+        return "".join(parts)
 
     def _scrub_exact(self, text: str) -> str:
         out = text
         for secret in self._exact_secrets:
-            if secret == REDACTED_PLACEHOLDER or secret not in out:
+            if secret in ALL_REDACTION_PLACEHOLDERS or secret not in out:
                 continue
-            if REDACTED_PLACEHOLDER in secret:
+            if any(marker in secret for marker in ALL_REDACTION_PLACEHOLDERS):
                 self._bump_count(out.count(secret))
                 out = out.replace(secret, REDACTED_PLACEHOLDER)
             else:
@@ -135,19 +245,31 @@ class StdlibSecretScrubber:
         self._bump_count(n_direct)
         out, n_auth = auth_re.subn(rf"\1{REDACTED_PLACEHOLDER}", out)
         self._bump_count(n_auth)
+        out, n_pii = _email_pii_re().subn(REDACTED_PII_PLACEHOLDER, out)
+        self._bump_count(n_pii)
         return out
+
+    def scrubbed_keys(self, keys: Iterable[str]) -> Iterator[tuple[str, str]]:
+        pairs = [(key, self.scrub_text(key)) for key in sorted(keys)]
+        occupied = {key for key, clean in pairs if key == clean}
+        for key, clean in pairs:
+            unique = unique_scrubbed_key(occupied, clean, key)
+            occupied.add(unique)
+            yield key, unique
+
+    def force_string(self, value: str, placeholder: str) -> str:
+        if not value or value in ALL_REDACTION_PLACEHOLDERS:
+            return value
+        self._bump_count(1)
+        return placeholder
 
     def scrub_mapping_strings(self, mapping: Mapping[str, str]) -> dict[str, str]:
         """Scrub a flat string mapping, forcing full redaction on sensitive keys."""
         out: dict[str, str] = {}
-        for key, val in mapping.items():
-            clean_key = self.scrub_text(key)
-            if is_sensitive_field_name(key):
-                if val and val != REDACTED_PLACEHOLDER:
-                    self._bump_count(1)
-                    out[clean_key] = REDACTED_PLACEHOLDER
-                else:
-                    out[clean_key] = val
-            else:
-                out[clean_key] = self.scrub_text(val)
+        for key, clean in self.scrubbed_keys(mapping):
+            placeholder = field_placeholder(key)
+            value = mapping[key]
+            out[clean] = (
+                self.force_string(value, placeholder) if placeholder else self.scrub_text(value)
+            )
         return out

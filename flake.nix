@@ -45,17 +45,25 @@
         "OPENAI_API_KEY"
         "OPENAI_BASE_URL"
         "OPENAI_ORG_ID"
+        "CODEX_API_KEY"
         "AZURE_OPENAI_API_KEY"
         "GEMINI_API_KEY"
         "GOOGLE_API_KEY"
         "GOOGLE_GENAI_USE_VERTEXAI"
+        "COPILOT_BASE_URL"
+        "COPILOT_PROVIDER"
+        "COPILOT_WIRE_API"
+        "COPILOT_API_KEY"
+        "COPILOT_TOKEN"
+        "COPILOT_BEARER_TOKEN"
         "COPILOT_PROVIDER_API_KEY"
         "COPILOT_PROVIDER_BASE_URL"
         "COPILOT_PROVIDER_TYPE"
         "COPILOT_PROVIDER_WIRE_API"
         "GITHUB_COPILOT_API_TOKEN"
-        "COPILOT_API_KEY"
-        "COPILOT_TOKEN"
+        "KIMI_API_KEY"
+        "MOONSHOT_API_KEY"
+        "MOONSHOT_BASE_URL"
         "OPENROUTER_API_KEY"
         "DAYTONA_API_KEY"
         "EVOSKILL_CC_TOKEN_FILE"
@@ -107,10 +115,28 @@
             fileset = fs.unions [
               ./pyproject.toml
               ./README.md
+              ./flake.nix
+              ./flake.lock
               ./nix/locked-versions.json
               ./src
-              ./packages/artagon-eval-core
-              ./packages/artagon-eval-skills
+              ./packages/artagon-eval-core/pyproject.toml
+              ./packages/artagon-eval-core/src
+              ./packages/artagon-eval-core/tests
+              ./packages/artagon-eval-skills/pyproject.toml
+              ./packages/artagon-eval-skills/src
+              ./packages/artagon-eval-skills/tests
+              ./packages/artagon-eval-waza/src
+              ./packages/artagon-eval-waza/pyproject.toml
+              ./packages/artagon-eval-dspy/src
+              ./packages/artagon-eval-dspy/pyproject.toml
+              ./packages/artagon-eval-skillopt/src
+              ./packages/artagon-eval-skillopt/pyproject.toml
+              ./packages/artagon-eval-evoskill/src
+              ./packages/artagon-eval-evoskill/pyproject.toml
+              ./packages/artagon-eval-skillspec/src
+              ./packages/artagon-eval-skillspec/pyproject.toml
+              ./packages/artagon-eval-observability/src
+              ./packages/artagon-eval-observability/pyproject.toml
               ./tests
             ];
           };
@@ -513,9 +539,13 @@
                   assert committed[key] == actual[key], (key, committed[key], actual[key])
               PY
 
+              python -m artagon_eval_core.packaging.boundary_check .
+              python -m artagon_eval_core.packaging.nix_check --offline
+
               python -m pytest -q -p no:cacheprovider --import-mode=importlib \
                 packages/artagon-eval-core/tests \
-                packages/artagon-eval-skills/tests
+                packages/artagon-eval-skills/tests \
+                tests/packaging
 
               touch "$out"
             '';

@@ -5,7 +5,6 @@ skillopt_supported: false
 
 auth:
   vendor_family: xai
-  default_model: grok-code-fast-1
   harness_home_env: GROK_HOME
   subscription_files:
     - user-settings.json

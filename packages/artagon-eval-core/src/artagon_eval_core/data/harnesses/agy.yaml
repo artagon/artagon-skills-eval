@@ -5,7 +5,6 @@ skillopt_supported: true
 
 auth:
   vendor_family: google
-  default_model: gemini-4-carbon-high
   banned_model_regex: "(?i)argon"
   harness_home_env: null
   subscription_files:

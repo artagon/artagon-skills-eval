@@ -4,21 +4,21 @@ All tasks operate inside `artagon-skills-eval` with zero edits to consumer repos
 
 ## Phase 1: Complete Core Domain, Runtime, Plugins & Nix Staging
 
-- [ ] 1.1 Implement pure `artagon_eval_core.domain` modules (`billing`, `splits`, `protocol`, `auth`, `capability`, `model_spec`, `schedule`, `stats`, `outcome`, `judge_policy`, `trace_models`, `assertions`, `planner`) using strict `FrozenModel`, `Expression`, and `rpds-py` with zero `Any` or I/O imports.
+- [x] 1.1 Implement pure `artagon_eval_core.domain` modules (`billing`, `splits`, `protocol`, `auth`, `capability`, `model_spec`, `schedule`, `stats`, `outcome`, `judge_policy`, `trace_models`, `assertions`, `planner`) using strict `FrozenModel`, `Expression`, and `rpds-py` with zero `Any` or I/O imports.
   - Proof: `HYPOTHESIS_PROFILE=ci uv run --frozen pytest packages/artagon-eval-core/tests tests/typing/ --fail-on-skip -q && uv run --frozen mypy && uv run --frozen basedpyright && uv run --frozen lint-imports`
-  - Status: not run
-- [ ] 1.2 Split typed Effect `Protocol` interfaces under `artagon_eval_core.ports` (`subprocess`, `filesystem`, `custody`, `keyring`, `telemetry`, `scrubber`) and provide deterministic in-memory test fakes.
+  - Status: passed (405 passed, 0 failed, 0 skipped; mypy 0 errors in 89 files; basedpyright 0 errors/0 warnings in 89 files; lint-imports 6/6 kept; all src modules <= 300 LOC)
+- [x] 1.2 Split typed Effect `Protocol` interfaces under `artagon_eval_core.ports` (`subprocess`, `filesystem`, `custody`, `keyring`, `telemetry`, `scrubber`) and provide deterministic in-memory test fakes.
   - Proof: `uv run --frozen mypy && uv run --frozen basedpyright && uv run --frozen lint-imports && uv run --frozen pytest packages/artagon-eval-core/tests -q`
-  - Status: not run
-- [ ] 1.3 Implement shared `artagon_eval_core.runtime` primitives (`jcs`, `latch`, `child_env`, `proposer`, `pins`, `patch`, `curation`) eliminating duplicate latches, env builders, and patch verifiers across adapters.
+  - Status: passed (mypy 0 errors in 89 files; basedpyright 0 errors/0 warnings in 89 files; lint-imports 6/6 kept; core suite 396 passed + 9 typing passed = 405 passed)
+- [x] 1.3 Implement shared `artagon_eval_core.runtime` primitives (`jcs`, `latch`, `child_env`, `proposer`, `pins`, `patch`, `curation`) eliminating duplicate latches, env builders, and patch verifiers across adapters.
   - Proof: `HYPOTHESIS_PROFILE=ci uv run --frozen pytest packages/artagon-eval-core/tests -m property --fail-on-skip -q && uv run --frozen radon cc -n C packages/artagon-eval-core/src`
-  - Status: not run
-- [ ] 1.4 Complete `artagon_eval_core.plugins` (`hookspecs`, lazy `importlib.metadata` `PluginRegistry`, and 4-dialect `hooks_compiler`) with fail-closed `AdapterUnavailableError` (`exit 69`).
+  - Status: passed (101 workspace property tests passed, 0 failed, 0 skipped under `HYPOTHESIS_PROFILE=ci`; radon cc -n C reports 0 Grade-C+ functions)
+- [x] 1.4 Complete `artagon_eval_core.plugins` (`hookspecs`, lazy `importlib.metadata` `PluginRegistry`, and 4-dialect `hooks_compiler`) with fail-closed `AdapterUnavailableError` (`exit 69`).
   - Proof: `uv run --frozen pytest packages/artagon-eval-core/tests --fail-on-skip -q && uv run --frozen lint-imports`
-  - Status: not run
-- [ ] 1.5 Complete ADR-0006 `artagon_eval_core.packaging` (`staging` with `O_NOFOLLOW` `0700` stager, `selfcheck`, zero-dep AST `boundary_check`) and add `tests/packaging/{test_version_bounds,test_license_guard,test_nix_staging}.py` wired into `flake.nix` `checks.<system>.offline`.
+  - Status: passed (full workspace 822 passed, 0 skipped, 92.69% branch coverage; core+typing 405 passed; lint-imports 6/6 kept)
+- [x] 1.5 Complete ADR-0006 `artagon_eval_core.packaging` (`staging` with `O_NOFOLLOW` `0700` stager, `selfcheck`, zero-dep AST `boundary_check`) and add `tests/packaging/{test_version_bounds,test_license_guard,test_nix_staging}.py` wired into `flake.nix` `checks.<system>.offline`.
   - Proof: `uv run --frozen pytest tests/packaging/ --fail-on-skip -q && uv run --frozen harness-eval-nix-check --offline`
-  - Status: not run
+  - Status: passed (59 passed, 0 failed, 0 skipped; `harness-eval-nix-check --offline` exit 0 with schema_count=10, harness_count=5, boundary_violations=0; `nix-instantiate --parse flake.nix` OK)
 
 ## Phase 2: Core Shell, 4-CLI Decoders, DuckDB Store, Shims & `harness-eval` CLI
 

@@ -114,12 +114,12 @@
     "arm": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["arm_id", "harness", "model"],
+      "required": ["arm_id", "harness"],
       "properties": {
         "arm_id": {"$ref": "#/$defs/id"},
         "harness": {"enum": ["claude", "codex", "agy", "copilot"]},
         "model": {"type": "string", "minLength": 1},
-        "effort": {"enum": ["low", "medium", "high"]},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "ultra"]},
         "auth_mode": {"enum": ["subscription", "api_key"], "default": "subscription"},
         "claude_auth_strategy": {
           "enum": ["persisted_eval_config_dir", "keychain_setup_token"]
@@ -278,11 +278,12 @@
     "judge_member": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["harness", "model"],
+      "required": ["harness"],
       "properties": {
         "member_id": {"$ref": "#/$defs/id"},
         "harness": {"enum": ["claude", "codex", "agy", "copilot"]},
         "model": {"type": "string", "minLength": 1},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "ultra"]},
         "auth_mode": {"enum": ["subscription", "api_key"], "default": "subscription"},
         "api_key_ref": {"type": "string", "minLength": 1}
       }
@@ -295,6 +296,7 @@
         "enabled": {"type": "boolean"},
         "harness": {"enum": ["claude", "codex", "agy", "copilot"]},
         "model": {"type": "string", "minLength": 1},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "ultra"]},
         "auth_mode": {"enum": ["subscription", "api_key"], "default": "subscription"},
         "api_key_ref": {"type": "string", "minLength": 1},
         "rubric": {"type": "string"},
@@ -312,7 +314,7 @@
       "then": {
         "oneOf": [
           {
-            "required": ["harness", "model"],
+            "required": ["harness"],
             "not": {"required": ["panel"]}
           },
           {

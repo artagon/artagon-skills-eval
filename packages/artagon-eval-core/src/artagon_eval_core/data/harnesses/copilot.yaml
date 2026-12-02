@@ -5,7 +5,6 @@ skillopt_supported: true
 
 auth:
   vendor_family: github_copilot
-  default_model: gpt-5-codex
   min_subscription_credits: 30
   harness_home_env: COPILOT_HOME
   subscription_files:

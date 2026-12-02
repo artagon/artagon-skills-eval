@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Final
+from typing import Final, TypeGuard
 
 HAVE_MSGSPEC: Final[bool] = importlib.util.find_spec("msgspec") is not None
 
@@ -42,11 +42,22 @@ def _as_opt_int(data: Mapping[str, object], key: str) -> int | None:
     raise ValueError(msg)
 
 
+def _object_mapping(value: object) -> TypeGuard[Mapping[object, object]]:
+    return isinstance(value, Mapping)
+
+
+def _str_sequence(value: object) -> TypeGuard[list[str] | tuple[str, ...]]:
+    def sequence(raw: object) -> TypeGuard[list[object] | tuple[object, ...]]:
+        return isinstance(raw, (list, tuple))
+
+    return sequence(value) and all(isinstance(item, str) for item in value)
+
+
 def _as_str_tuple(data: Mapping[str, object], key: str) -> tuple[str, ...]:
     val = data.get(key)
     if val is None:
         return ()
-    if isinstance(val, (list, tuple)) and all(isinstance(item, str) for item in val):
+    if _str_sequence(val):
         return tuple(val)
     msg = f"Expected sequence of strings for field {key!r}"
     raise ValueError(msg)
@@ -56,7 +67,7 @@ def _as_str_map(data: Mapping[str, object], key: str) -> Mapping[str, str]:
     val = data.get(key)
     if val is None:
         return MappingProxyType({})
-    if isinstance(val, Mapping):
+    if _object_mapping(val):
         frozen: dict[str, str] = {}
         for k, v in val.items():
             if not isinstance(k, str) or not isinstance(v, str):
@@ -104,6 +115,8 @@ class HotPathShimDescriptor:
     copilot_otel_file_path: str | None = None
     hook_stdout_acks: Mapping[str, str] = field(default_factory=_empty_str_map)
 
+    effort: str | None = None
+
     @classmethod
     def from_mapping(cls, data: Mapping[str, object]) -> HotPathShimDescriptor:
         """Validate and construct a frozen descriptor from a parsed JSON mapping."""
@@ -127,6 +140,7 @@ class HotPathShimDescriptor:
             hook_fallback_path=_as_str(data, "hook_fallback_path"),
             hook_hmac_key_hex=_as_str(data, "hook_hmac_key_hex"),
             model=_as_opt_str(data, "model"),
+            effort=_as_opt_str(data, "effort"),
             expected_binary_size=_as_opt_int(data, "expected_binary_size"),
             expected_binary_mtime_ns=_as_opt_int(data, "expected_binary_mtime_ns"),
             secret_api_key_path=_as_opt_str(data, "secret_api_key_path"),
@@ -152,6 +166,10 @@ def encode_json_bytes(payload: Mapping[str, object], *, force_stdlib: bool = Fal
     return (encoded + "\n").encode("utf-8")
 
 
+def _decode_stdlib(raw: bytes, decoder: Callable[[str], object] = json.loads) -> object:
+    return decoder(raw.decode("utf-8"))
+
+
 def decode_descriptor_bytes(raw: bytes, *, force_stdlib: bool = False) -> HotPathShimDescriptor:
     """Decode UTF-8 JSON bytes into a frozen HotPathShimDescriptor."""
     parsed: object
@@ -160,8 +178,8 @@ def decode_descriptor_bytes(raw: bytes, *, force_stdlib: bool = False) -> HotPat
 
         parsed = msgspec.json.decode(raw, type=dict[str, object])
     else:
-        parsed = json.loads(raw.decode("utf-8"))
-    if not isinstance(parsed, Mapping):
+        parsed = _decode_stdlib(raw)
+    if not _object_mapping(parsed):
         msg = "Descriptor JSON root must be an object"
         raise TypeError(msg)
     str_map: dict[str, object] = {}

@@ -273,9 +273,12 @@ class RedactedStr(str):
         )
 
 
-def _mint_redacted_str(scrubbed_text: str) -> RedactedStr:
+def mint_redacted_str(scrubbed_text: str) -> RedactedStr:
     """Package-internal minting primitive reserved for runtime.redact and test fakes."""
     return RedactedStr(scrubbed_text, _cap=_REDACTION_MINT_CAP)
+
+
+_mint_redacted_str: Final[Callable[[str], RedactedStr]] = mint_redacted_str
 
 
 def static_redacted_literal(literal_message: str) -> RedactedStr:
