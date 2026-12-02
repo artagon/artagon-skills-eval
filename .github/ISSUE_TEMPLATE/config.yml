@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/artagon/artagon-skills-eval/security/advisories/new
+    about: Report security vulnerabilities or invariant bypasses privately via GitHub Security Advisories instead of opening a public issue.
+  - name: Support & Documentation
+    url: https://github.com/artagon/artagon-skills-eval/blob/main/SUPPORT.md
+    about: Check SUPPORT.md, README.md, and docs/ for setup instructions, CLI usage, and troubleshooting before opening an issue.
+  - name: Contributing & OpenSpec Guide
+    url: https://github.com/artagon/artagon-skills-eval/blob/main/CONTRIBUTING.md
+    about: Read CONTRIBUTING.md for development setup, OpenSpec workflow, quality gates, and DCO commit sign-off rules.

@@ -1,0 +1,45 @@
+version: 2
+updates:
+  # GitHub Actions — keep SHA pins refreshed via PR.
+  # Dependabot replaces the version comment on the same line, so the SHA pin
+  # remains the authority and the `# vX.Y.Z` comment stays accurate.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: "ci"
+      include: scope
+
+  # Python uv workspace (`pyproject.toml` + `uv.lock`).
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - python
+    commit-message:
+      prefix: "ci"
+      include: scope
+
+  # Pinned OpenSpec CLI dependency for CI validation.
+  - package-ecosystem: npm
+    directory: /.github/ci/openspec
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - openspec
+    commit-message:
+      prefix: "ci"
+      include: scope
