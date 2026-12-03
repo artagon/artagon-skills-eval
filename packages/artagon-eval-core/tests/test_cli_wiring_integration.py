@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from expression import Error, Ok, Some
@@ -14,18 +16,30 @@ from typer.testing import CliRunner
 from artagon_eval_core import __version__, shell, shims
 from artagon_eval_core.cli.app import app as root_app
 from artagon_eval_core.cli.overlays import OverlayTarget
-from artagon_eval_core.cli.services import RunRequest, TraceExportOptions
+from artagon_eval_core.cli.services import CliServices, RunRequest, TraceExportOptions
 from artagon_eval_core.cli.wiring import build_live_services
 from artagon_eval_core.domain.auth import ApiKeyAuth, CampaignBudget, SubscriptionAuth
+from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.domain.planner_models import PinnedBinaryIdentity, TrialPlan
 from artagon_eval_core.domain.primitives import (
+    HmacKeyId,
     parse_arm_id,
     parse_campaign_id,
     parse_task_id,
     parse_trial_id,
+    static_redacted_literal,
 )
 from artagon_eval_core.domain.protocol import ArmSpec, DraftProtocol, ProtocolTaskSpec
 from artagon_eval_core.domain.trace_models import FourLayerTrialTrace, TrialRecord
+from artagon_eval_core.plugins.contracts import (
+    AdapterRuntimeDeps,
+    OfflineScoringReceipt,
+    OfflineScoringRequest,
+    TelemetryExportReceipt,
+    TelemetryExportRequest,
+    TelemetrySinkAdapter,
+)
+from artagon_eval_core.plugins.registry import PluginRegistry
 from artagon_eval_core.ports.effects import (
     KeyringProjectionLease,
     KeyringProjectionSpec,
@@ -272,12 +286,307 @@ def test_live_trace_service_enforces_holdout_hmac_and_missing_sink(tmp_path: Pat
     missing_sink = services.trace.export_traces(
         TraceExportOptions(
             campaign_dir=campaign_dir,
-            export_format="waza-outcome",
+            export_format="langfuse-otlp",
             hash_holdout_payloads=True,
         )
     )
     assert isinstance(missing_sink, Error)
     assert int(missing_sink.error.exit_code) == 69
+
+    _assert_live_sink_exports(services, root, campaign_dir, key_file)
+
+
+def _assert_live_sink_exports(
+    services: CliServices,
+    root: Path,
+    campaign_dir: Path,
+    key_file: Path,
+) -> None:
+    installed = set(services.registry.list_sinks())
+    _assert_live_waza_export(services, root, campaign_dir, key_file, "waza-outcome" in installed)
+    _assert_live_phoenix_export(services, root, campaign_dir, key_file, "phoenix" in installed)
+    _assert_live_mlflow_export(services, root, campaign_dir, key_file, "mlflow" in installed)
+
+
+def _assert_live_waza_export(
+    services: CliServices, root: Path, campaign_dir: Path, key_file: Path, installed: bool
+) -> None:
+    assert services.trace is not None
+    no_key = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir, export_format="waza-outcome", hash_holdout_payloads=True
+        )
+    )
+    assert isinstance(no_key, Error)
+    if not installed:
+        assert int(no_key.error.exit_code) == 69
+        return
+    assert int(no_key.error.exit_code) == 5
+    out_dir = root / "scratch" / "skill-eval" / "waza-live"
+    ok_res = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="waza-outcome",
+            out=out_dir,
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    assert isinstance(ok_res, Ok), ok_res
+    assert ok_res.ok.exported_trial_count == 1
+    assert ok_res.ok.holdout_payloads_hashed is True
+    arm_file = out_dir / "arm-a.waza-outcome.json"
+    assert (out_dir / "index.json").is_file()
+    assert arm_file.is_file()
+    assert arm_file.stat().st_mode & 0o777 == 0o600
+    assert "hmac-sha256:" in arm_file.read_text(encoding="utf-8")
+
+
+def _assert_live_phoenix_export(
+    services: CliServices, root: Path, campaign_dir: Path, key_file: Path, installed: bool
+) -> None:
+    assert services.trace is not None
+    out_dir = root / "scratch" / "skill-eval" / "phoenix-live"
+    res = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="phoenix",
+            out=out_dir,
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    if not installed:
+        assert isinstance(res, Error)
+        assert int(res.error.exit_code) == 69
+        return
+    assert isinstance(res, Ok), res
+    assert res.ok.exported_trial_count == 1
+    assert res.ok.holdout_payloads_hashed is True
+    artifact = out_dir / "phoenix.json"
+    assert artifact.is_file()
+    assert artifact.stat().st_mode & 0o777 == 0o600
+    body = artifact.read_text(encoding="utf-8")
+    assert "hmac-sha256:" in body
+    assert "openinference.span.kind" in body
+
+
+def _assert_live_mlflow_export(
+    services: CliServices, root: Path, campaign_dir: Path, key_file: Path, installed: bool
+) -> None:
+    assert services.trace is not None
+    out_dir = root / "scratch" / "skill-eval" / "mlflow-live"
+    res = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="mlflow",
+            out=out_dir,
+            mlflow_experiment_id="42",
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    if not installed:
+        assert isinstance(res, Error)
+        assert int(res.error.exit_code) == 69
+        return
+    assert isinstance(res, Ok), res
+    artifact = out_dir / "mlflow.json"
+    assert artifact.is_file()
+    assert artifact.stat().st_mode & 0o777 == 0o600
+    assert "hmac-sha256:" in artifact.read_text(encoding="utf-8")
+    # Forwarded --mlflow-experiment-id passes _target() validation before lazy SDK import check.
+    live_ep = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="mlflow",
+            endpoint="http://127.0.0.1:5000",
+            mlflow_experiment_id="42",
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    assert isinstance(live_ep, Error)
+    assert live_ep.error.reason_code == "mlflow_sdk_unavailable"
+    assert int(live_ep.error.exit_code) == 69
+
+
+class _RecordingSink:
+    name = "mlflow"
+    install_extra = "mlflow"
+
+    def __init__(self) -> None:
+        self.requests: list[TelemetryExportRequest] = []
+        self.tags: list[str] = []
+
+    def export_traces(
+        self, request: TelemetryExportRequest, deps: AdapterRuntimeDeps
+    ) -> EvalResult[TelemetryExportReceipt]:
+        self.requests.append(request)
+        key = request.hmac_key_id.default_value(None)
+        if key is not None:
+            signed = deps.custody.sign_canonical_payload(key, b"probe")
+            assert isinstance(signed, Ok)
+            self.tags.append(signed.ok)
+        return Ok(
+            TelemetryExportReceipt(
+                sink_name=request.sink_name,
+                exported_trial_count=len(request.traces),
+                holdout_payloads_hashed=request.hash_holdout_payloads,
+                destination=static_redacted_literal("recorded"),
+            )
+        )
+
+    def score_offline(
+        self, request: OfflineScoringRequest, deps: AdapterRuntimeDeps
+    ) -> EvalResult[OfflineScoringReceipt]:
+        del request, deps
+        return Error(tamper("unused"))
+
+
+@dataclass(frozen=True, slots=True)
+class _StubSinkRegistry(PluginRegistry):
+    sink: TelemetrySinkAdapter
+
+    def get_sink(self, name: str) -> EvalResult[TelemetrySinkAdapter]:
+        if name == "mlflow":
+            return Ok(self.sink)
+        return PluginRegistry.get_sink(self, name)
+
+
+def test_live_trace_service_sink_handoff_forwards_custody_out_and_mlflow_selector(
+    tmp_path: Path,
+) -> None:
+    root = Path(os.path.realpath(tmp_path))
+    vault = SecretVault()
+    sink = _RecordingSink()
+    services = build_live_services(
+        scrubber=vault,
+        env={"HOME": str(root)},
+        system_name="Darwin",
+        registry=_StubSinkRegistry(sink),
+    )
+    assert services.trace is not None
+
+    campaign_dir = root / "handoff-camp"
+    store = DuckDbTraceStore(scrubber=vault)
+    assert store.write_trial_trace(campaign_dir, _sample_trace("trl-h1", "test")).is_ok()
+
+    key_hex = "ab" * 32
+    key_file = root / "handoff.key"
+    _ = key_file.write_text(key_hex, encoding="utf-8")
+    key_file.chmod(0o600)
+    out_dir = root / "scratch" / "skill-eval" / "handoff-run"
+
+    ok = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="mlflow",
+            out=out_dir,
+            endpoint="http://127.0.0.1:5000",
+            mlflow_experiment_id="42",
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    assert isinstance(ok, Ok), ok
+    assert len(sink.requests) == 1
+    req = sink.requests[0]
+    assert req.hmac_key_id == Some(HmacKeyId("export-key"))
+    assert req.out_path.is_some()
+    assert req.out_path.value.path == out_dir
+    assert req.endpoint.is_some()
+    assert req.endpoint.value.endpoint_url == "http://127.0.0.1:5000?mlflow_experiment_id=42"
+    expected_tag = hmac.digest(bytes.fromhex(key_hex), b"probe", "sha256").hex()
+    assert sink.tags == [expected_tag]
+
+    outside = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="mlflow",
+            out=root / "outside-dir",
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    assert isinstance(outside, Error)
+    assert outside.error.reason_code == "run_dir_outside_scratch"
+
+    bad_exp = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="mlflow",
+            endpoint="http://127.0.0.1:5000",
+            mlflow_experiment_id="bad-exp",
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    assert isinstance(bad_exp, Error)
+    assert bad_exp.error.reason_code == "invalid_mlflow_experiment_id"
+
+    conflict = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="mlflow",
+            endpoint="http://127.0.0.1:5000?mlflow_experiment_id=7",
+            mlflow_experiment_id="42",
+            hash_holdout_payloads=True,
+            hmac_key_file=key_file,
+            repo_root=root,
+        )
+    )
+    assert isinstance(conflict, Error)
+    assert conflict.error.reason_code == "conflicting_mlflow_experiment_id"
+
+
+def test_root_cli_trace_export_forwards_repo_root_to_live_sinks(tmp_path: Path) -> None:
+    root = Path(os.path.realpath(tmp_path))
+    vault = SecretVault()
+    campaign_dir = root / "cli-camp"
+    assert (
+        DuckDbTraceStore(scrubber=vault)
+        .write_trial_trace(campaign_dir, _sample_trace("trl-cli-1", "test"))
+        .is_ok()
+    )
+    key_file = root / "cli.key"
+    _ = key_file.write_text("ef" * 32, encoding="utf-8")
+    key_file.chmod(0o600)
+    out_rel = Path("scratch/skill-eval/cli-waza")
+
+    runner = CliRunner()
+    res = runner.invoke(
+        root_app,
+        [
+            "--repo-root",
+            str(root),
+            "trace-export",
+            "--campaign-dir",
+            str(campaign_dir),
+            "--format",
+            "waza-outcome",
+            "--out",
+            str(out_rel),
+            "--hash-holdout-payloads",
+            "--hmac-key-file",
+            str(key_file),
+        ],
+    )
+    if "waza-outcome" in set(PluginRegistry().list_sinks()):
+        assert res.exit_code == 0, res.output
+        assert (root / out_rel / "index.json").is_file()
+        assert "hmac-sha256:" in (root / out_rel / "arm-a.waza-outcome.json").read_text(
+            encoding="utf-8"
+        )
+    else:
+        assert res.exit_code == 69, res.output
 
 
 def test_live_preflight_and_campaign_run_with_stub_runner(tmp_path: Path) -> None:

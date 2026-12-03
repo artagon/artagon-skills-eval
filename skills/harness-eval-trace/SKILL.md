@@ -1,44 +1,28 @@
 ---
 name: harness-eval-trace
-description: 'Use when querying 4-layer harness evaluation traces with read-only DuckDB SQL or exporting trial spans to OTLP JSON, Arize Phoenix, or MLflow 3 via harness-eval.py. Do not use for running campaigns (harness-eval) or authoring protocol manifests (harness-eval-author).'
+description: Use when inspecting campaign traces, querying read-only DuckDB data, comparing hook events with workspace changes, or exporting redacted OpenTelemetry spans.
 ---
 
-# harness-eval-trace
+# Inspect campaign traces
 
-Skill marker: `artagon-harness-eval/harness-eval-trace/v1`.
+Use `harness-eval --output json trace-query --campaign CAMPAIGN_DIR --sql "SELECT arm_id, COUNT(*) AS trials FROM trials GROUP BY arm_id"` for a read-only count of recorded training and validation trials.
 
-Query compacted 4-layer evaluation telemetry (`trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, and `hook_events`) through read-only DuckDB SQL (`SQLite` fallback in bare-host mode) and export redacted OpenTelemetry (`OTel`) GenAI waterfalls (including root-span `Span.Event` hook telemetry) across `otlp-json`, `phoenix` (`application/x-protobuf` `bytes.fromhex()` 16/8-byte IDs + OpenInference `0.1.46` skill metadata), `mlflow` (`/v1/traces` + `--mlflow-experiment-id`), `langfuse-otlp`, and `waza-outcome` (with `--hash-holdout-payloads` HMAC hashing for `test` / unsplit `v1`). Read [table-schemas](references/table-schemas.md) and [sql-and-export-recipes](references/sql-and-export-recipes.md) for column definitions and ready-to-run queries. Resolve relative links from this physical `SKILL.md`.
+## Select the evidence
 
-## Four-layer trace fusion
+| Capture layer | What it can establish |
+| --- | --- |
+| Hooks | Tool, session, permission, and subagent observations in `hook_events`. |
+| OpenTelemetry | Span relationships, timing, and available usage fields in `spans`. |
+| Native transcripts | Harness-reported activity and tool calls in `tool_calls`. |
+| Supervisor | Trial outcomes in `trials`, cassette matches in `mcp_calls`, and workspace changes in `file_diffs`. |
 
-`artagon_harness_eval.transcript` and `artagon_harness_eval.store` fuse four independent layers per trial after pre-write secret redaction:
+Check the layers recorded for each trial. Join child tables by `trial_id`. Aggregate each child table before joining counts to avoid multiplying rows.
 
-1. **Layer 1 — Zero-perturbation Unix-socket hooks**: `artagon_harness_eval.shims.hook_sink` timestamps tool (`PreToolUse`, `PostToolUse`, `PostToolUseFailure`), lifecycle (`SessionStart`/`SessionEnd`, `PreInvocation`/`PostInvocation`, `PreCompact`/`PostCompact`, `PermissionRequest`/`PermissionResult`/`PermissionDenied`, `PreModelRequest`/`PostModelRequest`), subagent (`SubagentStart`/`SubagentStop`), and point-in-time (`UserPromptSubmit`, `InstructionsLoaded`, `FileChanged`, `Notification`, `Stop`, `StopFailure`, `Interrupt`) events with monotonic nanoseconds over `/tmp/art-htrc-<rand>/sock`.
-2. **Layer 2 — Local OTLP GenAI spans**: Loopback OTLP/HTTP collector (`claude`, `codex`) and direct JSONL file exporter (`copilot` `COPILOT_OTEL_FILE_EXPORTER_PATH`) capture `invoke_agent`, `chat`, `execute_tool`, Time To First Token (`TTFT`), and cache/reasoning token counts.
-3. **Layer 3 — Native transcripts**: Harness session logs (`claude` `stream-json`, `codex` `rollout-*.jsonl`, `agy` `transcript_full.jsonl` via the 6-site `1.5.9` parser, and `copilot` JSON).
-4. **Layer 4 — Supervisor ground truth**: Single-exec `shim-exec.json`, deterministic `mcp_calls.jsonl` (including `cassette_miss` flags), and pre/post workspace SHA-256 `file_diffs` that catch `Bash` file edits invisible to file-tool hooks.
+## Query or export
 
-## Read-only query and export commands
+1. Select a single read-only `SELECT` or `WITH` statement from the [SQL and export recipes](references/sql-and-export-recipes.md). Use the [six table schemas](references/table-schemas.md) to check field names and types.
+2. Trace queries use a read-only public catalog. Unsafe SQL, including external file reads, is rejected with exit 5. A missing campaign store yields a query error. When the operator asks for a query and supplies no campaign, return the SQL alone.
+3. To write a local export, select `trace-export --format otlp-json --out spans.json`. Test and unsplit payloads require `--hash-holdout-payloads`. For keyed hashes, use `--hmac-key-file` with a private key file and keep its contents out of diagnostics.
+4. Send spans only to an authorized destination. The core OTLP transport defaults to loopback. Phoenix and MLflow have separate optional sink adapters. If a sink returns exit 69, report it as unavailable and preserve the campaign artifacts.
 
-1. **Run a read-only SQL query**:
-   `python3 scripts/harness-eval.py --output json trace-query --campaign CAMPAIGN_DIR --sql "SELECT arm_id, COUNT(*) AS n, AVG(CASE WHEN verified_success THEN 1.0 ELSE 0.0 END) AS itt_pass_rate FROM trials GROUP BY arm_id ORDER BY arm_id"`
-2. **Export OTLP JSON spans to disk**:
-   `python3 scripts/harness-eval.py --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --out CAMPAIGN_DIR/exports/otlp-traces.json`
-3. **Export spans to local Arize Phoenix (`http://127.0.0.1:6006/v1/traces`) or MLflow 3**:
-   `python3 scripts/harness-eval.py --output json trace-export --campaign CAMPAIGN_DIR --format phoenix --out CAMPAIGN_DIR/exports/phoenix.json [--endpoint http://127.0.0.1:6006/v1/traces]`
-
-## Guardrails and exit codes
-
-- `trace-query` opens DuckDB with `access_mode='READ_ONLY'` and `enable_external_access=false` (or SQLite `?mode=ro`) and accepts only a single `SELECT` or `WITH` statement. DDL, DML, `COPY`, `ATTACH`, `INSTALL`, `LOAD`, `PRAGMA`, and file-reading table functions (`read_parquet(...)`, `read_csv(...)`) fail closed with exit `2`.
-- Network export (`--endpoint`) allows loopback endpoints (`127.0.0.1`, `localhost`, `[::1]`) by default so redacted traces never leave the machine accidentally.
-
-| Code | Meaning | Action |
-| --- | --- | --- |
-| 0 | Query or export completed; rows or export receipt returned in `data`. | Summarize findings for the user. |
-| 2 | Rejected mutating/external SQL statement, missing campaign store, or non-loopback export endpoint. | Rewrite SQL as a pure `SELECT`/`WITH` over the 6 registered views (`trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, `hook_events`). |
-
-## Harmless invocation
-
-Example: `Show a read-only SQL query comparing tool failure rates and cassette misses by arm for /tmp/campaign-01.`
-
-Run read-only `trace-query` (`mutations="none"`) or return SQL recipes when no campaign directory exists yet. Report the skill marker `artagon-harness-eval/harness-eval-trace/v1` and never mutate campaign artifacts.
+Skill marker: `artagon-skills-eval/harness-eval-trace/v1`.

@@ -25,16 +25,53 @@ DEV_ONLY_EXCLUSIONS = frozenset(
 )
 
 
+BANNED_PACKAGES = frozenset({"arize-phoenix", "arize-phoenix-evals"})
+_LOWER_OPS = frozenset({">=", ">", "==", "~=", "==="})
+_UPPER_OPS = frozenset({"<", "<=", "==", "~=", "==="})
+
+
 @pytest.mark.parametrize("requirement", ["unlocked>=1", "pluggy>=2", "pluggy<2"])
 def test_dependency_guard_rejects_missing_or_incompatible_bounds(requirement: str) -> None:
     with pytest.raises(AssertionError):
         _check_requirement(requirement, {"pluggy": "1.6.0"}, development=False)
 
 
-def _check_requirement(raw: str, versions: dict[str, str], *, development: bool) -> None:
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "arize-phoenix>=1.0,<2",
+        "arize-phoenix-evals>=1.0,<2",
+        "mlflow-tracing>=3.18.0",
+        "mlflow-tracing<4",
+        "pluggy>=2,<3",
+    ],
+)
+def test_adapter_optional_dependency_guard_rejects_banned_or_unbounded(requirement: str) -> None:
+    with pytest.raises(AssertionError):
+        _check_requirement(
+            requirement,
+            {"pluggy": "1.6.0"},
+            development=False,
+            adapter_optional=True,
+        )
+
+
+def _check_requirement(
+    raw: str,
+    versions: dict[str, str],
+    *,
+    development: bool,
+    adapter_optional: bool = False,
+) -> None:
     requirement = Requirement(raw)
     name = canonicalize_name(requirement.name)
+    assert name not in BANNED_PACKAGES, f"Banned license package declared: {raw}"
     if development and name in DEV_ONLY_EXCLUSIONS:
+        return
+    if adapter_optional and name not in versions:
+        ops = {item.operator for item in requirement.specifier}
+        assert ops & _LOWER_OPS, f"Missing lower bound for optional adapter dep {raw}"
+        assert ops & _UPPER_OPS, f"Missing upper bound for optional adapter dep {raw}"
         return
     assert name in versions, f"Missing locked version for {raw}"
     assert Version(versions[name]) in requirement.specifier, (
@@ -44,14 +81,14 @@ def _check_requirement(raw: str, versions: dict[str, str], *, development: bool)
         f"Missing lower bound for {raw}"
     )
     if requirement.specifier:
-        assert any(
-            item.operator in {">=", ">", "==", "~=", "==="} for item in requirement.specifier
-        ), f"Missing lower bound for {raw}"
+        assert any(item.operator in _LOWER_OPS for item in requirement.specifier), (
+            f"Missing lower bound for {raw}"
+        )
 
 
 def test_declared_dependencies_match_locked_versions() -> None:
     paths = (ROOT / "pyproject.toml", *sorted((ROOT / "packages").glob("*/pyproject.toml")))
-    projects = [tomllib.loads(path.read_text(encoding="utf-8")) for path in paths]
+    projects = [(path, tomllib.loads(path.read_text(encoding="utf-8"))) for path in paths]
     receipt = json.loads((ROOT / "nix/locked-versions.json").read_text(encoding="utf-8"))
     versions = {
         canonicalize_name(name): version
@@ -61,17 +98,24 @@ def test_declared_dependencies_match_locked_versions() -> None:
     versions.update(
         {
             canonicalize_name(project["project"]["name"]): project["project"]["version"]
-            for project in projects
+            for _, project in projects
         }
     )
-    for project in projects:
-        groups = [project.get("build-system", {}).get("requires", ())]
+    for path, project in projects:
+        is_adapter = path.parent.parent == ROOT / "packages" and path.parent.name not in (
+            "artagon-eval-core",
+            "artagon-eval-skills",
+        )
         metadata = project["project"]
-        groups.append(metadata.get("dependencies", ()))
-        groups.extend(metadata.get("optional-dependencies", {}).values())
-        for group in groups:
+        for group in (
+            project.get("build-system", {}).get("requires", ()),
+            metadata.get("dependencies", ()),
+        ):
             for raw in group:
                 _check_requirement(raw, versions, development=False)
+        for group in metadata.get("optional-dependencies", {}).values():
+            for raw in group:
+                _check_requirement(raw, versions, development=False, adapter_optional=is_adapter)
         for group_name, group in project.get("dependency-groups", {}).items():
             for raw in group:
                 _check_requirement(raw, versions, development=group_name == "dev")

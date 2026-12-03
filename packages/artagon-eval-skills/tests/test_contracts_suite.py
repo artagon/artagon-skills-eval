@@ -13,6 +13,7 @@ from expression import NOTHING, Error, Ok, Some
 from hypothesis import given, strategies as st
 
 from artagon_eval_core.domain.errors import EvalError, EvalResult, NormativeExitCode
+from artagon_eval_core.domain.primitives import SPLIT_ALIASES
 from artagon_eval_skills.contracts import (
     CONTRACT_V2,
     EvalCaseV2,
@@ -35,14 +36,6 @@ from artagon_eval_skills.contracts import (
 )
 
 SHA: Final[str] = "a" * 64
-SPLIT_ALIASES: Final[dict[str, str]] = {
-    "train": "train",
-    "development": "train",
-    "val": "val",
-    "selection": "val",
-    "test": "test",
-    "holdout": "test",
-}
 
 
 def _case(case_id: int, split: str, family: str, prompt: str | None = None) -> dict[str, object]:

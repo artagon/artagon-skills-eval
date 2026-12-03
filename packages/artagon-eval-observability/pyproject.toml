@@ -13,6 +13,19 @@ dependencies = [
   "artagon-eval-core>=0.2.0,<0.3",
 ]
 
+[project.optional-dependencies]
+phoenix = [
+  "arize-phoenix-otel>=0.15.0,<1",
+  "arize-phoenix-client>=3.7.0,<4",
+  "openinference-semantic-conventions>=0.1.46,<0.2",
+]
+mlflow = [
+  "mlflow-tracing>=3.18.0,<4",
+]
+mlflow-skinny = [
+  "mlflow-skinny>=3.18.0,<4",
+]
+
 [project.entry-points."artagon_eval.sinks"]
 phoenix = "artagon_eval_observability.plugin:create_phoenix_sink_adapter"
 mlflow = "artagon_eval_observability.plugin:create_mlflow_sink_adapter"

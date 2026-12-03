@@ -1,24 +1,48 @@
-"""Pluggy plugin skeleton for artagon-eval-waza."""
+"""Pluggy entry points: Waza benchmark adapter and `waza-outcome` telemetry sink."""
 
 from __future__ import annotations
 
+import os
+import platform
+import sys
 from dataclasses import dataclass
+from typing import assert_never
 
 from expression import Error
+from rpds import HashTrieMap
 
-from artagon_eval_core.domain.errors import AdapterUnavailableError, EvalResult
-from artagon_eval_core.domain.primitives import static_redacted_literal
+from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.plugins.contracts import (
     AdapterRuntimeDeps,
     BenchmarkReceipt,
     BenchmarkRequest,
     OfflineScoringReceipt,
     OfflineScoringRequest,
+    SkillSpecBenchmarkParams,
     TelemetryExportReceipt,
     TelemetryExportRequest,
+    WazaBenchmarkParams,
     bench_hookimpl,
     sink_hookimpl,
 )
+from artagon_eval_waza._errors import schema_error
+
+__all__ = [
+    "WazaBenchmarkAdapter",
+    "WazaOutcomeSinkAdapter",
+    "create_benchmark_adapter",
+    "create_sink_adapter",
+    "host_platform_key",
+]
+
+
+def host_platform_key() -> str:
+    """Pin artifact key such as `darwin-arm64` or `linux-x86_64` (read at call time only)."""
+    return f"{sys.platform}-{platform.machine().lower()}"
+
+
+def _ambient_env() -> HashTrieMap[str, str]:
+    return HashTrieMap(dict(os.environ))
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,15 +56,22 @@ class WazaBenchmarkAdapter:
         request: BenchmarkRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[BenchmarkReceipt]:
-        _ = (request, deps)
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_not_implemented_phase4",
-                message=static_redacted_literal("Waza benchmark adapter runtime ships in Phase 4"),
-                adapter_name=self.name,
-                install_extra=self.install_extra,
-            )
-        )
+        from artagon_eval_waza.runner import run_waza_benchmark
+
+        params = request.params
+        match params:
+            case WazaBenchmarkParams():
+                return run_waza_benchmark(
+                    request,
+                    params,
+                    deps,
+                    ambient_env=_ambient_env(),
+                    platform_key=host_platform_key(),
+                )
+            case SkillSpecBenchmarkParams():
+                return Error(schema_error("benchmark_params_mismatch"))
+            case _:
+                assert_never(params)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,15 +85,11 @@ class WazaOutcomeSinkAdapter:
         request: TelemetryExportRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[TelemetryExportReceipt]:
-        _ = (request, deps)
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_not_implemented_phase4",
-                message=static_redacted_literal("Waza outcome sink ships in Phase 4"),
-                adapter_name=self.name,
-                install_extra=self.install_extra,
-            )
-        )
+        from artagon_eval_waza.exporter.outcome import export_waza_outcome
+
+        if request.sink_name != "waza-outcome":
+            return Error(schema_error("sink_name_mismatch"))
+        return export_waza_outcome(request, deps)
 
     @sink_hookimpl
     def score_offline(
@@ -70,15 +97,10 @@ class WazaOutcomeSinkAdapter:
         request: OfflineScoringRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[OfflineScoringReceipt]:
-        _ = (request, deps)
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_not_implemented_phase4",
-                message=static_redacted_literal("Waza offline scorer ships in Phase 4"),
-                adapter_name=self.name,
-                install_extra=self.install_extra,
-            )
-        )
+        from artagon_eval_waza.exporter.scoring import score_traces
+
+        _ = deps  # Offline scoring is pure: no ports, no predict_fn, no LLM calls.
+        return score_traces(request)
 
 
 def create_benchmark_adapter() -> WazaBenchmarkAdapter:

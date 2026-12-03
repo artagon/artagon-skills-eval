@@ -228,7 +228,7 @@ class TelemetryExportReceipt(FrozenModel):
 class OfflineScoringRequest(FrozenModel):
     """Offline verdict scoring (zero LLM calls; predict_fn is structurally absent)."""
 
-    sink_name: Literal["phoenix", "mlflow", "pydantic-evals"]
+    sink_name: Literal["phoenix", "mlflow", "pydantic-evals", "waza-outcome"]
     traces: tuple[TrialTraceSummary, ...]
     scorer_ids: tuple[SafeId, ...] = Field(min_length=1)
     hmac_key_id: HmacKeyId

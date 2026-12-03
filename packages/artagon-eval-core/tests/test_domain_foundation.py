@@ -303,6 +303,7 @@ def test_harness_eval_cli_commands() -> None:
 def test_parse_task_split_aliases() -> None:
     assert parse_task_split("development") == Ok("train")
     assert parse_task_split("selection") == Ok("val")
+    assert parse_task_split("validation") == Ok("val")
     assert parse_task_split("holdout") == Ok("test")
     assert parse_task_split("unknown").is_error()
 

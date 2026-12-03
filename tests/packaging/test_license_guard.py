@@ -13,6 +13,7 @@ from packaging.utils import canonicalize_name
 _ADMITTED = frozenset(
     {
         "MIT",
+        "MIT-0",
         "Apache-2.0",
         "BSD-2-Clause",
         "BSD-3-Clause",
@@ -91,7 +92,9 @@ def _resolve_legacy(license_text: str, classifiers: Sequence[str]) -> int | None
     license_classifiers = tuple(label for label in classifiers if label.startswith("License ::"))
     if any(_RESTRICTED_LEGACY.search(label) for label in (license_text, *license_classifiers)):
         return None
-    if _legacy_id(license_text) is not None:
+    if _legacy_id(license_text) is not None or (
+        license_text.strip() and _admitted_expression(license_text)
+    ):
         return 2
     if license_classifiers and all(
         label.startswith(_OSI_PREFIX) and _legacy_id(label.removeprefix(_OSI_PREFIX))
@@ -159,7 +162,9 @@ def test_installed_dependencies_have_admitted_licenses_without_overrides() -> No
         ("safe", "MIT OR Elastic-2.0", "MIT", (), None),
         ("safe", "MIT WITH LLVM-exception", "MIT", (), None),
         ("safe", "MIT OR (", "MIT", (), None),
+        ("safe", "MIT-0", "", (), 1),
         ("safe", "", "Apache License, Version 2.0", (), 2),
+        ("safe", "", "MPL-2.0 AND MIT", (), 2),
         ("safe", "", "UNKNOWN", (f"{_OSI_PREFIX}MIT License",), 3),
         ("safe", "", "GPL-3.0-only", (f"{_OSI_PREFIX}MIT License",), None),
         ("safe", "", "UNKNOWN", ("License :: Other/Proprietary License",), None),

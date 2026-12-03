@@ -1,6 +1,6 @@
 # DuckDB SQL and Trace Export Recipes (`harness-eval-trace`)
 
-## 1. Arm-Level ITT Pass Rate, Latency, and Token Summary
+## 1. Recorded Trial Pass Rate by Arm, Latency, and Token Summary
 
 ```sql
 SELECT
@@ -8,7 +8,7 @@ SELECT
   harness,
   auth_mode,
   COUNT(*) AS trials,
-  AVG(CASE WHEN verified_success THEN 1.0 ELSE 0.0 END) AS itt_pass_rate,
+  AVG(CASE WHEN verified_success THEN 1.0 ELSE 0.0 END) AS recorded_pass_rate,
   AVG(duration_ms) AS mean_duration_ms,
   SUM(input_tokens) AS total_input_tokens,
   SUM(cache_read_tokens) AS total_cache_read_tokens,
@@ -35,7 +35,7 @@ GROUP BY t.arm_id, t.harness, c.tool_name
 ORDER BY errors DESC, calls DESC
 ```
 
-## 3. Detect `Bash` Workspace Edits Not Attributed to File-Edit Tools
+## 3. Find workspace changes in trials without a recorded file-edit tool
 
 ```sql
 SELECT
@@ -69,33 +69,23 @@ GROUP BY trial_id, server_name, tool_name, normalized_jcs_sha256
 ORDER BY misses DESC
 ```
 
-## 5. Export Waterfalls to Arize Phoenix or MLflow 3
+## 5. Export redacted OpenTelemetry data
 
-```bash
-# Write OTLP/HTTP JSON payload for offline archive or inspection
-python3 scripts/harness-eval.py --output json trace-export \
-  --campaign /tmp/campaign-01 \
-  --format otlp-json \
-  --out /tmp/campaign-01/exports/otlp.json
+Write a local OTLP JSON file. The hashing option also covers campaigns containing test or unsplit trials.
 
-# Export and POST to local Arize Phoenix (default collector port 6006)
-python3 scripts/harness-eval.py --output json trace-export \
-  --campaign /tmp/campaign-01 \
-  --format phoenix \
-  --out /tmp/campaign-01/exports/phoenix.json \
-  --endpoint http://127.0.0.1:6006/v1/traces
+```sh
+harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --out spans.json
+```
 
-# Export MLflow 3 GenAI span bundle
-python3 scripts/harness-eval.py --output json trace-export \
-  --campaign /tmp/campaign-01 \
-  --format mlflow \
-  --out /tmp/campaign-01/exports/mlflow-traces.json
+To send spans to an authorized local collector that accepts OTLP/HTTP JSON, specify its endpoint as the destination. Inspect the export receipt before reporting delivery.
+
+```sh
+harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --endpoint http://127.0.0.1:4318/v1/traces
 ```
 
 ## 6. Inspect Lifecycle, Compaction, Permission, and Subagent Hook Events
 
 ```sql
--- Summarize lifecycle, compaction, permission, and subagent hook activity per arm
 SELECT
   arm_id,
   harness,
@@ -111,7 +101,6 @@ ORDER BY arm_id, lifecycle_kind, events DESC
 ```
 
 ```sql
--- Compare paired compaction and subagent durations from derived spans
 SELECT
   arm_id,
   harness,

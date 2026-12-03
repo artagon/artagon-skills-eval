@@ -58,15 +58,15 @@ All tasks operate inside `artagon-skills-eval` with zero edits to consumer repos
 
 ## Phase 4: Benchmark/Validation Adapters (`waza`, `skillspec`) & Plugin/APM Packaging
 
-- [ ] 4.1 Implement `packages/artagon-eval-waza` (`compiler/`, `exporter/`, `runner/`, `waza_pin.json`, `plugin.py`) consuming core `runtime/` primitives with isolated `--fail-on-skip` tests.
-  - Proof: `uv run --frozen pytest packages/artagon-eval-waza/tests --fail-on-skip -q && uv run --frozen lint-imports`
-  - Status: not run
-- [ ] 4.2 Implement `packages/artagon-eval-skillspec` (`pin_runner.py`, `phase1_search.py`, `skillspec_pin.json`, `plugin.py`) with isolated `--fail-on-skip` tests.
-  - Proof: `uv run --frozen pytest packages/artagon-eval-skillspec/tests --fail-on-skip -q && uv run --frozen lint-imports`
-  - Status: not run
-- [ ] 4.3 Finalize standalone multi-CLI native plugin and APM manifests (`plugin.json`, `.claude-plugin/{plugin,marketplace}.json`, `.agents/plugins/marketplace.json`, `.codex-plugin/plugin.json`, `.copilot-plugin/plugin.json`, `apm.yml`, `apm.lock.yaml`, `EXTENSION.md`) and update `skills/harness-eval*` references for standalone CLI entrypoints.
-  - Proof: `uv run --frozen skill-lint --skills-dir skills`
-  - Status: not run
+- [x] 4.1 Implement `packages/artagon-eval-waza` (`compiler/`, `exporter/`, `runner/`, `waza_pin.json`, `plugin.py`) consuming core `runtime/` primitives with isolated `--fail-on-skip` tests.
+  - Proof: `uv run --frozen pytest tests/conftest.py packages/artagon-eval-waza/tests --fail-on-skip -q && uv run --frozen lint-imports`
+  - Status: passed (121 passed, 0 failed, 0 skipped; full CI workspace 1,772 passed, 0 failed, 0 skipped, 89.53% branch coverage; lint-imports 6/6 kept; radon cc -n C 0 Grade-C+; max 278 LOC; `"validation": "val"` added to core `SPLIT_ALIASES` and `"waza-outcome"` added to `OfflineScoringRequest.sink_name`; live CLI/service `waza-outcome` trace export verified in `test_cli_wiring_integration.py`)
+- [x] 4.2 Implement `packages/artagon-eval-skillspec` (`pin_runner.py`, `phase1_search.py`, `skillspec_pin.json`, `plugin.py`) with isolated `--fail-on-skip` tests.
+  - Proof: `uv run --frozen pytest tests/conftest.py packages/artagon-eval-skillspec/tests --fail-on-skip -q && uv run --frozen lint-imports`
+  - Status: passed (289 passed, 0 failed, 0 skipped; lint-imports 6/6 kept; radon cc -n C 0 Grade-C+; max 264 LOC; token-exact subcommand allowlist/denylist, `test_executions == 0`, fail-closed sandbox exit 5, zero import-time reads verified)
+- [x] 4.3 Finalize standalone multi-CLI native plugin and APM manifests (`plugin.json`, `.claude-plugin/{plugin,marketplace}.json`, `.agents/plugins/marketplace.json`, `.codex-plugin/plugin.json`, `.copilot-plugin/plugin.json`, `apm.yml`, `apm.lock.yaml`, `EXTENSION.md`) and update `skills/harness-eval*` references for standalone CLI entrypoints.
+  - Proof: `uv run --frozen skill-lint --skills-dir skills && uv run --frozen skill-lint --plugin-dir . && uv run --frozen skill-eval generate --check --repo-root .`
+  - Status: passed (`skill-lint --skills-dir skills` and `skill-lint --plugin-dir .` exit 0 with 3/3 skills passed, 0 errors, 0 warnings; `skill-eval generate --check --repo-root .` exit 0 with 3 skills processed, 26 files unchanged, 0 drifted; all 9 standalone manifests and 36 skill files verified with zero legacy/kimi/model-pin references)
 
 ## Phase 5: Optimizer/Observability Adapters & `v0.2.0` Release
 
@@ -79,9 +79,9 @@ All tasks operate inside `artagon-skills-eval` with zero edits to consumer repos
 - [ ] 5.3 Implement `packages/artagon-eval-evoskill` (`loader` with zero import-time `sys.meta_path` mutation, `solver`, kernel-sandboxed `evolver`, `plugin.py`) and isolated `--fail-on-skip` tests.
   - Proof: `uv run --frozen pytest packages/artagon-eval-evoskill/tests --fail-on-skip -q && uv run --frozen lint-imports`
   - Status: not run
-- [ ] 5.4 Implement `packages/artagon-eval-observability` (`phoenix_sink` Apache-2.0 only, `mlflow_sink` `mlflow-tracing` + optional `mlflow-skinny`, `offline_scorer`, `plugin.py`) and verify zero `Elastic-2.0` pulls via `test_license_guard.py`.
-  - Proof: `uv run --frozen pytest packages/artagon-eval-observability/tests tests/packaging/test_license_guard.py --fail-on-skip -q`
-  - Status: not run
+- [x] 5.4 Implement `packages/artagon-eval-observability` (`phoenix_sink` Apache-2.0 only, `mlflow_sink` `mlflow-tracing` + optional `mlflow-skinny`, `offline_scorer`, `plugin.py`) and verify zero `Elastic-2.0` pulls via `test_license_guard.py`.
+  - Proof: `uv run --frozen pytest tests/conftest.py packages/artagon-eval-observability/tests tests/packaging/test_license_guard.py --fail-on-skip -q`
+  - Status: passed (66 passed, 0 failed, 0 skipped; Wave-4 adapter+packaging suite 529 passed, 0 skipped; isolated SPDX license guard passed 16/16 in `--extra phoenix` [102 pkgs], `--extra mlflow` [93 pkgs], and `--extra mlflow-skinny` [107 pkgs] with 0 `Elastic-2.0` or `arize-phoenix` packages in `uv.lock` or installed cells; core `cli/wiring_trace.py` forwards validated custody/key pair, confined scratch `out_path`, and `--mlflow-experiment-id` selector; mypy 0 errors/232 files, basedpyright 0 errors, ruff check & format clean, ast-grep 5/5 tests & 0 scan findings, 231/231 src modules <= 300 LOC, `harness-eval-nix-check --offline` exit 0, `nix-instantiate --parse flake.nix` & `nix eval .#checks` OK, `openspec validate --all --strict` 1/1 passed)
 - [ ] 5.5 Add `.github/workflows/release.yml` (SHA-pinned actions, `harden-runner`), expand `.github/workflows/ci.yml` with the 7-leg adapter matrix + `nix-offline` + `plugin-and-apm` jobs, cut `v0.2.0` wheels/sdist/`SHA256SUMS`/`schemas-v0.2.0.tar.gz`, and complete `review.md` and `verification.md` evidence before archiving.
   - Proof: `openspec validate --all --strict && uv run --frozen pytest --cov --fail-on-skip -q && ast-grep test --config sgconfig.yml && ast-grep scan --config sgconfig.yml`
   - Status: not run

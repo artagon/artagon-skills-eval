@@ -1,0 +1,14 @@
+{
+  "schema": "artagon/tool-pin/v1",
+  "tool": "waza",
+  "upstream_repo": "https://github.com/microsoft/waza",
+  "tag": "v0.41.0",
+  "version": "0.41.0",
+  "commit": "d537bf00d4d442a1935ceba2fbc664b9ccb497b2",
+  "license": "MIT",
+  "outcome_schema_version": "1.0",
+  "version_flag": "--version",
+  "version_regex": "^waza version 0\\.41\\.0(?:\\s|$)",
+  "sha256_verification": "required_artifact_map",
+  "artifacts": {}
+}

@@ -121,6 +121,7 @@ def trace_export(
         hash_holdout_payloads=hash_holdout_payloads,
         hmac_key_file=hmac_key_file,
         allow_remote_export=allow_remote_export,
+        repo_root=runtime.target.repo_root,
     )
     complete(runtime, "trace-export", export_campaign(runtime, options))
 

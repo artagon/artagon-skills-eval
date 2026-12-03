@@ -1,0 +1,14 @@
+{
+  "name": "artagon-skills-eval",
+  "owner": {
+    "name": "Artagon"
+  },
+  "plugins": [
+    {
+      "name": "artagon-skills-eval",
+      "source": "./",
+      "description": "Subscription-first multi-CLI skill and harness evaluation suite, protocol authoring, static linter, and 4-layer DuckDB trace analytics for Claude, Codex, Antigravity, and Copilot.",
+      "category": "development"
+    }
+  ]
+}

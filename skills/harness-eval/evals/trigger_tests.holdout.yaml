@@ -1,0 +1,4 @@
+skill: harness-eval
+should_trigger_prompts: []
+should_not_trigger_prompts:
+- prompt: author a fresh protocol and cassette for a new benchmark

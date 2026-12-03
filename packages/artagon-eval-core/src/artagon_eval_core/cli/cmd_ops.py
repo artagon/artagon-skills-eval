@@ -186,6 +186,7 @@ def waza_export(
         allow_unsplit_v1=allow_unsplit_v1,
         hash_holdout_payloads=hash_holdout_payloads,
         hmac_key_file=hmac_key_file,
+        repo_root=runtime.target.repo_root,
     )
     complete(runtime, "waza-export", export_campaign(runtime, options))
 

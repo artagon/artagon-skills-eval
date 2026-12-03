@@ -1,18 +1,15 @@
-# MCP Cassette and Blind Judge Reference (`harness-eval-author`)
+# MCP replay and blind judging
 
-## Deterministic `harness-eval-cassette/v1` Format
+Use `"mcp_servers": {"docs": {"name": "docs", "transport": "cassette_replay", "cassette_path": "fixtures/docs.json"}}` in an arm. The map key must equal the server name. Keep the path relative to the target repository.
 
-`src/artagon_harness_eval/cassette.py` replays stdio Model Context Protocol (MCP) traffic (`2026-07-28` and legacy `2024-11-05` `initialize` negotiation) without external network calls:
+## Cassette fixture
 
-1. **Path Normalization**: Before computing `normalized_jcs_sha256`, `cassette.py` replaces the physical workspace path with `${WS}` and the trial root with `${TRIAL_ROOT}`.
-2. **RFC 8785 Canonicalization (JCS)**: JSON-RPC `method`, `tool_name`, and normalized `params` are canonicalized with sorted UTF-16 key ordering and compact separators, then hashed with SHA-256 (`exact_jcs_sha256` and `normalized_jcs_sha256`).
-3. **FIFO Queues**: Repeated identical tool calls pop responses in First-In First-Out (`FIFO`) order from `responses[]` (falling back to `default_response` when provided) so stateful read-modify-read sequences replay deterministically.
-4. **Miss Accounting**: Unmatched `tools/call` requests return a structured JSON-RPC error (`cassette_miss`) and append a record to `<trial>/trace/mcp_calls.jsonl` so `ITT` sensitivity analysis separates fixture gaps from model errors.
+The standalone cassette code in `artagon_eval_core.shell.cassette_io` hashes the canonical request using RFC 8785. For normalized matching it replaces workspace and trial-root prefixes with `${WS}` and `${TRIAL_ROOT}`. An interaction can also match declared keys. Repeated requests consume responses in order, then use the optional default response. Inspect `mcp_calls.cassette_miss` when a request has no match.
 
 ```json
 {
   "schema_version": "harness-eval-cassette/v1",
-  "server_name": "canary-docs",
+  "server_name": "docs",
   "protocol_version": "2026-07-28",
   "server_version": "1.0.0",
   "tools": [
@@ -44,9 +41,10 @@
 }
 ```
 
-## Vendor-Blind and Billing-Blind Judge Rules
+Cassette execution requires a configured replay command. Preflight alone does not demonstrate that a fixture replays.
 
-- **Clean Diff Extraction**: `src/artagon_harness_eval/judge.py` builds a temporary `GIT_INDEX_FILE` excluding harness artifacts (`.claude`, `.codex`, `.gemini`, `.copilot`, `.ntm`, `.herdr`, `trace/`) so only workspace deliverables reach the judge.
-- **Token Scrubbing**: Harness signatures, model names, billing strings, API-key prefixes, and trial IDs are scrubbed unless already present in the baseline fixture (`baseline_text` awareness).
-- **Canary Enforcement**: Every trial plants a unique canary token inside trial metadata; if the canary appears anywhere in the sanitized judge prompt, scoring aborts with exit `5` (`EXIT_ISOLATION_CANARY`).
-- **Family Separation**: `judge.harness` and `judge.model` vendor family cannot overlap any evaluated arm (`claude` -> Anthropic, `codex` -> OpenAI, `agy` -> Google, `copilot` -> GitHub plus routed model family). Multi-family candidate arms must select a judge whose vendor family is disjoint from every candidate arm (or a `>= 3`-family `judge.panel` with per-trial vendor recusal).
+## Judge selection
+
+Use `judge.member` for one enabled judge, or `judge.panel` for a panel of at least three members. Each member specifies its harness and can specify a model, effort, and auth. Resolve the actual model vendor for routed harnesses before checking independence. Choose judges whose harness and model vendor families are disjoint from the evaluated arms. If no disjoint judge is available, retain the deterministic verifier.
+
+Keep identifying metadata and credentials out of judge inputs. Record a judge score only when the campaign provides evidence that judging ran.

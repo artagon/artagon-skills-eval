@@ -105,6 +105,7 @@ SPLIT_ALIASES: Final[Mapping[str, TaskSplit]] = MappingProxyType(
         "train": "train",
         "development": "train",
         "val": "val",
+        "validation": "val",
         "selection": "val",
         "test": "test",
         "holdout": "test",
@@ -121,7 +122,7 @@ def parse_task_split(raw: object) -> Result[TaskSplit, tuple[str, str]]:
         return Error(
             (
                 "invalid_task_split",
-                "Unknown task split; expected train|development|val|selection|test|holdout",
+                "Unknown task split; expected train|development|val|validation|selection|test|holdout",
             )
         )
     return Ok(norm)

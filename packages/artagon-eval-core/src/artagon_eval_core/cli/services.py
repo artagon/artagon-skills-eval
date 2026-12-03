@@ -92,6 +92,7 @@ class TraceExportOptions(FrozenModel):
     hash_holdout_payloads: bool = False
     hmac_key_file: Path | None = None
     allow_remote_export: bool = False
+    repo_root: Path | None = None
 
 
 class TraceService(Protocol):

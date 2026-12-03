@@ -7,20 +7,27 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final, Literal
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
-from expression import NOTHING, Error, Some
+from expression import NOTHING, Error, Ok, Option, Some
 
 from artagon_eval_core.cli.overlays import write_private
 from artagon_eval_core.cli.services import TraceExportOptions, invalid
-from artagon_eval_core.cli.wiring_io import load_campaign_traces, load_hmac_custody
+from artagon_eval_core.cli.wiring_io import CustodyPair, load_campaign_traces, load_hmac_custody
 from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError
-from artagon_eval_core.domain.primitives import CampaignId, static_redacted_literal
+from artagon_eval_core.domain.primitives import (
+    CampaignId,
+    ConfinedScratchPath,
+    HmacKeyId,
+    static_redacted_literal,
+)
 from artagon_eval_core.domain.trace_models import FourLayerTrialTrace
 from artagon_eval_core.plugins.contracts import (
     AdapterRuntimeDeps,
     ExportEndpointPolicy,
     TelemetryExportReceipt,
     TelemetryExportRequest,
+    TelemetrySinkAdapter,
 )
 from artagon_eval_core.plugins.registry import PluginRegistry
 from artagon_eval_core.ports import effects as fx
@@ -72,6 +79,62 @@ def _has_holdout(traces: tuple[FourLayerTrialTrace, ...]) -> bool:
     return not traces or any(
         t.trial.split.default_value(None) not in ("train", "val") for t in traces
     )
+
+
+def _some_path(path: ConfinedScratchPath) -> Option[ConfinedScratchPath]:
+    return Some(path)
+
+
+def _some_endpoint(url: str, allow_remote: bool) -> Option[ExportEndpointPolicy]:
+    return Some(ExportEndpointPolicy(endpoint_url=url, allow_remote_export=allow_remote))
+
+
+def _is_valid_experiment_id(value: str) -> bool:
+    return value.isascii() and value.isdecimal() and 1 <= len(value) <= 32
+
+
+def _with_mlflow_experiment(endpoint_url: str, experiment_id: str) -> EvalResult[str]:
+    if any(ch in "#\\" or not 33 <= ord(ch) <= 126 for ch in endpoint_url):
+        return Ok(endpoint_url)
+    url = urlsplit(endpoint_url)
+    if not url.query:
+        query = f"mlflow_experiment_id={experiment_id}"
+        return Ok(urlunsplit((url.scheme, url.netloc, url.path, query, "")))
+    try:
+        params = parse_qsl(url.query, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        return Error(invalid("invalid_mlflow_endpoint_query"))
+    if params == [("mlflow_experiment_id", experiment_id)]:
+        return Ok(endpoint_url)
+    return Error(invalid("conflicting_mlflow_experiment_id"))
+
+
+def _resolve_endpoint(
+    sink_literal: _SinkLiteral, options: TraceExportOptions
+) -> EvalResult[Option[ExportEndpointPolicy]]:
+    exp_id = options.mlflow_experiment_id
+    if exp_id is not None and not _is_valid_experiment_id(exp_id):
+        return Error(invalid("invalid_mlflow_experiment_id"))
+    raw = options.endpoint
+    if raw is None:
+        return Ok(NOTHING)
+    if not raw.strip():
+        return Error(invalid("invalid_export_endpoint"))
+    resolved = (
+        _with_mlflow_experiment(raw, exp_id)
+        if sink_literal == "mlflow" and exp_id is not None
+        else Ok(raw)
+    )
+    return resolved.map(lambda url: _some_endpoint(url, options.allow_remote_export))
+
+
+def _confine_out_path(
+    fs: fx.FilesystemPort, options: TraceExportOptions
+) -> EvalResult[Option[ConfinedScratchPath]]:
+    if options.out is None:
+        return Ok(NOTHING)
+    root = options.repo_root if options.repo_root is not None else Path.cwd()
+    return fs.confine_scratch_dir(root, options.out, create=True).map(_some_path)
 
 
 class LiveTraceService:
@@ -141,19 +204,63 @@ class LiveTraceService:
             )
         return Error(invalid("missing_export_destination"))
 
-    def _adapter_deps(self) -> EvalResult[AdapterRuntimeDeps]:
+    def _adapter_deps(
+        self, custody_override: fx.HmacCustodyPort | None = None
+    ) -> EvalResult[AdapterRuntimeDeps]:
         d = self._deps
         if d.keyring is None:
             return Error(tamper("keyring_unavailable"))
         keyring = d.keyring
-        return default_custody_dir(d.env).map(
-            lambda state_dir: AdapterRuntimeDeps(
+        custody_res: EvalResult[fx.HmacCustodyPort] = (
+            Ok(custody_override)
+            if custody_override is not None
+            else default_custody_dir(d.env).map(
+                lambda state_dir: PosixHmacCustodyPort(d.fs, state_dir=state_dir)
+            )
+        )
+        return custody_res.map(
+            lambda custody: AdapterRuntimeDeps(
                 subprocess=d.runner,
                 fs=d.fs,
                 keyring=keyring,
-                custody=PosixHmacCustodyPort(d.fs, state_dir=state_dir),
+                custody=custody,
                 clock=d.clock,
                 scrubber=d.scrubber,
+            )
+        )
+
+    def _invoke_sink(
+        self,
+        sink: TelemetrySinkAdapter,
+        sink_literal: _SinkLiteral,
+        options: TraceExportOptions,
+        traces: tuple[FourLayerTrialTrace, ...],
+    ) -> EvalResult[TelemetryExportReceipt]:
+        campaign_id = traces[0].trial.campaign_id if traces else CampaignId("campaign")
+        summaries = tuple(_trace_summary(trace) for trace in traces)
+
+        def dispatch(
+            pair: CustodyPair,
+            out_path: Option[ConfinedScratchPath],
+            endpoint: Option[ExportEndpointPolicy],
+        ) -> EvalResult[TelemetryExportReceipt]:
+            key_opt: Option[HmacKeyId] = Some(pair[1]) if pair[1] is not None else NOTHING
+            request = TelemetryExportRequest(
+                sink_name=sink_literal,
+                campaign_id=campaign_id,
+                traces=summaries,
+                endpoint=endpoint,
+                hash_holdout_payloads=options.hash_holdout_payloads,
+                hmac_key_id=key_opt,
+                out_path=out_path,
+            )
+            return self._adapter_deps(pair[0]).bind(lambda deps: sink.export_traces(request, deps))
+
+        return load_hmac_custody(self._deps.fs, options.hmac_key_file).bind(
+            lambda pair: _confine_out_path(self._deps.fs, options).bind(
+                lambda out_path: _resolve_endpoint(sink_literal, options).bind(
+                    lambda endpoint: dispatch(pair, out_path, endpoint)
+                )
             )
         )
 
@@ -163,26 +270,8 @@ class LiveTraceService:
         sink_literal = _SINK_LITERALS.get(options.export_format)
         if sink_literal is None:
             return Error(invalid("unsupported_export_format"))
-        campaign_id = traces[0].trial.campaign_id if traces else CampaignId("campaign")
-        endpoint = (
-            Some(
-                ExportEndpointPolicy(
-                    endpoint_url=options.endpoint,
-                    allow_remote_export=options.allow_remote_export,
-                )
-            )
-            if options.endpoint
-            else NOTHING
-        )
-        request = TelemetryExportRequest(
-            sink_name=sink_literal,
-            campaign_id=campaign_id,
-            traces=tuple(_trace_summary(trace) for trace in traces),
-            endpoint=endpoint,
-            hash_holdout_payloads=options.hash_holdout_payloads,
-        )
         return self._deps.registry.get_sink(options.export_format).bind(
-            lambda sink: self._adapter_deps().bind(lambda deps: sink.export_traces(request, deps))
+            lambda sink: self._invoke_sink(sink, sink_literal, options, traces)
         )
 
     def export_traces(self, options: TraceExportOptions) -> EvalResult[TelemetryExportReceipt]:
