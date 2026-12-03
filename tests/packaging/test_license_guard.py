@@ -25,6 +25,7 @@ _ADMITTED = frozenset(
         "MPL-2.0",
         "Zlib",
         "Unlicense",
+        "CC0-1.0",
     }
 )
 _BANNED = frozenset({"arize-phoenix", "arize-phoenix-evals"})
@@ -40,6 +41,7 @@ _LEGACY_NAMES = (
     ("Apache License, Version 2.0", "Apache-2.0"),
     ("BSD License", "BSD-3-Clause"),
     ("BSD", "BSD-3-Clause"),
+    ("BSD-3-Clause and Public-Domain", "BSD-3-Clause"),
     ("3-Clause BSD License", "BSD-3-Clause"),
     ("Simplified BSD License", "BSD-2-Clause"),
     ("Zero-Clause BSD (0BSD)", "0BSD"),
@@ -73,12 +75,6 @@ _REVIEWED_OPTIONAL_OVERRIDES: tuple[_Override, ...] = (
         "3.5.0",
         "1ffb057e45ea5e0e16217680fd48794164c7eac6119bb9b1bc9a122c1d658036",
         "MIT",
-    ),
-    (
-        "numpy",
-        "2.5.5",
-        "5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf",
-        "BSD-3-Clause",
     ),
     (
         "regex",

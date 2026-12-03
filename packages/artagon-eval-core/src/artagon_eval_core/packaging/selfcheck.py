@@ -148,7 +148,14 @@ def run_offline_selfcheck(repo_root: Path) -> EvalResult[SelfcheckReport]:
     try:
         valid = _receipt_valid(receipt.ok) and _assets_valid(data)
         violations = check_workspace_boundaries(repo_root)
-    except (OSError, ValueError, yaml.YAMLError, SchemaError):
+    except (
+        OSError,
+        ValueError,
+        msgspec.DecodeError,
+        msgspec.ValidationError,
+        yaml.YAMLError,
+        SchemaError,
+    ):
         valid = False
         violations = ()
     if not valid or violations:

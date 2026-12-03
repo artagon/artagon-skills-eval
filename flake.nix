@@ -119,6 +119,7 @@
               ./flake.lock
               ./nix/locked-versions.json
               ./scripts
+              (fs.fileFilter (file: !(lib.hasInfix "holdout" file.name)) ./skills)
               ./src
               ./packages/artagon-eval-core/pyproject.toml
               ./packages/artagon-eval-core/src
