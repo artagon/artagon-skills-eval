@@ -678,7 +678,12 @@ def test_nonzero_exit_code_and_stderr_are_preserved() -> None:
 def test_timeout_kills_process_group_and_returns_124() -> None:
     port = PosixSubprocessPort(grace_seconds=0.5)
     started = time.monotonic()
-    result = _ok(port.run(_request(("/bin/sh", "-c", "sleep 30 & sleep 30"), 0.3)))
+    code = (
+        "import subprocess, sys, time; "
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        "time.sleep(30)"
+    )
+    result = _ok(port.run(_request((sys.executable, "-c", code), 0.3)))
     elapsed = time.monotonic() - started
     assert result.returncode == 124
     assert result.timed_out is True

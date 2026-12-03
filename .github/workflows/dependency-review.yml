@@ -25,5 +25,5 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: never
-          allow-licenses: MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, PSF-2.0, MPL-2.0, Zlib, Unlicense
+          allow-licenses: MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, PSF-2.0, MPL-2.0, Zlib, Unlicense, CC0-1.0
           deny-packages: pkg:pypi/arize-phoenix, pkg:pypi/arize-phoenix-evals

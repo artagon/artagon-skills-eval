@@ -76,7 +76,7 @@ _HIDDEN_CHARS = st.sampled_from(
 _VISIBLE_TEXT = st.text(
     alphabet=st.characters(exclude_categories=("Cf", "Cs", "Cn", "Co")), max_size=120
 )
-_SECRETS = st.builds(
+_SYNTHETIC_CANARIES = st.builds(
     lambda prefix, tail: prefix + tail,
     st.sampled_from(("sk-ant-", "ghp_", "AIza")),
     st.text(alphabet=_ALNUM, min_size=24, max_size=40),
@@ -220,21 +220,21 @@ def test_hidden_unicode_in_skill_md_is_a_tier1_error_and_a_schema_usage_error(
 @pytest.mark.property
 @given(
     name=strat.valid_skill_ids(),
-    secret=_SECRETS,
+    canary=_SYNTHETIC_CANARIES,
     location=st.sampled_from(
         ("SKILL.md", "references/notes.md", "scripts/run.sh", "assets/sample.txt")
     ),
 )
 def test_secret_bearing_skill_files_are_flagged_and_never_leak(
-    name: str, secret: str, location: str
+    name: str, canary: str, location: str
 ) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         skills = Path(tmp) / "skills"
         in_skill_md = location == "SKILL.md"
-        body = f"Example:\n\napi_value = {secret}" if in_skill_md else "# Title"
+        body = f"Example:\n\napi_value = {canary}" if in_skill_md else "# Title"
         skill_dir = _write_skill(skills, name, body=body)
         if not in_skill_md:
-            _write(skill_dir / location, f"value {secret}\n")
+            _write(skill_dir / location, f"value {canary}\n")
 
         report = _collected(collect_skills_report(skills, scrubber=_vault()))
         hits = [f for f in _findings(report) if f.rule_id == "secret-or-pii-detected"]
@@ -244,24 +244,24 @@ def test_secret_bearing_skill_files_are_flagged_and_never_leak(
         assert hits[0].rel_path == Some(f"{name}/{location}")
         assert hits[0].line.is_some()
         assert isinstance(hits[0].message, RedactedStr)
-        assert secret not in report.model_dump_json()
+        assert canary not in report.model_dump_json()
         err = _failure(lint_skills_dir(skills, scrubber=_vault()))
         assert isinstance(err.message, RedactedStr)
         assert err.redacted is True
-        assert secret not in err.model_dump_json()
+        assert canary not in err.model_dump_json()
 
 
 @pytest.mark.property
 @given(
     lines=st.lists(st.text(alphabet=_ALNUM + " ._", max_size=20), min_size=1, max_size=8),
-    secret=_SECRETS,
+    canary=_SYNTHETIC_CANARIES,
     data=st.data(),
 )
 def test_secret_hit_lines_locates_exactly_the_secret_bearing_line(
-    lines: list[str], secret: str, data: st.DataObject
+    lines: list[str], canary: str, data: st.DataObject
 ) -> None:
     row = data.draw(st.integers(min_value=0, max_value=len(lines) - 1))
-    dirty = [*lines[:row], f"{lines[row]} {secret}", *lines[row + 1 :]]
+    dirty = [*lines[:row], f"{lines[row]} {canary}", *lines[row + 1 :]]
 
     assert secret_hit_lines("\n".join(lines), _vault()) == ()
     assert secret_hit_lines("\n".join(dirty), _vault()) == (row + 1,)
@@ -279,13 +279,13 @@ def test_fail_closed_scrubber_flags_content_and_masks_every_message(tmp_path: Pa
 
 
 def test_default_vault_detects_a_cloud_access_key_without_echoing_it(tmp_path: Path) -> None:
-    access_key = "AKIA" + "Q7XJ2LMNP4RSTUVW"
+    canary_value = "AKIA" + "Q7XJ2LMNP4RSTUVW"
     skills = tmp_path / "skills"
-    _ = _write_skill(skills, "cloud-skill", body=f"aws_access_key_id = {access_key}")
+    _ = _write_skill(skills, "cloud-skill", body=f"aws_access_key_id = {canary_value}")
 
     err = _failure(lint_skills_dir(skills))
 
-    assert access_key not in err.model_dump_json()
+    assert canary_value not in err.model_dump_json()
     assert err.details.get("error_count") == 1
 
 
