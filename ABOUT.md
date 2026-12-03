@@ -1,27 +1,74 @@
-# About `artagon-skills-eval`
+# About Artagon Skills Eval
 
-`artagon-skills-eval` is a standalone, subscription-first Python and Nix evaluation platform for Agent Skills and multi-CLI coding harnesses (`claude`, `codex`, `agy`, `copilot`).
+## Overview
+
+Artagon Skills Eval is a standalone Python and Nix workspace for evaluating Agent Skills and coding harnesses. It runs campaigns across Claude Code, OpenAI Codex CLI, Google Antigravity CLI, and GitHub Copilot CLI. It owns campaign protocols, evaluation contracts, runtime code, and portable operator skills. Consumer repositories retain their skills, suites, configuration overlays, and run artifacts.
 
 ## Design Guarantees
 
-1. **Functional Core / Imperative Shell (FCIS):** Pure domain models under `artagon_eval_core.domain` carry zero I/O, subprocess, CLI, or database imports. Side effects enter strictly through typed `Protocol` ports in `artagon_eval_core.ports`.
-2. **Make Illegal States Unrepresentable:**
-   - Every domain record inherits strict, deeply frozen `FrozenModel` (`frozen=True`, `extra="forbid"`, `strict=True`, `validate_default=True`) using `tuple`, `frozenset`, and `rpds-py` persistent containers (`PersistentMap`, `PersistentSet`).
-   - Algebraic `Option[T]`, `Result[T, E]`, and symmetric `Either[L, R]` (`@case` `TaggedUnion`) come directly from `Expression` (`expression[pydantic]`), with `NullableOption[T]` preserving Draft 2020-12 JSON wire compatibility.
-   - `DraftProtocol -> ResolvedProtocol -> FrozenManifest`, `SubscriptionAuth | ApiKeyAuth`, `TrainEvalCase | ValEvalCase | TestEvalCase`, and `GateAccepted -> PromotionPatch` enforce critical invariants at compile time (`basedpyright --strict` + `mypy --strict`) and parse boundaries.
-3. **Compile-Time & Runtime Secret Redaction:** `RedactedStr` is a sealed `str` subclass that cannot be instantiated directly from raw `str`; only `SecretVault` / `SecretScrubberPort` (or compile-time constant `static_redacted_literal(...)`, enforced by `ast-grep`) can mint it. Every CLI failure logs redacted diagnostics to `stderr` via `structlog`, making silent failures impossible.
-4. **Decoupled Lazy Adapters:** External integrations (`waza`, `dspy`, `skillopt`, `evoskill`, `skillspec`, `observability`) live in independent workspace packages registered through Pluggy and `importlib.metadata` entry points. Missing adapters fail closed with `AdapterUnavailableError` (`exit 69`).
-5. **Official Spec Reuse:** `agentskills.io`'s official `skills-ref` handles Tier-0 `SKILL.md` parsing and specification validation strictly inside `artagon_eval_skills.spec_adapter`.
-6. **ADR-0006 Hermetic Nix Packaging:** `flake.nix` enforces `lib.fileset.toSource` clean-source filtering and an evaluation-time forbidden-file assertion so secrets, `.env`, `.venv`, holdouts, or scratch outputs never enter `/nix/store/`.
-7. **ADR-0012 Hot-Path Shim Isolation:** `artagon_eval_core.shims` imports only the Python standard library and optional `msgspec`, enforced mechanically by `import-linter`.
+- **Functional Core / Imperative Shell (FCIS).** Frozen domain models express decisions without I/O. Typed ports connect the imperative shell to processes, storage, and other effects.
+- **Typestate.** A draft becomes a resolved protocol and then a frozen manifest. Optimizers receive train and validation cases, and only an accepted gate can authorize a promotion patch. Skill evaluations require subscription authentication. General campaigns can use explicitly authorized API credentials with a finite budget.
+- **Secret redaction.** The scrubber mints the sealed `RedactedStr` type. Error envelopes and trace records carry scrubbed diagnostics across persistence and export boundaries.
+- **Lazy adapters and parser isolation.** Pluggy entry points load integrations on demand. Missing adapters return exit 69. Only the skills spec adapter accesses the upstream `skills-ref` parser.
+- **Clean Nix sources.** The Nix flake uses a source allowlist. An evaluation-time guard rejects forbidden paths, including credentials, local environments, holdouts, and scratch output. [ADR-0006](docs/adr/0006-staged-locked-nix-environment.md)
+- **Small hot-path shims.** The `-P -s -m` entry points use the standard library and optional `msgspec`. Import contracts enforce this dependency boundary. [ADR-0012](docs/adr/0012-standalone-capability-driven-artagon-harness-eval.md)
+- **Apache-2.0 Phoenix integration.** The Phoenix extra uses the client and OpenTelemetry packages. The dependency license policy excludes the Elastic-licensed Phoenix server and eval packages. [ADR-0016](docs/adr/0016-unified-subscription-skill-eval-and-adapter-architecture.md)
 
-## Mechanical Verification Gates
+## Capability Domains
 
-| Gate | Tool | Contract |
-| --- | --- | --- |
-| Unit & Property Tests | `pytest` + `hypothesis` | Workspace tests (`packages/*/tests`, `tests/`) with `--import-mode=importlib` |
-| Static Typing (Dual Checker) | `basedpyright --strict` + `mypy --strict` | `reportAny="error"`, `reportExplicitAny="error"`, `reportUnusedCallResult="error"`, `exhaustive-match` |
-| Linting & Complexity | `ruff check` + `radon cc -n C` | McCabe `max-complexity = 8`, zero `C` or worse functions in `packages/*/src` |
-| Architecture Boundaries | `lint-imports` (`import-linter`) | 6 contracts: FCIS layers, pure domain, hot-path shims, core/adapter isolation, adapter independence, `skills-ref` isolation |
-| Structural Lint | `ast-grep` (`sgconfig.yml`) | 5 Python rules + snapshot tests in `rules/python/` and `rule-tests/` |
-| Hermetic Nix | `flake.nix` + `nix/locked-versions.json` | `nixos-26.05` pinned closure, ADR-0006 forbidden-file assert, offline check |
+- **Core harness engine.** Capability discovery and preflight lead into a frozen protocol, isolated trials, verified evidence, and paired analysis.
+- **Skill evaluation and lint.** Tier 0 validates `SKILL.md` with `skills-ref`. Tier 1 checks repository portability and security rules. Tier 2 checks plugin manifests and skill-evaluation contracts. The same package owns suite generation, lanes, the holdout gate, and promotion patches.
+- **Local tracing and export.** Four layers cover command hooks, OpenTelemetry, native transcripts, and supervisor observations. Redaction precedes Parquet storage. Read-only DuckDB queries join `trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, and `hook_events`. OTLP export carries hook events on root spans. [ADR-0011](docs/adr/0011-harness-eval-four-layer-trace-and-duckdb-store.md)
+- **Independent Pluggy adapters.** Waza and SkillSpec provide benchmarking and validation. DSPy, SkillOpt, and EvoSkill support optimization. The observability adapter provides Phoenix and MLflow sinks and offline scoring.
+- **Hermetic Nix and portable plugins.** The flake exposes offline verification and a separate SkillOpt closure. The native manifests and APM package share the operator skills under [skills/](skills/).
+
+## Architecture & Directory Layout
+
+```mermaid
+flowchart TD
+    CLI["CLI commands"] --> Shell["Imperative shell"]
+    Shell --> Ports["Typed effect ports"]
+    Ports --> Domain["Pure domain contracts"]
+    Shell --> Adapters["Lazy Pluggy adapters"]
+    Shell --> Store["Redacted Parquet and read-only DuckDB"]
+```
+
+```text
+packages/
+  artagon-eval-core/           Domain, runtime, harness CLI, and trace store
+  artagon-eval-skills/         Linter, skill contracts, and workflows
+  artagon-eval-waza/           Waza benchmark and outcome export
+  artagon-eval-skillspec/      SkillSpec benchmark and search
+  artagon-eval-dspy/           DSPy, GEPA, and pyDSP optimizers
+  artagon-eval-skillopt/       Isolated SkillOpt adapter
+  artagon-eval-evoskill/       EvoSkill solver and Evolver adapter
+  artagon-eval-observability/  Phoenix and MLflow sinks and offline scorers
+skills/                       Portable operator skills
+tests/                        Workspace and packaging tests
+openspec/                     Change artifacts and capability specifications
+nix/                          Version receipt for the locked Nix closure
+.github/workflows/            GitHub CI, release, and security workflows
+```
+
+## Pipeline & Verification
+
+- **Core quality.** CI tests Python 3.12 and 3.13. It runs Ruff lint and format checks, mypy, basedpyright, Radon, a 300-line source limit, and import-linter. It runs property, hot-path, and coverage tests, checks Python 3.9 launchers, and verifies core-only dependency isolation.
+- **Adapter matrix.** Seven isolated legs cover `waza`, `skillspec`, `dspy`, `skillopt`, `evoskill`, `phoenix`, and `mlflow`. Each runs the import contracts, adapter tests, and dependency license policy.
+- **Repository and packaging checks.** CI checks ast-grep rules and strictly validates OpenSpec. The `plugin-and-apm` job checks skill lint, generated suites, manifest parity, and the APM lock. The `nix-offline` job builds the Linux offline check and the SkillOpt package. Local hooks run selected checks at commit time. [CI](.github/workflows/ci.yml) · [Pre-commit](.pre-commit-config.yaml)
+- **Release.** Tagged builds produce wheels, source distributions, the canonical schema archive, and SHA-256 checksums. The publish job verifies checksums and attaches provenance attestations before creating the GitHub release. [Release workflow](.github/workflows/release.yml)
+- **Security.** CodeQL scans Python and GitHub Actions. Dependency review gates pull requests on vulnerability severity and the license allowlist. [CodeQL](.github/workflows/codeql.yml) · [Dependency review](.github/workflows/dependency-review.yml)
+
+## Quick Links
+
+- [README](README.md) for installation, quickstarts, and CLI reference.
+- [Contributing](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for development guidance.
+- [Architecture rules](docs/python-architecture-rules.md), [ADRs](docs/adr/), and [OpenSpec](openspec/project.md) for project decisions and contracts.
+- [Changelog](CHANGELOG.md), [security policy](SECURITY.md), and [support](SUPPORT.md).
+
+## Topics
+
+`agent-skills` `skill-evaluation` `subscription-auth` `opentelemetry` `duckdb` `hypothesis` `pluggy` `nix` `apm` `openspec`
+
+## Authors & License
+
+Artagon maintains Artagon Skills Eval under the MIT license. [LICENSE](LICENSE) · [NOTICE](NOTICE)

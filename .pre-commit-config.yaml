@@ -31,7 +31,9 @@ repos:
 
       - id: radon-complexity
         name: radon cc -n C
-        entry: uv run --frozen radon cc -n C packages/*/src
+        entry: >-
+          bash -c 'radon_output="$(uv run --frozen radon cc -n C packages/*/src)" || exit "$?";
+          if [[ -n "$radon_output" ]]; then printf "%s\n" "$radon_output" >&2; exit 1; fi'
         language: system
         types: [python]
         pass_filenames: false
@@ -58,8 +60,29 @@ repos:
         pass_filenames: false
 
       - id: skill-lint
-        name: skills-ref Tier-0 lint
-        entry: uv run --frozen skill-lint --skills-dir skills
+        name: Standalone plugin and skills lint
+        entry: uv run --frozen skill-lint --plugin-dir .
+        language: system
+        files: ^(skills/|plugin\.json|EXTENSION\.md|apm\.yml|\.(claude|codex|copilot)-plugin/)
+        pass_filenames: false
+
+      - id: skill-eval-generate-check
+        name: Check generated skill evaluation suites
+        entry: uv run --frozen skill-eval generate --check --repo-root .
         language: system
         files: ^skills/
+        pass_filenames: false
+
+      - id: openspec-validate
+        name: Validate OpenSpec artifacts
+        entry: openspec validate --all --strict
+        language: system
+        files: ^openspec/
+        pass_filenames: false
+
+      - id: harness-eval-nix-check
+        name: Check Nix packaging offline
+        entry: uv run --frozen harness-eval-nix-check --offline
+        language: system
+        files: ^(flake\.nix|flake\.lock|nix/|pyproject\.toml)
         pass_filenames: false

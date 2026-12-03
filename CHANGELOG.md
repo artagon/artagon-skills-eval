@@ -10,13 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.2.0] - 2026-12-02
 
-Full Phases 1–5 standalone evaluation workspace, decoupled adapter ecosystem, plugin/APM packaging, and GitHub community health infrastructure (specified in [openspec/changes/implement-eval-workspace-phases-1-5/proposal.md](openspec/changes/implement-eval-workspace-phases-1-5/proposal.md)).
+Introduces the standalone evaluation workspace, optional adapters, portable skill packaging, and GitHub verification and release pipelines. [OpenSpec proposal](openspec/changes/implement-eval-workspace-phases-1-5/proposal.md)
 
 ### Added
 
 - **Core Foundation and Runtime (`artagon-eval-core`):**
   - Complete pure FCIS domain models (`billing`, `splits`, `protocol`, `auth`, `capability`, `model_spec`, `schedule`, `stats`, `outcome`, `judge_policy`, `trace_models`, `assertions`, `planner`), typed effect `ports/`, shared `runtime/` primitives, lazy Pluggy `plugins/`, and ADR-0006 `O_NOFOLLOW` host stager and AST boundary check.
-  - 4-CLI transcript decoders (`claude`, `codex`, `agy`, `copilot`), Tier-1/Tier-2 execution multiplexers (`headless`, `ntm`, `herdr`, `cao`), 4-layer trace fusion, read-only 6-table Parquet/DuckDB analytical store (`trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, `hook_events`), RFC 8785 MCP cassette replay, vendor-blind judging, ADR-0012 `-P -s -m` hot-path shims (`trampoline`, `hook_sink`), full Typer `harness-eval` CLI, and 4-layer external repository config overlays (`--repo-root`, `--config-dir`).
+  - Four CLI transcript decoders, isolated execution backends, RFC 8785 MCP cassette replay, vendor-blind judging, ADR-0012 hot-path shims, and the `harness-eval` CLI.
+  - Four-layer trace fusion and read-only DuckDB analysis over redacted Parquet tables `trials`, `spans`, `tool_calls`, `mcp_calls`, `file_diffs`, and `hook_events`. OTLP export carries hook telemetry on root spans.
+  - Four-layer configuration overlays for targeting external checkouts with `--repo-root` and `--config-dir`.
 - **Skill Evaluation Platform (`artagon-eval-skills`):**
   - Frozen `eval-v2` suite, result, inventory, and overlay contracts with zero import-time disk I/O.
   - Tier-1 portability/security and Tier-2 manifest/contract linters layered over official `agentskills.io` `skills-ref` Tier-0 parsing.
@@ -28,15 +30,14 @@ Full Phases 1–5 standalone evaluation workspace, decoupled adapter ecosystem, 
   - `artagon-eval-skillopt` (`[skillopt]`): Isolated `python3 -I` SkillOpt `0.2.0` Sleep Backend adapter and `.#skillopt` Nix closure.
   - `artagon-eval-evoskill` (`[evoskill]`): Scoped EvoSkill `2.0.0` loader (zero import-time `sys.meta_path` mutation), multi-CLI solver, and kernel-sandboxed Evolver.
   - `artagon-eval-observability` (`[phoenix]`, `[mlflow]`): Strictly Apache-2.0 Arize Phoenix OTel/Client protobuf sink, MLflow 3 OTLP sink, and zero-LLM offline verdict scorers.
-- **Standalone Plugin, APM, and Release Packaging:**
-  - Native multi-CLI plugin and marketplace manifests (`plugin.json`, `.claude-plugin/`, `.codex-plugin/`, `.copilot-plugin/`, `.agents/plugins/marketplace.json`), `apm.yml` / `apm.lock.yaml`, `EXTENSION.md`, standalone `skills/harness-eval*` bundles, and `v0.2.0` release workflow artifacts.
+- **Standalone plugin and APM packaging.** Native multi-CLI plugin and marketplace manifests, `EXTENSION.md`, and the APM manifest and lockfile share the standalone `skills/harness-eval*` bundles.
+- **Verification and release.** Pre-commit checks cover plugin lint, generated suite freshness, OpenSpec, and the offline Nix self-check. CI tests Python 3.12 and 3.13 and runs seven isolated adapter legs, `nix-offline`, and `plugin-and-apm`. The release workflow builds wheels, source distributions, a canonical schema archive, and checksums for attested GitHub releases. CodeQL and dependency review add static analysis and dependency policy checks. [CI](.github/workflows/ci.yml) · [Release](.github/workflows/release.yml) · [CodeQL](.github/workflows/codeql.yml) · [Dependency review](.github/workflows/dependency-review.yml)
 - **GitHub Ecosystem and Community Health Files:**
   - Added [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SUPPORT.md](SUPPORT.md), [CHANGELOG.md](CHANGELOG.md), `.github/CODEOWNERS`, `.github/dependabot.yml` (`github-actions`, `uv`, `npm`), `.github/PULL_REQUEST_TEMPLATE.md`, and contact links in `.github/ISSUE_TEMPLATE/config.yml`.
 
 ### Changed
 
-- Standardized active harness catalogs on 4 evaluated CLIs (`claude`, `codex`, `agy`, `copilot`) plus catalog-only `grok`, removing `kimi` from schemas and provider catalogs.
-- Expanded 4-layer trace storage to 6 tables including pre-scrubbed `hook_events`.
+- Standardized evaluation on `claude`, `codex`, `agy`, and `copilot`. The provider catalog also records `grok`.
 - Mirrored project-local engineering skills (`artagon-python v3.0.0` and `artagon-dspy` `3.5.0` / `gepa 0.1.4`) under `.agents/skills/`, excluded from the ADR-0006 Nix clean-source allowlist.
 
 ## [0.1.0-bootstrap] - 2026-11-24
