@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import typer
 from expression import Error
-from typer._click import Context
 from typer.core import TyperCommand
+
+if TYPE_CHECKING:
+    from typer._click import Context as _CommandContext
 
 from artagon_eval_core.cli.app import emit_cli_result
 from artagon_eval_core.domain.errors import AdapterUnavailableError, EvalResult
@@ -44,7 +46,7 @@ class _SleepRunner(Protocol):
 
 
 class _RawArgsCommand(TyperCommand):
-    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+    def parse_args(self, ctx: _CommandContext, args: list[str]) -> list[str]:
         raw_args = args.copy()
         remaining = super().parse_args(ctx, args)
         ctx.args = raw_args
