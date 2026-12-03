@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from collections.abc import Iterator, Sequence
 from importlib import metadata
+from pathlib import Path
 
 import pytest
 from packaging.licenses import InvalidLicenseExpression, canonicalize_license_expression
@@ -50,6 +52,58 @@ _LEGACY_NAMES = (
 )
 _OSI_PREFIX = "License :: OSI Approved :: "
 type _Override = tuple[str, str, str, str]
+_ROOT = Path(__file__).resolve().parents[2]
+_OPTIONAL_EXTRA_MARKERS = frozenset(
+    {
+        "arize-phoenix-client",
+        "dspy",
+        "evoskill",
+        "gepa",
+        "mlflow-skinny",
+        "mlflow-tracing",
+        "skillopt",
+    }
+)
+# Reviewed optional-extra transitive distributions verified against upstream LICENSE files
+# and pinned by exact uv.lock sdist SHA-256 (ADR-0016 D6 Step 4). Core/dev distributions
+# MUST continue to pass Steps 1..3 with zero Step-4 overrides.
+_REVIEWED_OPTIONAL_OVERRIDES: tuple[_Override, ...] = (
+    (
+        "dspy",
+        "3.5.0",
+        "1ffb057e45ea5e0e16217680fd48794164c7eac6119bb9b1bc9a122c1d658036",
+        "MIT",
+    ),
+    (
+        "numpy",
+        "2.5.5",
+        "5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf",
+        "BSD-3-Clause",
+    ),
+    (
+        "regex",
+        "2026.12.2",
+        "1d7cb427e5d86beb77bfa298a648f6079a31b261baec467b15b134b33c31fed1",
+        "Apache-2.0",
+    ),
+)
+
+
+def _load_lockfile_sdist_shas() -> dict[tuple[str, str], str]:
+    lock_path = _ROOT / "uv.lock"
+    if not lock_path.is_file():
+        return {}
+    doc = tomllib.loads(lock_path.read_text(encoding="utf-8"))
+    shas: dict[tuple[str, str], str] = {}
+    for pkg in doc.get("package", ()):
+        name = canonicalize_name(str(pkg.get("name", "")))
+        version = str(pkg.get("version", ""))
+        sdist = pkg.get("sdist")
+        if isinstance(sdist, dict):
+            raw_hash = str(sdist.get("hash", ""))
+            if raw_hash.startswith("sha256:"):
+                shas[(name, version)] = raw_hash.removeprefix("sha256:")
+    return shas
 
 
 def _evaluate_expression(tokens: Iterator[str]) -> bool:
@@ -134,23 +188,38 @@ def _license_step(
 
 
 def test_installed_dependencies_have_admitted_licenses_without_overrides() -> None:
-    seen: set[str] = set()
+    lock_shas = _load_lockfile_sdist_shas()
+    dists = list(metadata.distributions())
+    seen = {canonicalize_name(dist.metadata["Name"]) for dist in dists}
+    has_optional_extras = bool(seen & _OPTIONAL_EXTRA_MARKERS)
+    overrides = _REVIEWED_OPTIONAL_OVERRIDES if has_optional_extras else ()
     rejected: list[str] = []
-    for dist in metadata.distributions():
+    step4_used: list[str] = []
+    for dist in dists:
         info = dist.metadata
         name = info["Name"]
-        seen.add(canonicalize_name(name))
+        cname = canonicalize_name(name)
         step = _license_step(
             name,
             dist.version,
             info.get("License-Expression", ""),
             info.get("License", ""),
             info.get_all("Classifier", ()),
+            sha256=lock_shas.get((cname, dist.version), ""),
+            reviewed_overrides=overrides,
         )
-        if step not in (1, 2, 3):
+        if step == 4:
+            step4_used.append(f"{cname}=={dist.version}")
+        elif step not in (1, 2, 3):
             rejected.append(f"{name}=={dist.version}")
     assert {"artagon-eval-core", "artagon-eval-skills", "pytest"} <= seen
+    assert not (seen & _BANNED), sorted(seen & _BANNED)
+    if not has_optional_extras:
+        assert not step4_used, sorted(step4_used)
     assert not rejected, sorted(rejected)
+    if lock_shas:
+        locked_names = {name for name, _ in lock_shas}
+        assert not (locked_names & _BANNED), sorted(locked_names & _BANNED)
 
 
 @pytest.mark.parametrize(

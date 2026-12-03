@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import keyword
 import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Final, Literal
@@ -146,7 +147,7 @@ def test_suite_code_graders_require_trust(env_factory: Factory, kinds: list[str]
 
 
 @given(
-    st.from_regex(r"[a-z]{1,8}", fullmatch=True),
+    st.from_regex(r"[a-z]{1,8}", fullmatch=True).filter(lambda s: not keyword.iskeyword(s)),
     st.sampled_from(("__class__", "__globals__", "f_globals", "gi_frame")),
 )
 def test_code_guard_rejects_reflection_attributes(name: str, attr: str) -> None:

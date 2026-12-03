@@ -1,13 +1,10 @@
-"""Pluggy plugin skeleton for artagon-eval-skillopt."""
+"""Pluggy entry point for isolated subscription SkillOpt."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from expression import Error
-
-from artagon_eval_core.domain.errors import AdapterUnavailableError, EvalResult
-from artagon_eval_core.domain.primitives import static_redacted_literal
+from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.plugins.contracts import (
     AdapterRuntimeDeps,
     OptimizerReceipt,
@@ -27,15 +24,15 @@ class SkillOptOptimizerAdapter:
         request: OptimizerRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[OptimizerReceipt]:
-        _ = (request, deps)
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_not_implemented_phase5",
-                message=static_redacted_literal("SkillOpt optimizer adapter ships in Phase 5"),
-                adapter_name=self.name,
-                install_extra=self.install_extra,
-            )
-        )
+        from artagon_eval_skillopt.optimizer import optimize
+
+        return optimize(request, deps)
+
+    def run_sleep(self, tokens: tuple[str, ...]) -> EvalResult[None]:
+        """Dispatch the proxy's dry-run arguments to the isolated launcher."""
+        from artagon_eval_skillopt.cli import run_sleep
+
+        return run_sleep(("dry-run", *tokens))
 
 
 def create_optimizer_adapter() -> SkillOptOptimizerAdapter:

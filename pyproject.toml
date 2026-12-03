@@ -17,9 +17,9 @@ dependencies = [
 
 [project.optional-dependencies]
 waza = ["artagon-eval-waza>=0.2.0,<0.3"]
-dspy = ["artagon-eval-dspy>=0.2.0,<0.3"]
-skillopt = ["artagon-eval-skillopt>=0.2.0,<0.3"]
-evoskill = ["artagon-eval-evoskill>=0.2.0,<0.3"]
+dspy = ["artagon-eval-dspy[dspy]>=0.2.0,<0.3"]
+skillopt = ["artagon-eval-skillopt[skillopt]>=0.2.0,<0.3"]
+evoskill = ["artagon-eval-evoskill[evoskill]>=0.2.0,<0.3"]
 skillspec = ["artagon-eval-skillspec>=0.2.0,<0.3"]
 phoenix = ["artagon-eval-observability[phoenix]>=0.2.0,<0.3"]
 mlflow = ["artagon-eval-observability[mlflow]>=0.2.0,<0.3"]
@@ -78,6 +78,7 @@ artagon-eval-skillopt = { workspace = true }
 artagon-eval-evoskill = { workspace = true }
 artagon-eval-skillspec = { workspace = true }
 artagon-eval-observability = { workspace = true }
+evoskill = { url = "https://github.com/sentient-agi/EvoSkill/archive/331ac10aac04d179942d1dfdd88732d4a52a869f.tar.gz" }
 
 # ---------------------------------------------------------------------------
 # Pytest

@@ -1,0 +1,240 @@
+"""Lazy DSPy/GEPA SDK boundary and the typed SKILL.md prompt-program adapter."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from importlib import import_module, metadata
+from types import MappingProxyType, ModuleType
+from typing import Final, Literal, Protocol
+
+from expression import NOTHING, Error, Ok, Option, Some
+from pydantic import Field
+
+from artagon_eval_core.domain.errors import (
+    AdapterUnavailableError,
+    EvalError,
+    EvalResult,
+    IsolationTamperError,
+    SchemaUsageError,
+)
+from artagon_eval_core.domain.primitives import (
+    NonEmptyStr,
+    RelativeRepoPath,
+    UnitFloat,
+    static_redacted_literal,
+)
+from artagon_eval_core.domain.types import FrozenModel, PersistentMap
+from artagon_eval_core.plugins.contracts import QuarantinedTaskItem
+from artagon_eval_dspy.quarantine import QuarantinedDatasetView
+
+__all__ = [
+    "INSTALL_EXTRA",
+    "MAX_CANDIDATE_BYTES",
+    "SDK_SPECIFIERS",
+    "CandidateEvaluator",
+    "CandidateProposer",
+    "CandidateScores",
+    "PromptProgram",
+    "SdkHandles",
+    "SdkName",
+    "SkillDocument",
+    "parse_skill_md",
+    "require_sdks",
+    "validate_candidate",
+]
+
+type SdkName = Literal["dspy", "gepa"]
+type _Version = tuple[int, int, int]
+
+INSTALL_EXTRA: Final[str] = "dspy"
+MAX_CANDIDATE_BYTES: Final[int] = 64 * 1024
+SDK_SPECIFIERS: Final[Mapping[SdkName, str]] = MappingProxyType(
+    {"dspy": ">=3.5.0,<3.6", "gepa": ">=0.1.4,<0.2"}
+)
+_SDK_BOUNDS: Final[Mapping[SdkName, tuple[_Version, _Version]]] = MappingProxyType(
+    {"dspy": ((3, 5, 0), (3, 6, 0)), "gepa": ((0, 1, 4), (0, 2, 0))}
+)
+_VERSION_RE: Final[re.Pattern[str]] = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?")
+_FRONTMATTER_RE: Final[re.Pattern[str]] = re.compile(
+    r"\A---\n(?P<front>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL
+)
+_KEY_RE: Final[re.Pattern[str]] = re.compile(r"^([A-Za-z0-9_-]+):(.*)$", re.MULTILINE)
+
+
+def _unavailable(adapter_name: str, reason_code: str) -> EvalError:
+    return AdapterUnavailableError(
+        reason_code=reason_code,
+        message=static_redacted_literal(
+            "Optional DSPy/GEPA SDK is unavailable; install the 'dspy' extra"
+        ),
+        adapter_name=adapter_name,
+        install_extra=INSTALL_EXTRA,
+    )
+
+
+def _parse_version(raw: str) -> Option[_Version]:
+    match = _VERSION_RE.match(raw.strip())
+    if match is None:
+        return NOTHING
+    major, minor, patch = match.group(1), match.group(2), match.group(3) or "0"
+    return Some((int(major), int(minor), int(patch)))
+
+
+def _in_range(raw: str, bounds: tuple[_Version, _Version]) -> bool:
+    low, high = bounds
+    return _parse_version(raw).map(lambda version: low <= version < high).default_value(False)
+
+
+@dataclass(frozen=True, slots=True)
+class SdkHandles:
+    """Proof that the requested optional SDK modules imported at supported versions."""
+
+    names: tuple[SdkName, ...]
+    modules: tuple[ModuleType, ...]
+
+
+def require_sdks(
+    names: tuple[SdkName, ...],
+    *,
+    adapter_name: str,
+    importer: Callable[[str], ModuleType] = import_module,
+    version_of: Callable[[str], str] = metadata.version,
+) -> EvalResult[SdkHandles]:
+    """Import SDKs only on an explicit live call; missing or unsupported -> exit 69."""
+    modules: tuple[ModuleType, ...] = ()
+    for name in names:
+        try:
+            module = importer(name)
+            version = version_of(name)
+        except (ImportError, metadata.PackageNotFoundError):
+            return Error(_unavailable(adapter_name, "optional_sdk_missing"))
+        if not _in_range(version, _SDK_BOUNDS[name]):
+            return Error(_unavailable(adapter_name, "optional_sdk_version_unsupported"))
+        modules = (*modules, module)
+    return Ok(SdkHandles(names=names, modules=modules))
+
+
+def _frontmatter_fields(front: str) -> tuple[tuple[str, str], ...]:
+    return tuple((m.group(1), m.group(2).strip()) for m in _KEY_RE.finditer(front))
+
+
+class SkillDocument(FrozenModel):
+    """A `SKILL.md` split into raw frontmatter text and body; `render()` is byte-faithful."""
+
+    frontmatter: str
+    body: str
+
+    def render(self) -> str:
+        return f"---\n{self.frontmatter}\n---\n{self.body}"
+
+    def field_names(self) -> frozenset[str]:
+        return frozenset(key for key, _ in _frontmatter_fields(self.frontmatter))
+
+    def name(self) -> str:
+        return next((v for k, v in _frontmatter_fields(self.frontmatter) if k == "name"), "")
+
+
+def _schema_error(reason_code: str) -> EvalError:
+    return SchemaUsageError(
+        reason_code=reason_code,
+        message=static_redacted_literal("Skill candidate failed integrity validation"),
+    )
+
+
+def parse_skill_md(text: str, *, max_bytes: int = MAX_CANDIDATE_BYTES) -> EvalResult[SkillDocument]:
+    """Reject NUL bytes (isolation tamper), oversize text, and missing frontmatter or name."""
+    if "\0" in text:
+        return Error(
+            IsolationTamperError(
+                reason_code="candidate_contains_nul",
+                message=static_redacted_literal("Skill candidate contains a NUL byte"),
+            )
+        )
+    if len(text.encode("utf-8")) > max_bytes:
+        return Error(_schema_error("candidate_oversize"))
+    match = _FRONTMATTER_RE.match(text)
+    if match is None:
+        return Error(_schema_error("skill_frontmatter_missing"))
+    doc = SkillDocument(frontmatter=match.group("front"), body=match.group("body"))
+    if not doc.name() or not doc.body.strip():
+        return Error(_schema_error("skill_frontmatter_incomplete"))
+    return Ok(doc)
+
+
+def validate_candidate(seed: SkillDocument, text: str) -> EvalResult[SkillDocument]:
+    """A candidate keeps the seed's frontmatter `name` and field set; only content may change."""
+
+    def same_identity(doc: SkillDocument) -> EvalResult[SkillDocument]:
+        if doc.name() != seed.name() or doc.field_names() != seed.field_names():
+            return Error(_schema_error("frontmatter_integrity_violation"))
+        return Ok(doc)
+
+    return parse_skill_md(text).bind(same_identity)
+
+
+class CandidateScores(FrozenModel):
+    """Maximize-oriented unit objective scores plus the train tasks that did not fully pass."""
+
+    scores: PersistentMap[str, UnitFloat]
+    failed_train_ids: tuple[str, ...] = ()
+
+
+_TASK_PREAMBLE: Final[str] = (
+    "Follow the skill below to answer the task. Reply with the final answer text only."
+)
+_REFLECT_PREAMBLE: Final[str] = (
+    "You improve an Agent Skill. Return one complete revised SKILL.md and nothing else. "
+    "Keep the YAML frontmatter field names and the `name` value unchanged. "
+    "Do not add secrets, credentials, URLs to private systems, or tool instructions."
+)
+
+
+class PromptProgram(FrozenModel):
+    """Prompt program over one seed `SKILL.md`; it never writes the source skill."""
+
+    seed: SkillDocument
+    skill_md_rel: RelativeRepoPath
+    variant_hints: tuple[NonEmptyStr, ...] = Field(
+        default=("clarify triggers and outputs", "tighten procedure steps"), min_length=1
+    )
+
+    def task_prompt(self, candidate: SkillDocument, task: QuarantinedTaskItem) -> str:
+        return (
+            f"{_TASK_PREAMBLE}\n\n<skill>\n{candidate.render()}\n</skill>\n\n"
+            f"<task>\n{task.prompt}\n</task>\n"
+        )
+
+    def reflection_prompt(
+        self, view: QuarantinedDatasetView, scores: CandidateScores, variant: int
+    ) -> str:
+        """Reflect on train failures only; validation tasks stay a selection-only signal."""
+        failed = frozenset(scores.failed_train_ids)
+        rows = "\n".join(
+            f"- task: {t.prompt}\n  expected: {t.expected_output}\n"
+            f"  expectations: {'; '.join(t.expectations)}"
+            for t in view.train
+            if t.task_id in failed or not failed
+        )
+        hint = self.variant_hints[variant % len(self.variant_hints)]
+        return (
+            f"{_REFLECT_PREAMBLE}\nFocus: {hint}.\n\n<skill>\n{self.seed.render()}\n</skill>\n\n"
+            f"<train_feedback>\n{rows}\n</train_feedback>\n"
+        )
+
+
+class CandidateEvaluator(Protocol):
+    """Scores one candidate on train/val tasks only; holdout tasks are not reachable."""
+
+    def evaluate(
+        self, program: PromptProgram, candidate: SkillDocument, view: QuarantinedDatasetView
+    ) -> EvalResult[CandidateScores]: ...
+
+
+class CandidateProposer(Protocol):
+    """Proposes raw candidate `SKILL.md` texts; the runner validates every proposal."""
+
+    def propose(
+        self, program: PromptProgram, view: QuarantinedDatasetView, seed_scores: CandidateScores
+    ) -> EvalResult[tuple[str, ...]]: ...

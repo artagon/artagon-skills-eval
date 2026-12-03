@@ -55,6 +55,7 @@ from artagon_eval_core.domain.types import (
     empty_persistent_map,
     empty_persistent_set,
 )
+from artagon_eval_core.plugins.registry import PluginRegistry
 from artagon_eval_core.runtime.logging import configure_stderr_logger
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.shims.scrub import REDACTED_PLACEHOLDER
@@ -295,9 +296,12 @@ def test_harness_eval_cli_commands() -> None:
     adp_res = runner.invoke(harness_app, ["adapters"])
     assert adp_res.exit_code == 0
     adp_data = json.loads(adp_res.stdout)["data"]
-    assert "waza" in adp_data["benchmarks"]
-    assert "dspy-gepa" in adp_data["optimizers"]
-    assert "phoenix" in adp_data["sinks"]
+    registry = PluginRegistry()
+    assert adp_data == {
+        "benchmarks": list(registry.list_benchmarks()),
+        "optimizers": list(registry.list_optimizers()),
+        "sinks": list(registry.list_sinks()),
+    }
 
 
 def test_parse_task_split_aliases() -> None:
