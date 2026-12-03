@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -122,8 +123,13 @@ def test_barrels_and_root_cli_help_expose_all_phase2_surfaces() -> None:
     assert callable(shell.run_ntm_trial)
 
     runner = CliRunner()
-    help_res = runner.invoke(root_app, ["--help"])
+    help_res = runner.invoke(
+        root_app,
+        ["--help"],
+        env={"NO_COLOR": "1", "TERM": "dumb", "COLUMNS": "120"},
+    )
     assert help_res.exit_code == 0, help_res.output
+    plain_help = re.sub(r"\x1b\[[0-9;]*m", "", help_res.output)
     for name in (
         "version",
         "adapters",
@@ -143,7 +149,7 @@ def test_barrels_and_root_cli_help_expose_all_phase2_surfaces() -> None:
         "waza-export",
         "optimize-gepa",
     ):
-        assert name in help_res.output
+        assert name in plain_help
     for opt in (
         "--repo-root",
         "--config-dir",
@@ -152,7 +158,7 @@ def test_barrels_and_root_cli_help_expose_all_phase2_surfaces() -> None:
         "--cli-overlay",
         "--operator-cache",
     ):
-        assert opt in help_res.output
+        assert opt in plain_help
 
     ver = runner.invoke(root_app, ["version"])
     assert ver.exit_code == 0
