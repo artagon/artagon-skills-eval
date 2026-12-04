@@ -16,6 +16,25 @@ from artagon_eval_core.store.otlp_spans import WireMap, spans_for
 from artagon_eval_core.store.otlp_transport import send_otlp
 
 
+def _check_restricted_export(
+    restricted: bool,
+    *,
+    hash_holdout_payloads: bool,
+    custody: HmacCustodyPort | None,
+    key_id: HmacKeyId | None,
+) -> IsolationTamperError | None:
+    if not restricted:
+        return None
+    if hash_holdout_payloads is not True:
+        return IsolationTamperError(
+            reason_code="holdout_split_contaminated",
+            message=static_redacted_literal("Holdout or unknown split requires payload hashing"),
+        )
+    if custody is None or key_id is None:
+        return refused()
+    return None
+
+
 def encode_otlp(
     traces: tuple[FourLayerTrialTrace, ...],
     *,
@@ -32,15 +51,14 @@ def encode_otlp(
     try:
         for trace in traces:
             restricted = trace.trial.split.default_value(None) not in ("train", "val")
-            if restricted and hash_holdout_payloads is not True:
-                return Error(
-                    IsolationTamperError(
-                        reason_code="holdout_split_contaminated",
-                        message=static_redacted_literal(
-                            "Holdout or unknown split requires payload hashing"
-                        ),
-                    )
-                )
+            rejection = _check_restricted_export(
+                restricted,
+                hash_holdout_payloads=hash_holdout_payloads,
+                custody=custody,
+                key_id=key_id,
+            )
+            if rejection is not None:
+                return Error(rejection)
             resources.append(spans_for(trace, ExportText(vault, restricted, custody, key_id)))
         return Ok(encode(resources, content_type))
     except ExportRefused as exc:

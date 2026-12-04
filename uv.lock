@@ -293,10 +293,10 @@ dependencies = [
 
 [package.optional-dependencies]
 all-adapters = [
-    { name = "artagon-eval-dspy" },
-    { name = "artagon-eval-evoskill" },
-    { name = "artagon-eval-observability" },
-    { name = "artagon-eval-skillopt" },
+    { name = "artagon-eval-dspy", extra = ["dspy"] },
+    { name = "artagon-eval-evoskill", extra = ["evoskill"] },
+    { name = "artagon-eval-observability", extra = ["mlflow", "phoenix"] },
+    { name = "artagon-eval-skillopt", extra = ["skillopt"] },
     { name = "artagon-eval-skillspec" },
     { name = "artagon-eval-waza" },
 ]
@@ -351,15 +351,15 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "artagon-eval-core", editable = "packages/artagon-eval-core" },
-    { name = "artagon-eval-dspy", marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-dspy" },
+    { name = "artagon-eval-dspy", extras = ["dspy"], marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-dspy" },
     { name = "artagon-eval-dspy", extras = ["dspy"], marker = "extra == 'dspy'", editable = "packages/artagon-eval-dspy" },
-    { name = "artagon-eval-evoskill", marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-evoskill" },
+    { name = "artagon-eval-evoskill", extras = ["evoskill"], marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-evoskill" },
     { name = "artagon-eval-evoskill", extras = ["evoskill"], marker = "extra == 'evoskill'", editable = "packages/artagon-eval-evoskill" },
-    { name = "artagon-eval-observability", marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-observability" },
     { name = "artagon-eval-observability", extras = ["mlflow"], marker = "extra == 'mlflow'", editable = "packages/artagon-eval-observability" },
     { name = "artagon-eval-observability", extras = ["mlflow-skinny"], marker = "extra == 'mlflow-skinny'", editable = "packages/artagon-eval-observability" },
     { name = "artagon-eval-observability", extras = ["phoenix"], marker = "extra == 'phoenix'", editable = "packages/artagon-eval-observability" },
-    { name = "artagon-eval-skillopt", marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-skillopt" },
+    { name = "artagon-eval-observability", extras = ["phoenix", "mlflow"], marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-observability" },
+    { name = "artagon-eval-skillopt", extras = ["skillopt"], marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-skillopt" },
     { name = "artagon-eval-skillopt", extras = ["skillopt"], marker = "extra == 'skillopt'", editable = "packages/artagon-eval-skillopt" },
     { name = "artagon-eval-skills", editable = "packages/artagon-eval-skills" },
     { name = "artagon-eval-skillspec", marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-skillspec" },

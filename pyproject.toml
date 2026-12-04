@@ -26,11 +26,11 @@ mlflow = ["artagon-eval-observability[mlflow]>=0.2.0,<0.3"]
 mlflow-skinny = ["artagon-eval-observability[mlflow-skinny]>=0.2.0,<0.3"]
 all-adapters = [
   "artagon-eval-waza>=0.2.0,<0.3",
-  "artagon-eval-dspy>=0.2.0,<0.3",
-  "artagon-eval-skillopt>=0.2.0,<0.3",
-  "artagon-eval-evoskill>=0.2.0,<0.3",
+  "artagon-eval-dspy[dspy]>=0.2.0,<0.3",
+  "artagon-eval-skillopt[skillopt]>=0.2.0,<0.3",
+  "artagon-eval-evoskill[evoskill]>=0.2.0,<0.3",
   "artagon-eval-skillspec>=0.2.0,<0.3",
-  "artagon-eval-observability>=0.2.0,<0.3",
+  "artagon-eval-observability[phoenix,mlflow]>=0.2.0,<0.3",
 ]
 
 [project.scripts]

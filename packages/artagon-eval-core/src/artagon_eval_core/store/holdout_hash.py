@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 
 from expression import Error
@@ -48,8 +47,6 @@ class ExportText:
         return self._digest(text.encode())
 
     def _digest(self, data: bytes) -> str:
-        if self.custody is None and self.key_id is None:
-            return "sha256:" + hashlib.sha256(data).hexdigest()
         if self.custody is None or self.key_id is None:
             raise ExportRefused(refused())
         signed = self.custody.sign_canonical_payload(self.key_id, data)

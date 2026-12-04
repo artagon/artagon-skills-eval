@@ -158,11 +158,16 @@ def test_protobuf_is_an_export_trace_service_request() -> None:
 def test_holdout_hashing_covers_output_hook_payload_and_event_metadata(
     content_type: str,
 ) -> None:
+    custody = FakeHmacCustodyPort()
+    minted = custody.mint_campaign_key(CampaignId("campaign-1"))
+    assert minted.is_ok()
     body = _bytes_result(
         encode_otlp(
             (_trace("test"),),
             content_type=content_type,
             hash_holdout_payloads=True,
+            custody=custody,
+            key_id=minted.ok,
         )
     )
 
@@ -176,7 +181,7 @@ def test_holdout_hashing_covers_output_hook_payload_and_event_metadata(
         payloads = _protobuf_hook_payloads(body)
 
     assert len(payloads) == 1
-    assert payloads[0].startswith(("sha256:", "hmac-sha256:"))
+    assert payloads[0].startswith("hmac-sha256:")
     assert "holdout-payload-canary" not in inspected
     assert "holdout-output-canary" not in inspected
     assert "holdout-event-canary" not in inspected
@@ -195,13 +200,23 @@ def test_holdout_hashing_covers_output_hook_payload_and_event_metadata(
     )
 )
 def test_arbitrary_nested_holdout_text_does_not_escape(suffix: str) -> None:
+    custody = FakeHmacCustodyPort()
+    minted = custody.mint_campaign_key(CampaignId("campaign-1"))
+    assert minted.is_ok()
     canary = "nested-secret-canary-" + suffix
-    body = _bytes_result(encode_otlp((_trace("test", canary),), hash_holdout_payloads=True))
+    body = _bytes_result(
+        encode_otlp(
+            (_trace("test", canary),),
+            hash_holdout_payloads=True,
+            custody=custody,
+            key_id=minted.ok,
+        )
+    )
 
     assert canary not in body.decode("utf-8")
     payloads = _json_hook_payloads(body)
     assert len(payloads) == 1
-    assert payloads[0].startswith(("sha256:", "hmac-sha256:"))
+    assert payloads[0].startswith("hmac-sha256:")
 
 
 def test_holdout_hashing_uses_custody_port() -> None:
@@ -241,6 +256,7 @@ def test_custody_failure_is_propagated() -> None:
 @pytest.mark.parametrize(
     ("custody", "key_id"),
     [
+        (None, None),
         (FakeHmacCustodyPort(), None),
         (None, HmacKeyId("campaign-1")),
     ],
@@ -257,6 +273,7 @@ def test_partial_custody_configuration_fails_closed(
     )
 
     assert result.is_error()
+    assert result.error.reason_code == "unsafe_trace_export"
 
 
 @contextmanager

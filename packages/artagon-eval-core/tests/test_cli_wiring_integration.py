@@ -258,6 +258,19 @@ def test_live_trace_service_enforces_holdout_hmac_and_missing_sink(tmp_path: Pat
     assert isinstance(unhashed, Error)
     assert unhashed.error.reason_code == "holdout_hash_required"
 
+    unkeyed = services.trace.export_traces(
+        TraceExportOptions(
+            campaign_dir=campaign_dir,
+            export_format="otlp-json",
+            out=root / "unkeyed.json",
+            hash_holdout_payloads=True,
+            hmac_key_file=None,
+        )
+    )
+    assert isinstance(unkeyed, Error)
+    assert unkeyed.error.reason_code == "unsafe_trace_export"
+    assert int(unkeyed.error.exit_code) == 5
+
     key_file = root / "export.key"
     _ = key_file.write_text("cd" * 32, encoding="utf-8")
     key_file.chmod(0o600)

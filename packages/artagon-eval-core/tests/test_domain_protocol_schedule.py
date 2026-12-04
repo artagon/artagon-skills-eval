@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 from importlib import resources
+from pathlib import Path
 
 import jsonschema
 import pytest
@@ -439,6 +440,31 @@ def test_protocol_schema_model_optional_and_effort_enum() -> None:
         "tasks": [{"task_id": "t", "prompt": "p"}],
     }
     assert not list(validator.iter_errors(minimal))
+
+    repo_root = Path(__file__).resolve().parents[3]
+    paired_path = repo_root / "skills/harness-eval-author/references/paired-protocol.json"
+    paired_text = paired_path.read_text(encoding="utf-8")
+    paired_raw = json.loads(paired_text)
+    assert not list(validator.iter_errors(paired_raw))
+    assert DraftProtocol.model_validate_json(paired_text).campaign_id == "paired-effort"
+
+    canary_path = repo_root / "examples/four-cli-canary.json"
+    if canary_path.is_file():
+        canary_raw = json.loads(canary_path.read_text(encoding="utf-8"))
+        assert not list(validator.iter_errors(canary_raw))
+
+    mixed_auth = {
+        **minimal,
+        "arms": [
+            {
+                "arm_id": "a",
+                "harness": "claude",
+                "auth_mode": "subscription",
+                "auth": {"auth_mode": "subscription"},
+            }
+        ],
+    }
+    assert list(validator.iter_errors(mixed_auth))
 
 
 def test_descriptor_schema_model_and_effort_nullable() -> None:
