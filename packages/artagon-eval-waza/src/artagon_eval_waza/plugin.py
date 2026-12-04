@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 import platform
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import assert_never
+from types import MappingProxyType
+from typing import Final, assert_never
 
 from expression import Error
 from rpds import HashTrieMap
@@ -36,9 +38,15 @@ __all__ = [
 ]
 
 
+_MACHINE_ALIASES: Final[Mapping[str, str]] = MappingProxyType(
+    {"aarch64": "arm64", "amd64": "x86_64"}
+)
+
+
 def host_platform_key() -> str:
     """Pin artifact key such as `darwin-arm64` or `linux-x86_64` (read at call time only)."""
-    return f"{sys.platform}-{platform.machine().lower()}"
+    machine = platform.machine().lower()
+    return f"{sys.platform}-{_MACHINE_ALIASES.get(machine, machine)}"
 
 
 def _ambient_env() -> HashTrieMap[str, str]:

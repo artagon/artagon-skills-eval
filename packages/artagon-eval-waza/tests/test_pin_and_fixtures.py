@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +24,7 @@ from artagon_eval_waza.pin import (
     parse_waza_pin,
     verify_waza_binary,
 )
+from artagon_eval_waza.plugin import host_platform_key
 
 if TYPE_CHECKING:
     from conftest import WazaEnv
@@ -35,7 +37,15 @@ EXPECTED_FIXTURE_SHA256: Final[dict[str, str]] = {
     "sample_outcome.json": "f44a5e4acb15713e739550317be5c8dc20a59b6b710cd1b751cce50073483f9e",
     "tasks/task-01.yaml": "c3508d5d142300ed7aa476ceccc54a3fcf995e4d3d32220e5149239407344380",
 }
-PIN_SHA256: Final[str] = "0405be9689398f6b280ff517445e100cef64cb635aa705b8f950caaa8bc2af1b"
+PIN_SHA256: Final[str] = "dbe7b2b73fc3509d02027d762603106c188de88b79d6758a0abf38b13f2184e2"
+EXPECTED_PIN_ARTIFACTS: Final[dict[str, str]] = {
+    "darwin-arm64": "8ea238f6d539c23a6116cd59710075f341ffb305c5674c34cb4e7998d3459abd",
+    "darwin-x86_64": "5f08f8488dce72576a652203d9cad2ed8e19b49c62b08c98e544690d2190f921",
+    "linux-arm64": "a6437f4687d70f3b3fd438639d4b3c754dc478e692767abd3a67baa8734f0487",
+    "linux-x86_64": "9c7397d8d28127d7c99ec6ad1fab730cbd438174a3960afbc82c3a60dacccb74",
+    "win32-arm64": "5a26c9da90a32cf9c0600dc6ad66859e3fd8f4f6420f26b35cd0edc5e19b2f99",
+    "win32-x86_64": "1c4e61f53e2db782f403f1ef566ab4f112282c71ddc3640d3ffe8cba503d02f4",
+}
 PACKAGE_DIR: Final[Path] = Path(__file__).parents[1] / "src" / "artagon_eval_waza"
 
 
@@ -61,7 +71,31 @@ def test_packaged_pin_is_byte_identical_and_strict() -> None:
     assert pin.ok.commit == "d537bf00d4d442a1935ceba2fbc664b9ccb497b2"
     assert pin.ok.outcome_schema_version == "1.0"
     assert pin.ok.sha256_verification == "required_artifact_map"
-    assert len(pin.ok.artifacts) == 0
+    assert len(pin.ok.artifacts) == 6
+    assert dict(pin.ok.artifacts.items()) == EXPECTED_PIN_ARTIFACTS
+
+
+@pytest.mark.parametrize(
+    ("plat", "machine", "expected"),
+    [
+        ("darwin", "arm64", "darwin-arm64"),
+        ("darwin", "x86_64", "darwin-x86_64"),
+        ("linux", "aarch64", "linux-arm64"),
+        ("linux", "x86_64", "linux-x86_64"),
+        ("win32", "AMD64", "win32-x86_64"),
+        ("win32", "ARM64", "win32-arm64"),
+    ],
+)
+def test_host_platform_key_normalizes_machine_aliases(
+    monkeypatch: pytest.MonkeyPatch, plat: str, machine: str, expected: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", plat)
+    monkeypatch.setattr(platform, "machine", lambda: machine)
+    key = host_platform_key()
+    assert key == expected
+    pin = load_waza_pin()
+    assert isinstance(pin, Ok)
+    assert key in pin.ok.artifacts
 
 
 @pytest.mark.parametrize(
