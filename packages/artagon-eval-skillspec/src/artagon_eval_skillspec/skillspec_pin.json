@@ -1,0 +1,30 @@
+{
+  "schema": "artagon/tool-pin/v1",
+  "tool": "skillspec",
+  "crate": "skillspec",
+  "version": "0.2.2",
+  "license": "MIT OR Apache-2.0",
+  "install_method": "cargo_install_locked_verified_artifact_map",
+  "forbid_piped_install_scripts": true,
+  "version_flag": "--version",
+  "version_regex": "^skillspec\\s+0\\.2\\.2(?:\\s|$)",
+  "allowed_subcommands": [
+    "doctor",
+    "boundary assess",
+    "boundary check",
+    "index",
+    "route"
+  ],
+  "refused_subcommands": [
+    "install",
+    "pull",
+    "update",
+    "hook",
+    "router",
+    "boundary guard",
+    "visibility"
+  ],
+  "artifacts": {
+    "darwin-arm64": "a71057952c335e690ae01ff934a63566cbd6768a66aa29c8ea3648c9bb01582a"
+  }
+}

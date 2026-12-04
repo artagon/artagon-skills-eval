@@ -5,7 +5,6 @@ skillopt_supported: true
 
 auth:
   vendor_family: anthropic
-  default_model: claude-sonnet-4-5
   harness_home_env: CLAUDE_CONFIG_DIR
   subscription_files:
     - .credentials.json

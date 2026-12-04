@@ -1,0 +1,15 @@
+id: "trailing-slash-01"
+name: "trailing-slash execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for trailing-slash."
+  files:
+    - path: "fixtures/"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "trailing-slash"
+      mode: "any_order"
+      allow_extra: true

@@ -1,0 +1,14 @@
+name: "parent-traversal-exec-eval"
+description: "Execution fixture suite for parent-traversal"
+skill: "parent-traversal"
+schemaVersion: "1.0"
+version: "1.0"
+config:
+  trials_per_task: 1
+  timeout_seconds: 120
+  parallel: false
+  executor: "mock"
+  model: "claude-sonnet-4.6"
+  inject_skill_body: false
+tasks:
+  - "tasks/*.yaml"

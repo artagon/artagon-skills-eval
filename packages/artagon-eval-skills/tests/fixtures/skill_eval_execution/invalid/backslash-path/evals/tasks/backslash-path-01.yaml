@@ -1,0 +1,15 @@
+id: "backslash-path-01"
+name: "backslash-path execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for backslash-path."
+  files:
+    - path: "fixtures\\sample.txt"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "backslash-path"
+      mode: "any_order"
+      allow_extra: true

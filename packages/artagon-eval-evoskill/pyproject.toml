@@ -13,6 +13,11 @@ dependencies = [
   "artagon-eval-core>=0.2.0,<0.3",
 ]
 
+[project.optional-dependencies]
+evoskill = [
+  "evoskill==2.0.0",
+]
+
 [project.entry-points."artagon_eval.optimizers"]
 evoskill = "artagon_eval_evoskill.plugin:create_optimizer_adapter"
 

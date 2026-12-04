@@ -1,0 +1,21 @@
+{
+  "name": "artagon-skills-eval",
+  "version": "0.2.0",
+  "description": "Subscription-first multi-CLI skill and harness evaluation suite, protocol authoring, static linter, and 4-layer DuckDB trace analytics for Claude, Codex, Antigravity, and Copilot.",
+  "author": {
+    "name": "Artagon"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/artagon/artagon-skills-eval",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Artagon Skills Eval",
+    "shortDescription": "Evaluate agent skills and compare multi-CLI campaigns",
+    "longDescription": "Author protocols, preview paired trials, check portable skills, and query campaign traces across Claude, Codex, Antigravity, and Copilot.",
+    "developerName": "Artagon",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive"
+    ]
+  }
+}

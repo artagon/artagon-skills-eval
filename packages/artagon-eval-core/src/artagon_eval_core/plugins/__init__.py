@@ -1,4 +1,4 @@
-"""Pluggy adapter hookspecs and lazy importlib.metadata entry-point discovery."""
+"""Pluggy adapter hookspecs, lazy registry, and multi-dialect hook compiler."""
 
 from __future__ import annotations
 
@@ -36,22 +36,49 @@ from artagon_eval_core.plugins.contracts import (
     sink_hookimpl,
     sink_hookspec,
 )
+from artagon_eval_core.plugins.hooks_compiler import (
+    HOOK_SINK_MODULE,
+    EvalTraceHookPlugin,
+    HookResolvedPaths,
+    build_shim_module_command,
+    create_hook_plugin_manager,
+    encode_hooks_for_routing,
+    merge_hook_text,
+    resolve_hook_target_paths,
+)
+from artagon_eval_core.plugins.hookspecs import (
+    HOOKSPEC_NAMESPACE,
+    HarnessHookSpec,
+    HookBuildContext,
+    HookContribution,
+    hookimpl,
+    hookspec,
+)
+from artagon_eval_core.plugins.registry import PluginRegistry
 
 __all__ = [
     "EP_BENCHMARKS",
     "EP_OPTIMIZERS",
     "EP_SINKS",
+    "HOOKSPEC_NAMESPACE",
+    "HOOK_SINK_MODULE",
     "AdapterRuntimeDeps",
     "BenchmarkAdapter",
     "BenchmarkParams",
     "BenchmarkReceipt",
     "BenchmarkRequest",
+    "EvalTraceHookPlugin",
     "ExportEndpointPolicy",
+    "HarnessHookSpec",
+    "HookBuildContext",
+    "HookContribution",
+    "HookResolvedPaths",
     "OfflineScoringReceipt",
     "OfflineScoringRequest",
     "OptimizerAdapter",
     "OptimizerReceipt",
     "OptimizerRequest",
+    "PluginRegistry",
     "QuarantinedOptimizerCorpus",
     "QuarantinedTaskItem",
     "SkillSpecBenchmarkParams",
@@ -61,13 +88,20 @@ __all__ = [
     "WazaBenchmarkParams",
     "bench_hookimpl",
     "bench_hookspec",
+    "build_shim_module_command",
+    "create_hook_plugin_manager",
+    "encode_hooks_for_routing",
+    "hookimpl",
+    "hookspec",
     "is_benchmark_adapter",
     "is_optimizer_adapter",
     "is_telemetry_sink_adapter",
     "list_installed_adapters",
     "load_adapter",
+    "merge_hook_text",
     "opt_hookimpl",
     "opt_hookspec",
+    "resolve_hook_target_paths",
     "sink_hookimpl",
     "sink_hookspec",
 ]

@@ -1,0 +1,15 @@
+id: "symlink-target-01"
+name: "symlink-target execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for symlink-target."
+  files:
+    - path: "fixtures/linked.txt"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "symlink-target"
+      mode: "any_order"
+      allow_extra: true

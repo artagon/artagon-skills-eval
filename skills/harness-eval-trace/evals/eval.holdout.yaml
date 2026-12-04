@@ -1,0 +1,19 @@
+name: harness-eval-trace-eval-holdout
+description: Held-out test cases for harness-eval-trace (artagon/skill-evals/v2).
+skill: harness-eval-trace
+schemaVersion: '1.0'
+version: '1.0'
+config:
+  trials_per_task: 3
+  timeout_seconds: 420
+  parallel: false
+  executor: copilot-sdk
+  model: default
+  inject_skill_body: false
+metrics:
+- name: task_completion
+  weight: 1.0
+  threshold: 0.75
+  description: Share of the graders of a case that pass
+tasks:
+- tasks/harness-eval-trace-04.yaml

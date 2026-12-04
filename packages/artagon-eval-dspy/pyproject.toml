@@ -13,6 +13,12 @@ dependencies = [
   "artagon-eval-core>=0.2.0,<0.3",
 ]
 
+[project.optional-dependencies]
+dspy = [
+  "dspy>=3.5.0,<3.6",
+  "gepa>=0.1.4,<0.2",
+]
+
 [project.entry-points."artagon_eval.optimizers"]
 dspy-gepa = "artagon_eval_dspy.plugin:create_dspy_gepa_adapter"
 optimize-anything = "artagon_eval_dspy.plugin:create_optimize_anything_adapter"

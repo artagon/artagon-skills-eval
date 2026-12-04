@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import json
-import sys
 from pathlib import Path
 from typing import Annotated
 
 import typer
-from expression import Error, Ok
 
 from artagon_eval_core.cli.app import emit_cli_result
-from artagon_eval_core.domain.errors import EvalResult, SchemaUsageError
-from artagon_eval_core.domain.primitives import static_redacted_literal
-from artagon_eval_core.domain.types import FrozenModel
+from artagon_eval_core.domain.errors import EvalResult
+from artagon_eval_core.packaging.selfcheck import (
+    NixReceiptSummary as NixReceiptSummary,
+    inspect_locked_receipt as inspect_locked_receipt,
+    run_offline_selfcheck,
+)
 from artagon_eval_core.runtime.logging import configure_stderr_logger
 from artagon_eval_core.runtime.redact import SecretVault
 
@@ -24,79 +24,45 @@ app = typer.Typer(
 )
 
 
-class NixReceiptSummary(FrozenModel):
-    locked_versions_path: str
-    nixpkgs_rev: str
-    python_version: str
-    package_count: int
-    tool_count: int
-
-
 def _inspect_locked_receipt(repo_root: Path) -> EvalResult[NixReceiptSummary]:
-    receipt_path = repo_root / "nix" / "locked-versions.json"
-    if not receipt_path.is_file():
-        return Error(
-            SchemaUsageError(
-                reason_code="locked_versions_missing",
-                message=static_redacted_literal("nix/locked-versions.json not found"),
-            )
-        )
-    try:
-        raw: object = json.loads(receipt_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return Error(
-            SchemaUsageError(
-                reason_code="locked_versions_invalid",
-                message=static_redacted_literal("Failed to parse nix/locked-versions.json"),
-            )
-        )
-    if not isinstance(raw, dict):
-        return Error(
-            SchemaUsageError(
-                reason_code="locked_versions_invalid",
-                message=static_redacted_literal("nix/locked-versions.json root must be an object"),
-            )
-        )
-    packages = raw.get("packages")
-    tools = raw.get("tools")
-    rev = raw.get("nixpkgs_rev")
-    py_ver = raw.get("python")
-    if (
-        not isinstance(rev, str)
-        or not isinstance(py_ver, str)
-        or not isinstance(packages, dict)
-        or not isinstance(tools, dict)
-    ):
-        return Error(
-            SchemaUsageError(
-                reason_code="locked_versions_invalid",
-                message=static_redacted_literal("nix/locked-versions.json missing required keys"),
-            )
-        )
-    return Ok(
-        NixReceiptSummary(
-            locked_versions_path="nix/locked-versions.json",
-            nixpkgs_rev=rev,
-            python_version=py_ver,
-            package_count=len(packages),
-            tool_count=len(tools),
-        )
-    )
+    return inspect_locked_receipt(repo_root)
 
 
-@app.command()
-def check(
+def _run_check(repo_root: Path, *, offline: bool) -> None:
+    vault = SecretVault()
+    logger = configure_stderr_logger(vault)
+    root = repo_root.resolve()
+    if offline:
+        code = emit_cli_result("nix-check", run_offline_selfcheck(root), logger=logger)
+    else:
+        code = emit_cli_result("nix-check", _inspect_locked_receipt(root), logger=logger)
+    raise typer.Exit(code=code)
+
+
+@app.callback(invoke_without_command=True)
+def root(
+    ctx: typer.Context,
     repo_root: Annotated[
         Path,
         typer.Option("--repo-root", help="Workspace root containing flake.nix and nix/."),
     ] = Path(),
+    offline: Annotated[bool, typer.Option("--offline", help="Run the offline selfcheck.")] = False,
 ) -> None:
-    """Validate nix/locked-versions.json presence and structure."""
-    vault = SecretVault()
-    logger = configure_stderr_logger(vault)
-    result = _inspect_locked_receipt(repo_root.resolve())
-    code = emit_cli_result("nix-check", result, logger=logger)
-    raise typer.Exit(code=code)
+    """Validate the lock receipt and optionally the offline workspace."""
+    if ctx.invoked_subcommand is None:
+        _run_check(repo_root, offline=offline)
+    if repo_root != Path() or offline:
+        message = "Place options after the check command when using a subcommand"
+        raise typer.BadParameter(message)
+
+
+@app.command()
+def check(
+    repo_root: Annotated[Path | None, typer.Option("--repo-root")] = None,
+    offline: Annotated[bool, typer.Option("--offline")] = False,
+) -> None:
+    """Validate the receipt, with optional offline selfcheck."""
+    _run_check(repo_root or Path(), offline=offline)
 
 
 def main() -> None:
@@ -104,4 +70,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(app())
+    app()

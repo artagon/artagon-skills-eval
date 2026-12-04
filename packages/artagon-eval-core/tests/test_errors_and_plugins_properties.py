@@ -11,8 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from expression import Error, Ok
-from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis import given, strategies as st
 from pydantic import TypeAdapter, ValidationError
 from rpds import HashTrieMap
 

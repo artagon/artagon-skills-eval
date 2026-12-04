@@ -37,6 +37,7 @@ from artagon_eval_core.plugins.contracts import (
     is_optimizer_adapter,
     load_adapter,
 )
+from artagon_eval_core.plugins.registry import PluginRegistry
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.shims.scrub import (
     REDACTED_PLACEHOLDER,
@@ -257,8 +258,14 @@ def test_load_adapter_missing_and_cli_proxies(tmp_path: Path) -> None:
 
     runner = CliRunner()
     proxy_res = runner.invoke(skillopt_proxy_app, [])
-    assert proxy_res.exit_code == 0
-    assert json.loads(proxy_res.stdout)["data"]["available"] is True
+    if "skillopt" in PluginRegistry().list_optimizers():
+        assert proxy_res.exit_code == 0
+        assert json.loads(proxy_res.stdout)["data"]["available"] is True
+    else:
+        assert proxy_res.exit_code == int(NormativeExitCode.ADAPTER_UNAVAILABLE)
+        proxy_payload = json.loads(proxy_res.stdout)
+        assert proxy_payload["ok"] is False
+        assert proxy_payload["reason_code"] == "optional_dependency_missing"
 
     text_res = runner.invoke(harness_app, ["--output", "text", "version"])
     assert text_res.exit_code == 0

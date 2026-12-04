@@ -1,0 +1,13 @@
+name: sample-skill-eval
+description: Golden Waza v0.41.0 sample suite fixture
+skill: sample-skill
+schemaVersion: "1.0"
+version: "0.1.0"
+config:
+  trials_per_task: 1
+  timeout_seconds: 60
+  parallel: false
+  executor: mock
+  model: claude-sonnet-4
+tasks:
+  - tasks/task-01.yaml

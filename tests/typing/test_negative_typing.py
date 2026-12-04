@@ -76,6 +76,40 @@ catalog: CatalogHarnessName = "kimi"
         ("Literal", "kimi"),
         ("Literal", "kimi"),
     ),
+    "frozen_manifest_lacks_arm_override": (
+        """
+from artagon_eval_core.domain import ArmId, FrozenManifest
+
+def mutate(manifest: FrozenManifest, arm_id: ArmId) -> object:
+    return manifest.with_arm_override(arm_id, pin_mode="host")
+""",
+        ("with_arm_override",),
+        ("with_arm_override",),
+    ),
+    "subscription_auth_rejects_api_key_ref": (
+        """
+from artagon_eval_core.domain import SubscriptionAuth
+
+auth = SubscriptionAuth(api_key_ref="keychain:metered")
+""",
+        ("api_key_ref",),
+        ("api_key_ref",),
+    ),
+    "quarantined_split_rejects_test_eval_case": (
+        """
+from artagon_eval_core.domain import QuarantinedSuiteSplit, TaskId, TestEvalCase
+
+holdout = TestEvalCase(task_id=TaskId("t-holdout"), prompt="secret", content_sha256="a" * 64)
+split = QuarantinedSuiteSplit(
+    train_cases=(holdout,),
+    val_cases=(),
+    test_quarantined_count=1,
+    test_digest_sha256="a" * 64,
+)
+""",
+        ("TestEvalCase", "TrainEvalCase"),
+        ("TestEvalCase", "TrainEvalCase"),
+    ),
 }
 
 

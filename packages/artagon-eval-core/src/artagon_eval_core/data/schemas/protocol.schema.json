@@ -62,6 +62,50 @@
         "max_output_bytes": {"type": "integer", "minimum": 1024, "maximum": 1073741824}
       }
     },
+    "finite_budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_cost_usd": {"type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 100000},
+        "max_tokens": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000000},
+        "max_calls": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000},
+        "max_credits": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000000}
+      },
+      "anyOf": [
+        {"required": ["max_cost_usd"], "properties": {"max_cost_usd": {"type": "number"}}},
+        {"required": ["max_tokens"], "properties": {"max_tokens": {"type": "integer"}}},
+        {"required": ["max_calls"], "properties": {"max_calls": {"type": "integer"}}},
+        {"required": ["max_credits"], "properties": {"max_credits": {"type": "integer"}}}
+      ]
+    },
+    "auth_config": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["auth_mode"],
+          "properties": {
+            "auth_mode": {"const": "subscription"},
+            "billing_guard": {
+              "enum": ["separated", "env_only", "api_key_explicit"],
+              "default": "separated"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["auth_mode", "api_key_ref", "budget"],
+          "properties": {
+            "auth_mode": {"const": "api_key"},
+            "api_key_ref": {"type": "string", "minLength": 1},
+            "budget": {"$ref": "#/$defs/finite_budget"},
+            "api_key_env_var": {"type": ["string", "null"], "minLength": 1},
+            "provider_override": {"type": ["string", "null"], "minLength": 1}
+          }
+        }
+      ]
+    },
     "system_prompt": {
       "type": "object",
       "additionalProperties": false,
@@ -76,13 +120,17 @@
     "mcp_server": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "mode"],
+      "required": ["name"],
       "properties": {
         "name": {"$ref": "#/$defs/id"},
-        "transport": {"const": "stdio", "default": "stdio"},
+        "transport": {
+          "enum": ["stdio", "http", "cassette_replay", "cassette_record"],
+          "default": "stdio"
+        },
         "mode": {"enum": ["mock", "cassette_replay", "cassette_record", "live"]},
+        "url": {"type": "string", "minLength": 1},
         "cassette_path": {"$ref": "#/$defs/rel_path"},
-        "command": {"type": "string", "minLength": 1},
+        "command": {"type": ["string", "null"], "minLength": 1},
         "args": {"type": "array", "items": {"type": "string"}},
         "env": {
           "type": "object",
@@ -102,7 +150,7 @@
     },
     "harness_config": {
       "type": "object",
-      "additionalProperties": false,
+      "additionalProperties": {"$ref": "#/$defs/json_value"},
       "properties": {
         "extra_args": {"type": "array", "items": {"type": "string"}},
         "settings": {
@@ -114,13 +162,21 @@
     "arm": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["arm_id", "harness", "model"],
+      "required": ["arm_id", "harness"],
+      "not": {"required": ["auth", "auth_mode"]},
       "properties": {
         "arm_id": {"$ref": "#/$defs/id"},
         "harness": {"enum": ["claude", "codex", "agy", "copilot"]},
         "model": {"type": "string", "minLength": 1},
-        "effort": {"enum": ["low", "medium", "high"]},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "ultra"]},
+        "auth": {"$ref": "#/$defs/auth_config"},
         "auth_mode": {"enum": ["subscription", "api_key"], "default": "subscription"},
+        "pin_mode": {"enum": ["nix", "host"], "default": "host"},
+        "execution_mode": {"enum": ["headless", "ntm", "herdr", "cao"], "default": "headless"},
+        "extra_argv": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
         "claude_auth_strategy": {
           "enum": ["persisted_eval_config_dir", "keychain_setup_token"]
         },
@@ -129,8 +185,16 @@
         "budget": {"$ref": "#/$defs/budget"},
         "harness_config": {"$ref": "#/$defs/harness_config"},
         "mcp_servers": {
-          "type": "array",
-          "items": {"$ref": "#/$defs/mcp_server"}
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {"$ref": "#/$defs/mcp_server"}
+            },
+            {
+              "type": "object",
+              "additionalProperties": {"$ref": "#/$defs/mcp_server"}
+            }
+          ]
         },
         "skills": {
           "type": "array",
@@ -278,11 +342,14 @@
     "judge_member": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["harness", "model"],
+      "required": ["harness"],
+      "not": {"required": ["auth", "auth_mode"]},
       "properties": {
         "member_id": {"$ref": "#/$defs/id"},
         "harness": {"enum": ["claude", "codex", "agy", "copilot"]},
         "model": {"type": "string", "minLength": 1},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "ultra"]},
+        "auth": {"$ref": "#/$defs/auth_config"},
         "auth_mode": {"enum": ["subscription", "api_key"], "default": "subscription"},
         "api_key_ref": {"type": "string", "minLength": 1}
       }
@@ -295,8 +362,11 @@
         "enabled": {"type": "boolean"},
         "harness": {"enum": ["claude", "codex", "agy", "copilot"]},
         "model": {"type": "string", "minLength": 1},
+        "effort": {"enum": ["low", "medium", "high", "xhigh", "max", "ultra"]},
+        "auth": {"$ref": "#/$defs/auth_config"},
         "auth_mode": {"enum": ["subscription", "api_key"], "default": "subscription"},
         "api_key_ref": {"type": "string", "minLength": 1},
+        "member": {"$ref": "#/$defs/judge_member"},
         "rubric": {"type": "string"},
         "panel": {
           "type": "array",
@@ -312,15 +382,31 @@
       "then": {
         "oneOf": [
           {
-            "required": ["harness", "model"],
-            "not": {"required": ["panel"]}
+            "required": ["harness"],
+            "not": {
+              "anyOf": [
+                {"required": ["panel"]},
+                {"required": ["member"]}
+              ]
+            }
+          },
+          {
+            "required": ["member"],
+            "not": {
+              "anyOf": [
+                {"required": ["panel"]},
+                {"required": ["harness"]},
+                {"required": ["model"]}
+              ]
+            }
           },
           {
             "required": ["panel"],
             "not": {
               "anyOf": [
                 {"required": ["harness"]},
-                {"required": ["model"]}
+                {"required": ["model"]},
+                {"required": ["member"]}
               ]
             }
           }

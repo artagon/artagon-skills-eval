@@ -6,7 +6,7 @@ import re
 import sys
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping
-from inspect import getattr_static
+from inspect import getattr_static as _gs
 from pathlib import Path
 from types import MemberDescriptorType
 from typing import Annotated, Final, TypeGuard
@@ -15,13 +15,9 @@ import yaml
 from expression import NOTHING, Error, Ok, Some, option
 from pydantic import Field, ValidationError
 from rpds import HashTrieMap
-from skills_ref import parser as sr_parser
-from skills_ref import validator as sr_validator
+from skills_ref import parser as sr_parser, validator as sr_validator
 
-from artagon_eval_core import domain as _d
-from artagon_eval_core.domain.primitives import SKILL_ID_PATTERN
-from artagon_eval_core.ports.effects import SecretScrubberPort as _Scrub
-from artagon_eval_core.runtime.redact import SecretVault
+from artagon_eval_core import domain as _d, ports as _p, runtime as _r
 
 type _Pos = tuple[int | None, int | None]
 type _RK = tuple[str, str]
@@ -30,6 +26,8 @@ type _Flags = HashTrieMap[str, bool]
 type _RawMap = dict[str, object]
 type _ObjMap = Mapping[str, object]
 type _Rel = _d.RelativeRepoPath | None
+type _Scrub = _p.SecretScrubberPort
+type _Get = Callable[..., object]
 
 _SPEC_TUP: Final = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")
 STANDARD_SPEC_KEYS: Final[frozenset[str]] = frozenset(_SPEC_TUP)
@@ -38,8 +36,7 @@ _MISSING: Final[object] = object()
 _BAD_SY: Final[str] = "Invalid StrictYAML structure"
 _DELIM_RE: Final[re.Pattern[str]] = re.compile(r"^---[ \t]*\r?\n?$")
 _XML_S: Final[str] = (
-    ":A-Za-z_\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff"
-    "\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\U00010000-\U000effff"
+    ":A-Za-z_\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\U00010000-\U000effff"
 )
 _XML_NAME: Final[str] = rf"[{_XML_S}][{_XML_S}\-.0-9\u00b7\u0300-\u036f\u203f-\u2040]*"
 _XML_TAG_RE: Final[re.Pattern[str]] = re.compile(
@@ -158,16 +155,16 @@ def _inspect_yaml_events(fm: str, sc: _Scrub) -> _d.EvalResult[_Flags]:
         return _d.Error(_err(sc, _C_PARSE, "Invalid YAML syntax", _sy_pos(exc, 2), _PARSE_RK))
 
 
-def _attr(o: object, k: str, default: object = None) -> object:
+def _attr(o: object, k: str, d: object = None, g: _Get = getattr, s: _Get = _gs) -> object:
     prev = sys.exception()
     try:
-        return getattr(o, k)
+        return g(o, k)
     except AttributeError as e:
-        st = getattr_static(o, k, _MISSING)
+        st = s(o, k, _MISSING)
         if type(e) is AttributeError and (st is _MISSING or isinstance(st, MemberDescriptorType)):
             c = (type(e.name) is str and e.name == k, not e.__dict__, e.__cause__ is None)
             if all((*c, e.__context__ is prev, e.obj is o)):
-                return default
+                return d
         raise
 
 
@@ -199,8 +196,12 @@ def _sy_pos(exc: BaseException, off: int = 1) -> _Pos:
     return (None, None)
 
 
+def _obj_map(v: object) -> TypeGuard[Mapping[object, object]]:
+    return isinstance(v, Mapping)
+
+
 def _raw_map(v: object) -> TypeGuard[_RawMap]:
-    return isinstance(v, dict) and all(isinstance(k, str) for k in v)
+    return _obj_map(v) and isinstance(v, dict) and all(isinstance(k, str) for k in v)
 
 
 def _run_sr(src: str, off: int, sc: _Scrub) -> _d.EvalResult[_RawMap]:
@@ -210,7 +211,7 @@ def _run_sr(src: str, off: int, sc: _Scrub) -> _d.EvalResult[_RawMap]:
         if not _raw_map(raw := _attr(load_fn(src), "data", _MISSING)):
             return Error(_err(sc, _C_PARSE, _BAD_SY, rk=_PARSE_RK))
         out = dict(raw)
-        if isinstance(meta := out.get("metadata"), Mapping):
+        if _obj_map(meta := out.get("metadata")):
             out["metadata"] = {str(k): str(v) for k, v in meta.items()}
         res: _d.EvalResult[_RawMap] = Ok(out)
     except Exception as exc:  # noqa: BLE001
@@ -243,7 +244,7 @@ def _reconcile(m: _ObjMap, af: _Flags, sc: _Scrub) -> _d.EvalResult[tuple[_RawMa
 
 
 def _str_map(v: object) -> TypeGuard[Mapping[str, str]]:
-    return isinstance(v, Mapping) and all(isinstance(x, str) for kv in v.items() for x in kv)
+    return _obj_map(v) and all(isinstance(k, str) and isinstance(x, str) for k, x in v.items())
 
 
 def _check_spec(proj: _ObjMap, skill_dir: Path, sc: _Scrub) -> _Err | None:
@@ -259,7 +260,6 @@ def _check_spec(proj: _ObjMap, skill_dir: Path, sc: _Scrub) -> _Err | None:
 
 
 def _to_fm(m: _ObjMap, fl: _Flags, body: str, d: Path, rel: _Rel) -> SkillFrontmatter:
-    raw_m = m.get("metadata")
     lic = Some(s) if isinstance(v := m.get("license"), str) and (s := v.strip()) else NOTHING
     cp = Some(s) if isinstance(v := m.get("compatibility"), str) and (s := v.strip()) else NOTHING
     return SkillFrontmatter(
@@ -268,7 +268,7 @@ def _to_fm(m: _ObjMap, fl: _Flags, body: str, d: Path, rel: _Rel) -> SkillFrontm
         license=lic,
         compatibility=cp,
         allowed_tools=tuple(str(m.get("allowed-tools", "")).split()),
-        metadata=HashTrieMap(dict(raw_m)) if _str_map(raw_m) else HashTrieMap(),
+        metadata=HashTrieMap(dict(rm)) if _str_map(rm := m.get("metadata")) else HashTrieMap(),
         disable_model_invocation=option.of_optional(fl.get("disable-model-invocation")),
         user_invocable=option.of_optional(fl.get("user-invocable")),
         body_markdown=body,
@@ -281,7 +281,7 @@ def load_and_validate_spec_tier0(
     skill_dir: Path, *, skill_rel_dir: _Rel = None, scrubber: _Scrub | None = None
 ) -> _d.EvalResult[SkillFrontmatter]:
     """Tier-0 validation delegating canonical agentskills.io rules to official `skills-ref`."""
-    sc = SecretVault() if scrubber is None else scrubber
+    sc = _r.SecretVault() if scrubber is None else scrubber
     s1 = _read_skill_markdown(skill_dir).bind(lambda raw: _split_frontmatter_lines(raw, sc))
     s2 = s1.bind(lambda fb: _inspect_yaml_events(fb[0], sc).map(lambda af: (fb[0], fb[1], af)))
     s3 = s2.bind(lambda t: _sr_parse(t[0], sc).map(lambda rm: (rm, t[1], t[2])))
@@ -292,7 +292,7 @@ def load_and_validate_spec_tier0(
             if (spec_err := _check_spec(proj, skill_dir, sc)) is not None:
                 return Error(spec_err)
     norm_name = unicodedata.normalize("NFKC", str(proj.get("name", "")).strip())
-    if not (1 <= len(norm_name) <= 64) or re.fullmatch(SKILL_ID_PATTERN, norm_name) is None:
+    if not (1 <= len(norm_name) <= 64) or re.fullmatch(_d.SKILL_ID_PATTERN, norm_name) is None:
         return Error(_err(sc, _C_ASCII, "Skill name violates local ASCII policy", rk=_ASCII_RK))
     try:
         return Ok(_to_fm(proj, host_flags, body, skill_dir, skill_rel_dir))

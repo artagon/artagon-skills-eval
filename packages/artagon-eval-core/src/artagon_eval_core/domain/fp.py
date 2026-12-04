@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, final, get_args, get_origin
+from collections.abc import Callable
+from typing import Annotated, Literal, TypeGuard, final, get_args, get_origin
 
 from expression import NOTHING, Error, Nothing, Ok, Option, Result, Some, TaggedUnion, case, tag
 from expression.collections import Block, Map
-from pydantic import GetCoreSchemaHandler
+from pydantic import GetCoreSchemaHandler, GetJsonSchemaHandler
+from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, core_schema
 
 __all__ = [
@@ -50,14 +52,28 @@ class Right[R]:
 type Either[L, R] = TaggedUnion[Left[L] | Right[R]]
 
 
+def _type_args(tp: object) -> tuple[object, ...]:
+    raw: tuple[object, ...] = get_args(tp)
+    return raw
+
+
+def _type_origin(tp: object) -> object:
+    origin: object = get_origin(tp)
+    return origin
+
+
+def _is_some(val: object) -> TypeGuard[Some[object]]:
+    return isinstance(val, Some)
+
+
 def _extract_option_inner_type(source_type: object) -> object:
     """Extract T from Expression's Option[T] (Annotated[Some[T] | Nothing, UnionSchema()])."""
     candidate = source_type
-    if get_origin(candidate) is Annotated:
-        candidate = get_args(candidate)[0]
-    for arm in get_args(candidate):
-        if get_origin(arm) is Some:
-            arm_args = get_args(arm)
+    if _type_origin(candidate) is Annotated:
+        candidate = _type_args(candidate)[0]
+    for arm in _type_args(candidate):
+        if _type_origin(arm) is Some:
+            arm_args = _type_args(arm)
             if arm_args:
                 return arm_args[0]
     msg = f"NullableOption expected Option[T], got {source_type!r}"
@@ -65,7 +81,7 @@ def _extract_option_inner_type(source_type: object) -> object:
 
 
 def _unwrap_python_option(val: object) -> object:
-    if isinstance(val, Some):
+    if _is_some(val):
         return val.value
     if isinstance(val, Nothing):
         return None
@@ -75,17 +91,28 @@ def _unwrap_python_option(val: object) -> object:
 def _from_wire_option(val: object) -> Option[object]:
     if val is None or isinstance(val, Nothing):
         return NOTHING
-    if isinstance(val, Some):
+    if _is_some(val):
         return val
     return Some(val)
 
 
-def _to_wire_option(opt: Option[object]) -> object:
+def _serialize_option(
+    opt: Option[object],
+    handler: Callable[[object], object],
+) -> object:
     match opt:
         case Some(inner):
-            return inner
+            return handler(inner)
         case _:
             return None
+
+
+def _is_json_or_python(schema: CoreSchema) -> TypeGuard[core_schema.JsonOrPythonSchema]:
+    return bool(schema["type"] == "json-or-python")
+
+
+def _is_union_schema(schema: CoreSchema) -> TypeGuard[core_schema.UnionSchema]:
+    return bool(schema["type"] == "union")
 
 
 class _NullableOptionAnnotation:
@@ -101,21 +128,35 @@ class _NullableOptionAnnotation:
         inner_schema = handler.generate_schema(inner_type)
         wire_union = core_schema.union_schema([inner_schema, core_schema.none_schema()])
 
-        python_unwrapped = core_schema.no_info_before_validator_function(
-            _unwrap_python_option,
-            wire_union,
+        json_direct = core_schema.no_info_after_validator_function(_from_wire_option, wire_union)
+        python_schema = core_schema.no_info_after_validator_function(
+            _from_wire_option,
+            core_schema.no_info_before_validator_function(_unwrap_python_option, wire_union),
         )
+        json_schema = core_schema.union_schema([json_direct, python_schema])
         return core_schema.json_or_python_schema(
-            json_schema=core_schema.no_info_after_validator_function(_from_wire_option, wire_union),
-            python_schema=core_schema.no_info_after_validator_function(
-                _from_wire_option,
-                python_unwrapped,
-            ),
-            serialization=core_schema.plain_serializer_function_ser_schema(
-                _to_wire_option,
-                when_used="json",
+            json_schema=json_schema,
+            python_schema=python_schema,
+            serialization=core_schema.wrap_serializer_function_ser_schema(
+                _serialize_option,
+                schema=wire_union,
+                when_used="unless-none",
             ),
         )
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls,
+        schema: CoreSchema,
+        handler: GetJsonSchemaHandler,
+    ) -> JsonSchemaValue:
+        if _is_json_or_python(schema):
+            inner = schema["json_schema"]
+            if _is_union_schema(inner) and inner["choices"]:
+                first = inner["choices"][0]
+                if not isinstance(first, tuple):
+                    return handler(first)
+        return handler(schema)
 
 
 type NullableOption[T] = Annotated[Option[T], _NullableOptionAnnotation]

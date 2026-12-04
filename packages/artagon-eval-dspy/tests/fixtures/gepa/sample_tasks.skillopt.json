@@ -1,0 +1,35 @@
+{
+  "format": "skillopt-tasks/v1",
+  "skill_name": "sample-skill",
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "task_id": "sample-skill-01",
+      "split": "train",
+      "task_family": "format-ready",
+      "prompt": "Return status=ready for check A.",
+      "expected_output": "status=ready",
+      "expectations": ["Includes status=ready"],
+      "files": []
+    },
+    {
+      "task_id": "sample-skill-02",
+      "split": "val",
+      "task_family": "format-summary",
+      "prompt": "Summarize readiness for check B.",
+      "expected_output": "summary=clean",
+      "expectations": ["Includes summary=clean"],
+      "files": []
+    },
+    {
+      "task_id": "sample-skill-03",
+      "split": "test",
+      "task_family": "format-holdout",
+      "critical": true,
+      "prompt": "Verify holdout check C without mutations.",
+      "expected_output": "mutations=none",
+      "expectations": ["Includes mutations=none"],
+      "files": []
+    }
+  ]
+}

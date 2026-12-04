@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import importlib.metadata
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated, Final, Literal, Protocol, TypeGuard, runtime_checkable
 
 import pluggy
-from expression import NOTHING, Error, Ok
+from expression import NOTHING
 from pydantic import Field
 
-from artagon_eval_core.domain.errors import AdapterUnavailableError, EvalResult
+from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.domain.fp import NullableOption
 from artagon_eval_core.domain.primitives import (
     CampaignId,
@@ -33,12 +31,15 @@ from artagon_eval_core.domain.primitives import (
     SkillId,
     TaskSplit,
     UnitFloat,
-    static_redacted_literal,
 )
 from artagon_eval_core.domain.types import (
     FrozenModel,
     PersistentMap,
     empty_persistent_map,
+)
+from artagon_eval_core.plugins.loader import (
+    list_installed_adapters as list_installed_adapters,
+    load_adapter as load_adapter,
 )
 from artagon_eval_core.ports.effects import (
     ClockPort,
@@ -227,7 +228,7 @@ class TelemetryExportReceipt(FrozenModel):
 class OfflineScoringRequest(FrozenModel):
     """Offline verdict scoring (zero LLM calls; predict_fn is structurally absent)."""
 
-    sink_name: Literal["phoenix", "mlflow", "pydantic-evals"]
+    sink_name: Literal["phoenix", "mlflow", "pydantic-evals", "waza-outcome"]
     traces: tuple[TrialTraceSummary, ...]
     scorer_ids: tuple[SafeId, ...] = Field(min_length=1)
     hmac_key_id: HmacKeyId
@@ -260,11 +261,6 @@ class TelemetrySinkAdapter(Protocol):
     ) -> EvalResult[OfflineScoringReceipt]: ...
 
 
-def list_installed_adapters(group: str) -> tuple[str, ...]:
-    """Inspect importlib.metadata without importing any heavy adapter package."""
-    return tuple(sorted(ep.name for ep in importlib.metadata.entry_points(group=group)))
-
-
 def is_optimizer_adapter(obj: object) -> TypeGuard[OptimizerAdapter]:
     return isinstance(obj, OptimizerAdapter)
 
@@ -275,54 +271,3 @@ def is_benchmark_adapter(obj: object) -> TypeGuard[BenchmarkAdapter]:
 
 def is_telemetry_sink_adapter(obj: object) -> TypeGuard[TelemetrySinkAdapter]:
     return isinstance(obj, TelemetrySinkAdapter)
-
-
-def load_adapter[A](
-    group: str,
-    name: NonEmptyStr,
-    *,
-    install_extra: NonEmptyStr,
-    protocol_guard: Callable[[object], TypeGuard[A]],
-) -> EvalResult[A]:
-    """Lazily load a single requested Pluggy adapter, returning exit 69 if absent or invalid."""
-    eps = [ep for ep in importlib.metadata.entry_points(group=group) if ep.name == name]
-    if not eps:
-        return Error(
-            AdapterUnavailableError(
-                reason_code="optional_dependency_missing",
-                message=static_redacted_literal("Requested evaluation adapter is not installed"),
-                adapter_name=name,
-                install_extra=install_extra,
-            )
-        )
-    try:
-        plugin_factory: object = eps[0].load()
-    except ImportError:
-        return Error(
-            AdapterUnavailableError(
-                reason_code="optional_dependency_missing",
-                message=static_redacted_literal("Adapter optional dependency import failed"),
-                adapter_name=name,
-                install_extra=install_extra,
-            )
-        )
-    if not callable(plugin_factory):
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_factory_invalid",
-                message=static_redacted_literal("Adapter entry point is not callable"),
-                adapter_name=name,
-                install_extra=install_extra,
-            )
-        )
-    instance: object = plugin_factory()
-    if not protocol_guard(instance):
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_contract_mismatch",
-                message=static_redacted_literal("Loaded adapter does not match expected protocol"),
-                adapter_name=name,
-                install_extra=install_extra,
-            )
-        )
-    return Ok(instance)

@@ -1,0 +1,13 @@
+{
+  "schema": "artagon/skill-eval-rubric/v1",
+  "version": "execution-v1",
+  "tier": "execution",
+  "execution_note": "This is an execution evaluation inside an isolated 0700 trial workspace. Grade outcomes solely from deterministic workspace verifiers, Stage-1b trajectory/output assertions, and redacted assistant final output. Never execute untrusted suite code without explicit operator opt-in.",
+  "rules": [
+    "Evaluate bounded workspace execution using deterministic file, diff, schema, trajectory, and redacted final-output assertions rather than self-reported prose claims.",
+    "Confine all case fixture files strictly to relative paths inside the skill eval directory without parent traversal, backslashes, trailing slashes, absolute paths, or symlinks.",
+    "Verify skill invocation and tool-call bounds from fused native/hook/OTLP trace layers rather than assistant narrative.",
+    "Scrub all secrets from verifier stdout/stderr and final output before Stage-1b assertions, Stage-2 blind judging, or outcome export.",
+    "PASS only when Stage-1a verifiers, Stage-1b trace assertions, and any vendor-disjoint Stage-2 rubric expectations all succeed independently."
+  ]
+}

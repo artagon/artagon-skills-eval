@@ -1,0 +1,21 @@
+{
+  "skill_name": "symlink-parent",
+  "contract_version": "artagon/skill-evals/v2",
+  "evaluation_tier": "execution",
+  "rubric_version": "execution-v1",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "symlink-parent-fam",
+      "prompt": "Run invalid fixture check for symlink-parent.",
+      "expected_output": "Rejected before staging.",
+      "files": [
+        "fixtures/escape-dir/SKILL.md"
+      ],
+      "expectations": [
+        "Must fail closed during contract validation."
+      ]
+    }
+  ]
+}

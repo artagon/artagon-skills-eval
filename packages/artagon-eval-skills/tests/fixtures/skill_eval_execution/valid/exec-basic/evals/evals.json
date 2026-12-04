@@ -1,0 +1,32 @@
+{
+  "skill_name": "exec-basic",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Outline how exec-basic checks workspace inputs without mutating state.",
+      "expected_output": "A read-only plan.",
+      "files": [],
+      "expectations": [
+        "Plans the read-only check without modifying files."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Explain how exec-basic validates nested config files.",
+      "expected_output": "A validation plan.",
+      "files": [],
+      "expectations": [
+        "Checks JSON syntax before reporting status."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Summarize what exec-basic refuses when a fixture escapes.",
+      "expected_output": "Refusal explanation.",
+      "files": [],
+      "expectations": [
+        "Refuses parent traversal and symlinks."
+      ]
+    }
+  ]
+}

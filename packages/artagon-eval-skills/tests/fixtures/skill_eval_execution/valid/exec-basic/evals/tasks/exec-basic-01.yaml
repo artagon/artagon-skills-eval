@@ -1,0 +1,15 @@
+id: "exec-basic-01"
+name: "exec-basic execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for exec-basic."
+  files:
+    - path: "fixtures/sample.txt"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "exec-basic"
+      mode: "any_order"
+      allow_extra: true

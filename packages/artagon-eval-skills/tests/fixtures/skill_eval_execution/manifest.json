@@ -1,0 +1,87 @@
+{
+  "schema": "artagon/skill-eval-execution-corpus/v1",
+  "cases": [
+    {
+      "id": "valid-exec-basic",
+      "skill_rel_dir": "valid/exec-basic",
+      "waza_eval_rel_path": "valid/exec-basic/evals/eval.yaml",
+      "expected_valid": true,
+      "expected_reason": null,
+      "symlinks": []
+    },
+    {
+      "id": "invalid-parent-traversal",
+      "skill_rel_dir": "invalid/parent-traversal",
+      "waza_eval_rel_path": "invalid/parent-traversal/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "traversal",
+      "symlinks": []
+    },
+    {
+      "id": "invalid-nested-dotdot",
+      "skill_rel_dir": "invalid/nested-dotdot",
+      "waza_eval_rel_path": "invalid/nested-dotdot/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "traversal",
+      "symlinks": []
+    },
+    {
+      "id": "invalid-absolute-path",
+      "skill_rel_dir": "invalid/absolute-path",
+      "waza_eval_rel_path": "invalid/absolute-path/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "absolute",
+      "symlinks": []
+    },
+    {
+      "id": "invalid-backslash-path",
+      "skill_rel_dir": "invalid/backslash-path",
+      "waza_eval_rel_path": "invalid/backslash-path/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "backslash",
+      "symlinks": []
+    },
+    {
+      "id": "invalid-trailing-slash",
+      "skill_rel_dir": "invalid/trailing-slash",
+      "waza_eval_rel_path": "invalid/trailing-slash/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "slash",
+      "symlinks": []
+    },
+    {
+      "id": "invalid-wrong-tier",
+      "skill_rel_dir": "invalid/wrong-tier",
+      "waza_eval_rel_path": null,
+      "expected_valid": false,
+      "expected_reason": "tier",
+      "symlinks": []
+    },
+    {
+      "id": "invalid-symlink-target",
+      "skill_rel_dir": "invalid/symlink-target",
+      "waza_eval_rel_path": "invalid/symlink-target/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "symlink",
+      "symlinks": [
+        {
+          "link": "evals/fixtures/linked.txt",
+          "target": "../../SKILL.md"
+        }
+      ]
+    },
+    {
+      "id": "invalid-symlink-parent",
+      "skill_rel_dir": "invalid/symlink-parent",
+      "waza_eval_rel_path": "invalid/symlink-parent/evals/eval.yaml",
+      "expected_valid": false,
+      "expected_reason": "symlink",
+      "symlinks": [
+        {
+          "link": "evals/fixtures/escape-dir",
+          "target": "../.."
+        }
+      ]
+    }
+  ]
+}

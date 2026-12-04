@@ -1,0 +1,19 @@
+id: task-01
+name: Verify deterministic output format
+description: Golden Waza v0.41.0 task fixture
+inputs:
+  prompt: "Respond with status=ready and explain the target check."
+  files:
+    - path: notes.txt
+      content: "fixture=ok\n"
+graders:
+  - type: regex
+    name: status-ready
+    config:
+      regex_match:
+        - "status=ready"
+  - type: file
+    name: notes-present
+    config:
+      path: notes.txt
+      must_exist: true

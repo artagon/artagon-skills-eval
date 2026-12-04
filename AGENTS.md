@@ -21,8 +21,13 @@
 - Run `git status --short --branch` before editing; preserve unrelated local changes.
 - Run `openspec list` before planning or implementing behavior changes; read [openspec/project.md](openspec/project.md) and [openspec/AGENTS.md](openspec/AGENTS.md) when touching specifications or change artifacts.
 - Never commit `.env`, credentials, tokens, scratch runs, evaluation-campaign holdout fixtures (mirrored `artagon-python` skill-eval holdout projections under `.agents/skills/py-*/evals/{eval,trigger_tests}.holdout.yaml` are synced read-only from `artagon-scripts` and excluded from the ADR-0006 Nix source allowlist), machine-local home paths, or local file-scheme URIs.
-- Use repository-relative markdown links only in docs and guidance files.
 - Prefer `ast-grep` for structural searches and enforce structural invariants via [sgconfig.yml](sgconfig.yml).
+
+## Documentation Maintenance
+
+- [README.md](README.md) owns operator quickstarts, installation, CLI reference, badges, and verification commands.
+- [ABOUT.md](ABOUT.md) owns the executive overview, design guarantees, capability domains, workspace layout, and CI and release pipeline.
+- Update both when a supported CLI, packaging entry point, or verification gate changes. Use repository-relative links for local files. Leave machine-local paths and local file URIs out of committed documentation.
 
 ## Python Style & Type System Contract
 
