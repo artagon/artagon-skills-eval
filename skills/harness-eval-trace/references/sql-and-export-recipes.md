@@ -71,16 +71,16 @@ ORDER BY misses DESC
 
 ## 5. Export redacted OpenTelemetry data
 
-Write a local OTLP JSON file. The hashing option also covers campaigns containing test or unsplit trials.
+Write a local OTLP JSON file. Campaigns containing test or unsplit trials require `--hash-holdout-payloads` together with `--hmac-key-file` pointing to a `0600` private HMAC key file.
 
 ```sh
-harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --out spans.json
+harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --hmac-key-file HMAC_KEY_FILE --out spans.json
 ```
 
 To send spans to an authorized local collector that accepts OTLP/HTTP JSON, specify its endpoint as the destination. Inspect the export receipt before reporting delivery.
 
 ```sh
-harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --endpoint http://127.0.0.1:4318/v1/traces
+harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --hmac-key-file HMAC_KEY_FILE --endpoint http://127.0.0.1:4318/v1/traces
 ```
 
 ## 6. Inspect Lifecycle, Compaction, Permission, and Subagent Hook Events

@@ -17,6 +17,7 @@ from artagon_eval_core.domain.primitives import CampaignId, HmacKeyId, static_re
 from artagon_eval_core.domain.trace_models import FourLayerTrialTrace, HookEventRecord, TrialRecord
 from artagon_eval_core.ports.custody import FakeHmacCustodyPort
 from artagon_eval_core.runtime.redact import SecretVault
+from artagon_eval_core.store.holdout_hash import ExportRefused, ExportText
 from artagon_eval_core.store.otlp_export import encode_otlp, export_otlp
 
 
@@ -274,6 +275,13 @@ def test_partial_custody_configuration_fails_closed(
 
     assert result.is_error()
     assert result.error.reason_code == "unsafe_trace_export"
+
+
+def test_export_text_refuses_unkeyed_holdout_digest_directly() -> None:
+    with pytest.raises(ExportRefused) as exc_info:
+        _ = ExportText(SecretVault(), True, None, None).render("yes")
+
+    assert exc_info.value.error.reason_code == "unsafe_trace_export"
 
 
 @contextmanager
