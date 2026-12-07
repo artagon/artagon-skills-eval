@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.2.0] - 2026-12-02
 
-Introduces the standalone evaluation workspace, optional adapters, portable skill packaging, and GitHub verification and release pipelines. [OpenSpec proposal](openspec/changes/implement-eval-workspace-phases-1-5/proposal.md)
+Introduces the standalone evaluation workspace, optional adapters, portable skill packaging, and GitHub verification and release pipelines. [OpenSpec specs](openspec/specs/) · [Archived proposal](openspec/changes/archive/2026-12-06-implement-eval-workspace-phases-1-5/proposal.md)
 
 ### Added
 
