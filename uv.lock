@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -125,7 +125,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.1.0" },
     { name = "detect-secrets", specifier = ">=1.5.0" },
     { name = "duckdb", specifier = ">=1.2.0" },
-    { name = "expression", extras = ["pydantic"], specifier = ">=6.0.1,<7" },
+    { name = "expression", extras = ["pydantic"], specifier = ">=6.0.1,<8" },
     { name = "jinja2", specifier = ">=3.1.4" },
     { name = "jmespath", specifier = ">=1.0.1" },
     { name = "jsonschema", specifier = ">=4.23.0" },
@@ -529,7 +529,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "(python_full_version < '3.15' and implementation_name != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy')" },
+    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -1075,14 +1075,14 @@ wheels = [
 
 [[package]]
 name = "expression"
-version = "6.0.1"
+version = "7.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/61/f0/87887a762d6715ec9bb29a72862b06bdaf61fa4557ccf202bc4560a9cf3e/expression-6.0.1.tar.gz", hash = "sha256:8916493f6e6392a413f13096af2099ec43f8e433022f19862788f61b708b1435", size = 224284, upload-time = "2026-11-12T18:28:54.94Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9d/6e/aff645c4123d7a0659653bd1a90e7250bbb9d575b7a1607284ebcd3cda33/expression-7.0.0.tar.gz", hash = "sha256:5c0876e786a87d79af6aebf8409f52c1f74b3821acedfd64f2329e623b621e02", size = 239711, upload-time = "2026-12-03T22:54:49.773Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/bc/8ac4520a23c9dde77ad6d8aceb5b390d52752da3d824dda35d99359476c4/expression-6.0.1-py3-none-any.whl", hash = "sha256:65b68f6363fc8a1c5e33d260ad9c2cb9526d098fa53684df554e301cc7860502", size = 87471, upload-time = "2026-11-12T18:28:53.739Z" },
+    { url = "https://files.pythonhosted.org/packages/01/32/cb21e3c6330b55f2ced893105d0cbb11925d3c6b87a1839168b5c2d35650/expression-7.0.0-py3-none-any.whl", hash = "sha256:9b270a7585840a8cff43a707758b9f3c39d794384a45a35e18b417515e30ff79", size = 93998, upload-time = "2026-12-03T22:54:48.714Z" },
 ]
 
 [package.optional-dependencies]
@@ -1688,7 +1688,7 @@ name = "librt"
 version = "0.17.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mypy-extensions", marker = "python_full_version < '3.15' or platform_python_implementation != 'PyPy'" },
+    { name = "mypy-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/ed/82/9b31a8cd0fe33fde43132f43d2dab766976afc0d3d0763ea6082c4385b22/librt-0.17.0.tar.gz", hash = "sha256:fd18d1f708f78577556a7d76505048b9e3ad6ff61b8d9c91616a5a3f1e6c770b", size = 240190, upload-time = "2026-11-19T14:10:49.327Z" }
 wheels = [
