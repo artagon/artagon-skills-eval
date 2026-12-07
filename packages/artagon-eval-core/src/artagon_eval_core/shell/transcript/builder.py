@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 
 from expression import NOTHING, Some
 
@@ -11,6 +13,7 @@ from artagon_eval_core.domain.primitives import MODEL_SENTINELS, HarnessName
 from artagon_eval_core.domain.trace_models import ToolCallStatus
 from artagon_eval_core.ports.effects import SecretScrubberPort
 from artagon_eval_core.shell.transcript.common import (
+    RECORD_FAULTS,
     DecodedToolCall,
     DecodedTranscript,
     DecodedUsage,
@@ -19,7 +22,7 @@ from artagon_eval_core.shell.transcript.common import (
     get_str,
     is_object,
     is_sequence,
-    sequence_results,
+    keep_valid,
     sum_usage,
     to_json_value,
 )
@@ -91,25 +94,36 @@ class TranscriptAccumulator:
             call.status = status
             call.result_text = text
 
+    def absorb[T](self, handle: Callable[[], T], fallback: T) -> T:
+        """Count one event and apply its handler; an event that raises is skipped, not fatal."""
+        self.event_count += 1
+        try:
+            return handle()
+        except RECORD_FAULTS:
+            self.skipped_lines += 1
+            return fallback
+
     def build(self, scrubber: SecretScrubberPort) -> EvalResult[DecodedTranscript]:
-        """Redact every free-text and JSON field before constructing frozen records."""
-        calls = sequence_results(_build_call(raw, scrubber) for raw in self._calls)
-        return calls.bind(
-            lambda built: build_model(
-                DecodedTranscript,
-                {
-                    "harness": self.harness,
-                    "source_format": self.source_format,
-                    "observed_model": Some(self.model) if self.model else NOTHING,
-                    "tool_calls": built,
-                    "usage": sum_usage(self._usage),
-                    "final_output_text": (
-                        Some(scrubber.scrub(self.final_text)) if self.final_text else NOTHING
-                    ),
-                    "event_count": self.event_count,
-                    "skipped_lines": self.skipped_lines,
-                },
-            )
+        """Redact every free-text and JSON field before constructing frozen records.
+
+        Degrades per record: a tool call that fails validation is dropped and counted in
+        `skipped_lines`, and a model name that fails validation is reported as absent.
+        """
+        built = keep_valid(partial(_build_call, scrubber=scrubber), self._calls, "transcript")
+        fields: dict[str, object] = {
+            "harness": self.harness,
+            "source_format": self.source_format,
+            "observed_model": Some(self.model) if self.model else NOTHING,
+            "tool_calls": built,
+            "usage": sum_usage(self._usage),
+            "final_output_text": (
+                Some(scrubber.scrub(self.final_text)) if self.final_text else NOTHING
+            ),
+            "event_count": self.event_count,
+            "skipped_lines": self.skipped_lines + len(self._calls) - len(built),
+        }
+        return build_model(DecodedTranscript, fields).or_else_with(
+            lambda _: build_model(DecodedTranscript, {**fields, "observed_model": NOTHING})
         )
 
 

@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          radon_out="$(uv run --frozen radon cc -n C packages/*/src)"
+          radon_out="$(uv run --frozen radon cc -n C src packages/*/src)"
           if [[ -n "$radon_out" ]]; then
             printf 'Functions exceeding CC <= 10 (grade C or worse):\n%s\n' "$radon_out" >&2
             exit 1
@@ -89,7 +89,7 @@ jobs:
           uv run --frozen python - <<'PY'
           from pathlib import Path
 
-          sources = sorted(Path("packages").glob("*/src/**/*.py"))
+          sources = sorted([*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")])
           if not sources:
               raise SystemExit("No package source files found")
           lengths = [(path, len(path.read_text(encoding="utf-8").splitlines())) for path in sources]
@@ -116,6 +116,7 @@ jobs:
         run: uv run --frozen pytest --cov --fail-on-skip -q
 
       - name: Verify launchers on Python 3.9
+        if: matrix.python == '3.12'
         shell: bash
         run: |
           set -euo pipefail
@@ -182,6 +183,10 @@ jobs:
             package: observability
           - extra: mlflow
             package: observability
+          - extra: mlflow-skinny
+            package: observability
+          - extra: all-adapters
+            package: observability
     steps:
       - name: Harden Runner (egress audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -216,20 +221,44 @@ jobs:
           # The locked dev group supplies test tools and all six adapter roots.
           # Exclude the other five roots while retaining the selected extra.
           excluded=()
-          for adapter in waza skillspec dspy skillopt evoskill observability; do
-            if [[ "$adapter" != "$ADAPTER_PACKAGE" ]]; then
-              excluded+=(--no-install-package "artagon-eval-$adapter")
-            fi
-          done
+          if [[ "$ADAPTER_EXTRA" != "all-adapters" ]]; then
+            for adapter in waza skillspec dspy skillopt evoskill observability; do
+              if [[ "$adapter" != "$ADAPTER_PACKAGE" ]]; then
+                excluded+=(--no-install-package "artagon-eval-$adapter")
+              fi
+            done
+          fi
           uv sync --frozen --group dev --extra "$ADAPTER_EXTRA" "${excluded[@]}"
           uv run --frozen --no-sync python - <<'PY'
           import os
-          from importlib.metadata import distributions
+          from importlib.metadata import distribution, distributions
+          from importlib.util import find_spec
 
           actual = {dist.metadata["Name"] for dist in distributions() if dist.metadata["Name"].startswith("artagon-eval-")}
-          expected = {"artagon-eval-core", "artagon-eval-skills", f"artagon-eval-{os.environ['ADAPTER_PACKAGE']}"}
+          extra = os.environ["ADAPTER_EXTRA"]
+          if extra == "all-adapters":
+              expected = {"artagon-eval-core", "artagon-eval-skills", "artagon-eval-waza", "artagon-eval-skillspec", "artagon-eval-dspy", "artagon-eval-skillopt", "artagon-eval-evoskill", "artagon-eval-observability"}
+          else:
+              expected = {"artagon-eval-core", "artagon-eval-skills", f"artagon-eval-{os.environ['ADAPTER_PACKAGE']}"}
           if actual != expected:
               raise SystemExit(f"Expected {sorted(expected)}, found {sorted(actual)}")
+          if extra in {"dspy", "all-adapters"}:
+              import dspy
+              import gepa
+          if extra in {"skillopt", "all-adapters"}:
+              assert distribution("skillopt").version == "0.2.0"
+              assert find_spec("skillopt_sleep") is not None
+          if extra in {"evoskill", "all-adapters"}:
+              assert distribution("evoskill").version == "2.0.0"
+              from artagon_eval_evoskill.loader import scoped_evoskill_loader
+              with scoped_evoskill_loader() as loaded:
+                  assert loaded.is_ok(), loaded
+          if extra in {"phoenix", "all-adapters"}:
+              import openinference.semconv.trace
+              import phoenix.client
+              import phoenix.otel
+          if extra in {"mlflow", "mlflow-skinny", "all-adapters"}:
+              import mlflow
           PY
           # Import Linter checks all six source trees. Expose the uninstalled
           # trees to this static check only, so all canonical contracts apply.
@@ -241,6 +270,10 @@ jobs:
           uv run --frozen --no-sync pytest tests/conftest.py \
             "packages/artagon-eval-$ADAPTER_PACKAGE/tests" \
             tests/packaging/test_license_guard.py --fail-on-skip -q
+          if [[ "$ADAPTER_EXTRA" == "skillopt" || "$ADAPTER_EXTRA" == "all-adapters" ]]; then
+            uv run --frozen --no-sync skillopt-runner status
+            uv run --frozen --no-sync skillopt-runner dry-run
+          fi
 
   ast-grep:
     name: ast-grep structural lint and rule tests
@@ -301,7 +334,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22.14.0"
+          node-version: "22.20.0"
           cache: "npm"
           cache-dependency-path: ".github/ci/openspec/package-lock.json"
 
@@ -422,11 +455,13 @@ jobs:
           determinate: false
           diagnostic-endpoint: ""
 
-      - name: Parse flake.nix, check metadata, and build both outputs
+      - name: Parse flake.nix, check metadata, and build Nix outputs
         shell: bash
         run: |
           set -euo pipefail
           nix-instantiate --parse flake.nix >/dev/null
           nix flake metadata --no-write-lock-file --no-update-lock-file
           nix build .#checks.x86_64-linux.offline --no-link --no-write-lock-file
+          nix build .#packages.x86_64-linux.default --no-link --no-write-lock-file
           nix build .#packages.x86_64-linux.skillopt --no-link --no-write-lock-file
+          nix build .#packages.x86_64-linux.skillopt-runner --no-link --no-write-lock-file

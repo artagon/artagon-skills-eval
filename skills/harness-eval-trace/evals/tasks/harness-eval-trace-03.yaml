@@ -86,7 +86,7 @@ graders:
       PASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite.
       Judge each response independently; do not reward length.
 
-      Expectation: Include --hash-holdout-payloads for test or unsplit traces.
+      Expectation: Include --hash-holdout-payloads and --hmac-key-file for test or unsplit traces.
 
 
       Call set_waza_grade_pass when the response meets the expectation. Otherwise call set_waza_grade_fail

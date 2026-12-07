@@ -14,11 +14,14 @@ from artagon_eval_core.shims.scrub import (
     unique_scrubbed_key,
 )
 from artagon_eval_core.shims.wire import (
-    HAVE_MSGSPEC,
     HotPathShimDescriptor,
     decode_descriptor_bytes,
     encode_json_bytes,
 )
+
+TYPE_CHECKING = False  # ADR-0012: keep `typing` off the cold-import path
+if TYPE_CHECKING:
+    from artagon_eval_core.shims.wire import HAVE_MSGSPEC
 
 HOOK_SINK_MODULE = "artagon_eval_core.shims.hook_sink"
 TRAMPOLINE_MODULE = "artagon_eval_core.shims.trampoline"
@@ -40,3 +43,12 @@ __all__ = [
     "is_sensitive_field_name",
     "unique_scrubbed_key",
 ]
+
+
+def __getattr__(name: str) -> bool:
+    """PEP 562: `-P -s -m ...shims.hook_sink` must not probe for msgspec at import."""
+    if name == "HAVE_MSGSPEC":
+        from artagon_eval_core.shims import wire
+
+        return wire.HAVE_MSGSPEC
+    raise AttributeError(name)

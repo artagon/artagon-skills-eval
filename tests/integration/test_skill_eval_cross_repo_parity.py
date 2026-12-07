@@ -19,6 +19,10 @@ from artagon_eval_skills.workflows.application import WorkflowServices
 
 class _ExternalReceipt(FrozenModel):
     checked: int
+    ok: bool = True
+
+
+_EVAL_YAML = "version: 2\ntasks:\n  - tasks/smoke-01.yaml\n"
 
 
 def _fixture(root: Path) -> dict[str, bytes]:
@@ -29,7 +33,7 @@ def _fixture(root: Path) -> dict[str, bytes]:
             f"---\nname: {skill}\ndescription: Evaluate {skill}.\n---\n\n# {skill}\n"
         )
         _ = (target / "evals" / "results.json").write_text('{"score": 0.5}\n')
-        _ = (target / "evals" / "eval.yaml").write_text("version: 2\n")
+        _ = (target / "evals" / "eval.yaml").write_text(_EVAL_YAML)
     return {
         path.relative_to(root).as_posix(): path.read_bytes()
         for path in root.rglob("*")
@@ -45,7 +49,7 @@ def test_external_lint_generate_check_and_validate_hooks(tmp_path: Path) -> None
         assert root == tmp_path
         assert check
         matches = sorted(root.glob("plugins/*/skills/*/evals/eval.yaml"))
-        assert all(item.read_text() == "version: 2\n" for item in matches)
+        assert all(item.read_text() == _EVAL_YAML for item in matches)
         return Ok(_ExternalReceipt(checked=len(matches)))
 
     def validate(

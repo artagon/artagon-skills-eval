@@ -6,7 +6,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal, TextIO
+from typing import Annotated, Literal, NoReturn, TextIO
 
 import structlog
 import typer
@@ -23,10 +23,10 @@ from artagon_eval_core.cli.services import (
     RepoRoot,
     configure_runtime_context,
 )
-from artagon_eval_core.cli.wiring import build_live_services
 from artagon_eval_core.domain.errors import (
     ErrEnvelope,
     EvalResult,
+    MutationScope,
     NormativeExitCode,
     OkEnvelope,
     map_error_to_exit_code,
@@ -71,25 +71,44 @@ def emit_cli_result[T: FrozenModel](
     logger: structlog.typing.FilteringBoundLogger,
     output_format: Literal["json", "text"] = "json",
     stdout: TextIO | None = None,
+    mutations: MutationScope = "none",
 ) -> int:
     """Emit canonical Envelope[T] on stdout and mandatory redacted structlog on stderr."""
     out = sys.stdout if stdout is None else stdout
     match result:
         case Ok(data):
-            envelope = OkEnvelope(command=command, data=data)
+            envelope = OkEnvelope(command=command, mutations=mutations, data=data)
             _ = out.write(envelope.model_dump_json(indent=2) + "\n")
             return int(NormativeExitCode.OK)
         case Error(err):
             log_eval_error(logger, command, err)
             if output_format == "json":
-                err_env = ErrEnvelope.from_eval_error(command, err)
+                err_env = ErrEnvelope.from_eval_error(command, err, mutations=mutations)
                 _ = out.write(err_env.model_dump_json(indent=2) + "\n")
             return int(map_error_to_exit_code(err))
+
+
+def complete_cli[T: FrozenModel](
+    runtime: CliRuntimeContext,
+    command: SafeId,
+    result: EvalResult[T],
+    mutations: MutationScope,
+) -> NoReturn:
+    """Emit `result` with the mutation scope that the command really had, then exit."""
+    code = emit_cli_result(
+        command,
+        result,
+        logger=runtime.app.logger,
+        output_format=runtime.app.output_format,
+        mutations=mutations,
+    )
+    raise typer.Exit(code)
 
 
 app = typer.Typer(
     name="harness-eval",
     help="Multi-CLI harness evaluation platform (functional core + lazy Pluggy adapters).",
+    add_completion=False,
     no_args_is_help=True,
 )
 
@@ -150,6 +169,9 @@ def _init_context(
             operator_cache=operator_cache,
         )
         return
+    # Deferred: `--help` and a parse error must not pay for the shell, store, and plugin graph.
+    from artagon_eval_core.cli.wiring import build_live_services
+
     vault = SecretVault()
     ctx.obj = AppContext(
         output_format=output,

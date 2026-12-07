@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 
 from expression import Error
 
-from artagon_eval_core.domain.errors import EvalResult
+from artagon_eval_core.domain.errors import EvalResult, SchemaUsageError
+from artagon_eval_core.domain.primitives import static_redacted_literal
 from artagon_eval_core.plugins.contracts import (
     AdapterRuntimeDeps,
     OfflineScoringReceipt,
@@ -15,7 +17,6 @@ from artagon_eval_core.plugins.contracts import (
     TelemetryExportRequest,
     sink_hookimpl,
 )
-from artagon_eval_observability import mlflow_sink, offline_scorer, phoenix_sink
 from artagon_eval_observability._export import invalid_sink
 
 
@@ -34,8 +35,25 @@ class ObservabilitySinkAdapter:
             return Error(invalid_sink())
         match self.name:
             case "phoenix":
+                try:
+                    spec = find_spec("phoenix")
+                except (ImportError, ValueError):
+                    spec = None
+                if spec is not None and spec.origin is not None:
+                    return Error(
+                        SchemaUsageError(
+                            reason_code="phoenix_namespace_conflict",
+                            message=static_redacted_literal(
+                                "Phoenix must remain an implicit namespace"
+                            ),
+                        )
+                    )
+                from artagon_eval_observability import phoenix_sink
+
                 return phoenix_sink.export_traces(request, deps)
             case "mlflow":
+                from artagon_eval_observability import mlflow_sink
+
                 return mlflow_sink.export_traces(request, deps)
             case _:
                 return Error(invalid_sink())
@@ -48,6 +66,8 @@ class ObservabilitySinkAdapter:
     ) -> EvalResult[OfflineScoringReceipt]:
         if request.sink_name != self.name:
             return Error(invalid_sink())
+        from artagon_eval_observability import offline_scorer
+
         return offline_scorer.score_offline(request, deps)
 
 

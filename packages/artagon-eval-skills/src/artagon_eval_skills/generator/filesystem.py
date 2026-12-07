@@ -13,6 +13,7 @@ from typing import Final
 
 _DIR: Final = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _READ: Final = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+_MAX_READ_BYTES: Final = 4 * 1024 * 1024
 
 
 class UnsafePathError(ValueError):
@@ -54,7 +55,11 @@ def _read(parent: int, name: str) -> bytes:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             msg = "Expected a regular file"
             raise UnsafePathError(msg)
-        return stream.read()
+        data = stream.read(_MAX_READ_BYTES + 1)
+    if len(data) > _MAX_READ_BYTES:
+        msg = "Input exceeds the maximum size"
+        raise UnsafePathError(msg)
+    return data
 
 
 def _missing_or_read(parent: int, name: str) -> bytes | None:
@@ -144,7 +149,7 @@ class ConfinedTree:
 
 @contextmanager
 def open_tree(root: Path) -> Generator[ConfinedTree, None, None]:
-    root = root.absolute()
+    root = root.resolve(strict=True)
     try:
         with ExitStack() as stack:
             anchor = os.open(root.anchor, _DIR)

@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import stat
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import urllib.error
@@ -23,7 +26,7 @@ from hypothesis import given, strategies as st
 from rpds import HashTrieMap
 
 from artagon_eval_core.domain.auth import SubscriptionAuth
-from artagon_eval_core.domain.errors import EvalError, EvalResult
+from artagon_eval_core.domain.errors import EvalError, EvalResult, MultiplexerError
 from artagon_eval_core.domain.planner_models import (
     PinnedBinaryIdentity,
     PlannedMcpServer,
@@ -66,6 +69,7 @@ from artagon_eval_core.shell.materializer_config import (
     write_confined,
 )
 from artagon_eval_core.shell.otlp_sink import OtlpSink, OtlpSinkLimits, start_otlp_sink
+from artagon_eval_core.shell.signal_abort import ABORT_SIGNALS, abort_on_signal
 from artagon_eval_core.shell.trial_executor import (
     TrialDeps,
     TrialIdentity,
@@ -717,6 +721,183 @@ def test_which_resolves_present_and_reports_missing_executables() -> None:
 
 def test_terminate_active_groups_is_zero_when_idle() -> None:
     assert PosixSubprocessPort().terminate_active_groups() == 0
+
+
+# --- R2-F03 / R2-F04 / R2-F14: group reaping on every exit path and signal abort (exit 8) ---
+
+_ORPHAN_PARENT: Final[str] = (
+    "import subprocess, sys; "
+    "child = subprocess.Popen([sys.executable, '-c', sys.argv[1]], stdout=subprocess.PIPE); "
+    "child.stdout.readline(); print(child.pid)"
+)
+_ORPHAN: Final[str] = "import time; print('ready', flush=True); time.sleep(120)"
+_STUBBORN_ORPHAN: Final[str] = "import signal; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+
+
+def _gone(pid: int, seconds: float = 5.0) -> bool:
+    """True when `pid` stops being a live process (a zombie awaiting its reaper counts)."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        try:
+            probe = subprocess.run(
+                ["/bin/ps", "-o", "stat=", "-p", str(pid)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError:
+            # Hermetic macOS Nix sandboxes forbid executing setuid `/bin/ps`;
+            # wait for init/launchd to reap the dead child (`os.kill` -> ESRCH).
+            pass
+        else:
+            if not probe.stdout.strip() or probe.stdout.strip().startswith("Z"):
+                return True
+        time.sleep(0.05)
+    return False
+
+
+@pytest.mark.parametrize("prefix", ["", _STUBBORN_ORPHAN], ids=["sigterm", "sigkill"])
+def test_normal_exit_reaps_a_process_the_harness_left_in_its_group(prefix: str) -> None:
+    """FABLE-04: a harness that exits 0 must not leave a background child running."""
+    port = PosixSubprocessPort(grace_seconds=0.4)
+    argv = (sys.executable, "-c", _ORPHAN_PARENT, prefix + _ORPHAN)
+    started = time.monotonic()
+    result = _ok(port.run(_request(argv, 20.0)))
+    assert (result.returncode, result.timed_out) == (0, False)
+    assert _gone(int(result.stdout)), result.stdout
+    assert time.monotonic() - started < 10.0
+    assert port.terminate_active_groups() == 0
+
+
+def test_clean_exit_without_orphans_pays_no_grace_delay() -> None:
+    port = PosixSubprocessPort(grace_seconds=30.0)
+    started = time.monotonic()
+    assert _ok(port.run(_request((sys.executable, "-c", "print('ok')"), 20.0))).returncode == 0
+    assert time.monotonic() - started < 10.0
+
+
+@pytest.mark.parametrize(
+    ("code", "timeout", "expected"), [("print(1)", 20.0, 0), (_ORPHAN, 0.3, 124)]
+)
+def test_eperm_from_a_zombie_only_group_is_not_an_error(
+    monkeypatch: pytest.MonkeyPatch, code: str, timeout: float, expected: int
+) -> None:
+    """R2-F04: Darwin answers `EPERM` for a group that holds only zombies."""
+    denied: list[int] = []
+
+    def killpg(_pgid: int, signum: int) -> None:
+        denied.append(signum)
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    port = PosixSubprocessPort(grace_seconds=0.3)
+    started = time.monotonic()
+    result = _ok(port.run(_request((sys.executable, "-c", code), timeout)))
+    assert result.returncode == expected
+    assert signal.SIGTERM in denied
+    assert time.monotonic() - started < 10.0
+    assert port.terminate_active_groups() == 0
+
+
+def _eventually(check: Callable[[], bool], seconds: float = 5.0) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(0.01)
+    return check()
+
+
+def _wakeup_fd() -> int:
+    current = signal.set_wakeup_fd(-1)
+    _ = signal.set_wakeup_fd(current)
+    return current
+
+
+@pytest.mark.parametrize("signum", ABORT_SIGNALS)
+def test_signal_handler_only_hands_off_and_a_watcher_trips_the_latch_with_exit_8(
+    signum: signal.Signals,
+) -> None:
+    """R2-F03: the main thread holds the non-reentrant latch lock when the signal arrives."""
+    latch = CampaignAbortLatch()
+    hooks: list[str] = []
+
+    def hook() -> int:
+        hooks.append(threading.current_thread().name)
+        return 0
+
+    latch.register_termination_hook(hook)
+    before = ({s: signal.getsignal(s) for s in ABORT_SIGNALS}, _wakeup_fd())
+    with abort_on_signal(latch):
+        assert all(callable(signal.getsignal(s)) for s in ABORT_SIGNALS)
+        with latch._lock:  # a handler that called `trip` would deadlock here
+            os.kill(os.getpid(), signum)
+            time.sleep(0.2)
+            # The second signal takes the default action, so an operator can always stop.
+            assert [signal.getsignal(s) for s in ABORT_SIGNALS] == [signal.SIG_DFL] * 2
+        assert _eventually(lambda: latch.is_tripped)
+    assert ({s: signal.getsignal(s) for s in ABORT_SIGNALS}, _wakeup_fd()) == before
+    error = _err(latch.check())
+    assert isinstance(error, MultiplexerError)
+    assert (error.reason_code, int(error.exit_code)) == ("signal_interrupted", 8)
+    assert hooks == ["campaign-signal-abort"]
+
+
+def test_abort_on_signal_restores_handlers_when_no_signal_arrives() -> None:
+    latch = CampaignAbortLatch()
+    before = (
+        {s: signal.getsignal(s) for s in ABORT_SIGNALS},
+        _wakeup_fd(),
+        threading.active_count(),
+    )
+    with abort_on_signal(latch):
+        assert threading.active_count() == before[2] + 1
+    after = (
+        {s: signal.getsignal(s) for s in ABORT_SIGNALS},
+        _wakeup_fd(),
+        threading.active_count(),
+    )
+    assert after == before
+    assert not latch.is_tripped
+
+
+def test_abort_on_signal_is_a_no_op_off_the_main_thread() -> None:
+    latch = CampaignAbortLatch()
+    seen: list[object] = []
+
+    def body() -> None:
+        with abort_on_signal(latch):
+            seen.append(signal.getsignal(signal.SIGTERM))
+
+    before = signal.getsignal(signal.SIGTERM)
+    worker = threading.Thread(target=body)
+    worker.start()
+    worker.join(5.0)
+    assert seen == [before]
+    assert not latch.is_tripped
+
+
+def test_sigint_during_a_trial_stops_the_harness_group_and_ends_with_exit_8() -> None:
+    port = PosixSubprocessPort(grace_seconds=0.5)
+    latch = CampaignAbortLatch()
+    latch.register_termination_hook(port.terminate_active_groups)
+    timer = threading.Timer(0.5, os.kill, (os.getpid(), signal.SIGINT))
+    started = time.monotonic()
+    with abort_on_signal(latch):
+        timer.start()
+        try:
+            result = _ok(port.run(_request((sys.executable, "-c", _ORPHAN), 60.0)))
+        finally:
+            timer.cancel()
+    assert result.returncode == -signal.SIGTERM
+    assert result.timed_out is False
+    assert time.monotonic() - started < 15.0
+    assert int(_err(latch.check()).exit_code) == 8
+    assert port.terminate_active_groups() == 0
 
 
 def test_system_clock_is_positive_and_timezone_aware() -> None:

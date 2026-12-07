@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import re
 from importlib import resources
 from pathlib import Path
@@ -137,11 +138,16 @@ def enforce_no_pin_drift(
     or the digest of a platform that the packaged pin already lists.
     """
     digest_drift = any(
-        candidate.artifacts.get(platform, digest) != digest
+        (found := candidate.artifacts.get(platform)) is None
+        or not hmac.compare_digest(found.encode("utf-8"), digest.encode("utf-8"))
         for platform, digest in trusted.artifacts.items()
     )
+    allowed_drift = not set(candidate.allowed_subcommands) <= set(trusted.allowed_subcommands)
+    refused_drift = not set(candidate.refused_subcommands) >= set(trusted.refused_subcommands)
     if (
         digest_drift
+        or allowed_drift
+        or refused_drift
         or candidate.version != trusted.version
         or candidate.version_regex != trusted.version_regex
     ):

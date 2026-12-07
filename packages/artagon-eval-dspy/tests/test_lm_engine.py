@@ -127,6 +127,24 @@ def test_effort_forwarded_only_where_supported() -> None:
     assert "high" not in codex.ok[0]
 
 
+def test_agy_uses_tool_free_agent_and_suppresses_duplicate_effort() -> None:
+    built = build_lm_argv(
+        LmEngineConfig(harness="agy", cwd=CWD, model=Some("gemini-3-high"), effort=Some("high")),
+        "prompt",
+    )
+    assert isinstance(built, Ok)
+    argv, _ = built.ok
+    assert argv[argv.index("--agent") + 1] == "evo-text"
+    assert "--effort" not in argv
+
+
+def test_leading_dash_model_is_rejected() -> None:
+    result = build_lm_argv(
+        LmEngineConfig(harness="claude", cwd=CWD, model=Some("--danger")), "prompt"
+    )
+    assert isinstance(result, Error)
+
+
 @pytest.mark.parametrize("prompt", ["", "   ", "a\0b"])
 def test_invalid_prompt_rejected(prompt: str) -> None:
     built = build_lm_argv(LmEngineConfig(harness="claude", cwd=CWD), prompt)

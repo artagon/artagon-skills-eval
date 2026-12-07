@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -12,7 +11,6 @@ from rpds import HashTrieMap
 
 from artagon_eval_core.domain.errors import (
     BillingGuardError,
-    EvalResult,
     IsolationTamperError,
     MultiplexerError,
 )
@@ -197,20 +195,9 @@ def test_shipped_pin_rejects_mismatched_binary_for_pinned_platform(empty_env: Wa
     assert empty_env.ports.subprocess.requests == []
 
 
-def test_shipped_pin_accepts_matching_pinned_platform_binary(
-    empty_env: WazaEnv, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_shipped_pin_rejects_unmatching_fixture_binary(empty_env: WazaEnv) -> None:
     _split_env(empty_env)
     _prime_copilot(empty_env, None)
-    original_sha256 = empty_env.ports.fs.sha256_regular_file
-    expected_digest = "8ea238f6d539c23a6116cd59710075f341ffb305c5674c34cb4e7998d3459abd"
-
-    def fake_sha256(path: Path) -> EvalResult[str]:
-        if path == empty_env.BINARY:
-            return Ok(expected_digest)
-        return original_sha256(path)
-
-    monkeypatch.setattr(empty_env.ports.fs, "sha256_regular_file", fake_sha256)
     params = empty_env.request(waza_mode="copilot-sdk").params
     assert isinstance(params, WazaBenchmarkParams)
     result = run_waza_benchmark(
@@ -220,8 +207,9 @@ def test_shipped_pin_accepts_matching_pinned_platform_binary(
         ambient_env=HashTrieMap({"PATH": empty_env.SAFE_PATH}),
         platform_key="darwin-arm64",
     )
-    assert isinstance(result, Ok), result
-    assert result.ok.cli_launches_used == 2
+    assert isinstance(result, Error), result
+    assert result.error.reason_code == "pin_sha256_mismatch"
+    assert empty_env.ports.subprocess.requests == []
 
 
 @pytest.mark.parametrize(
@@ -247,12 +235,12 @@ def test_copilot_sdk_runner_failures(
     assert result.error.reason_code == reason
 
 
-def test_copilot_sdk_nonzero_exit_with_outcome_is_ingested(empty_env: WazaEnv) -> None:
+def test_copilot_sdk_rejects_nonzero_exit_before_ingesting_outcome(empty_env: WazaEnv) -> None:
     _split_env(empty_env)
     _prime_copilot(empty_env, None, returncode=1)
     result = empty_env.run(empty_env.request(waza_mode="copilot-sdk"))
-    assert isinstance(result, Ok)
-    assert result.ok.summary_metrics["waza_returncode"] == 1
+    assert isinstance(result, Error)
+    assert result.error.reason_code == "waza_process_failed"
 
 
 def test_copilot_sdk_rejects_invalid_outcome(empty_env: WazaEnv) -> None:
@@ -280,7 +268,8 @@ def test_harness_eval_emits_protocol_without_launching(empty_env: WazaEnv) -> No
     assert protocol["schema_version"] == "harness-eval-protocol/v1"
     assert [arm["arm_id"] for arm in protocol["arms"]] == ["claude-sub", "codex-sub"]
     assert all(
-        arm["auth_mode"] == "subscription" and arm["model"] is None for arm in protocol["arms"]
+        arm["auth"]["auth_mode"] == "subscription" and arm["model"] is None
+        for arm in protocol["arms"]
     )
     assert [task["split"] for task in protocol["tasks"]] == ["train", "val"]
     assert b"do a" not in raw

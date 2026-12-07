@@ -26,6 +26,9 @@ _ADMITTED = frozenset(
         "Zlib",
         "Unlicense",
         "CC0-1.0",
+        "Python-2.0",
+        "CNRI-Python",
+        "BSD-2-Clause-Views",
     }
 )
 _BANNED = frozenset({"arize-phoenix", "arize-phoenix-evals"})
@@ -228,6 +231,9 @@ def test_installed_dependencies_have_admitted_licenses_without_overrides() -> No
         ("safe", "MIT WITH LLVM-exception", "MIT", (), None),
         ("safe", "MIT OR (", "MIT", (), None),
         ("safe", "MIT-0", "", (), 1),
+        ("safe", "MIT AND Python-2.0", "", (), 1),
+        ("safe", "Apache-2.0 OR CNRI-Python", "", (), 1),
+        ("safe", "BSD-2-Clause-Views AND MIT", "", (), 1),
         ("safe", "", "Apache License, Version 2.0", (), 2),
         ("safe", "", "MPL-2.0 AND MIT", (), 2),
         ("safe", "", "UNKNOWN", (f"{_OSI_PREFIX}MIT License",), 3),

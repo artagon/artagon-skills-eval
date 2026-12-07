@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -68,7 +69,7 @@ def unfence_candidate(reply: str) -> str:
     return text + "\n"
 
 
-def _mean(values: tuple[float, ...]) -> float:
+def _mean(values: Sequence[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
@@ -87,18 +88,19 @@ class LmTaskEvaluator:
     def evaluate(
         self, program: PromptProgram, candidate: SkillDocument, view: QuarantinedDatasetView
     ) -> EvalResult[CandidateScores]:
-        train: tuple[float, ...] = ()
-        val: tuple[float, ...] = ()
-        failed: tuple[str, ...] = ()
+        train: list[float] = []
+        val: list[float] = []
+        failed: list[str] = []
         for task in view.tasks:
             scored = self._score(program, candidate, task)
             if isinstance(scored, Error):
                 return Error(scored.error)
             if task.split == "train":
-                train = (*train, scored.ok)
-                failed = failed if scored.ok >= 1.0 else (*failed, task.task_id)
+                train.append(scored.ok)
+                if scored.ok < 1.0:
+                    failed.append(task.task_id)
             else:
-                val = (*val, scored.ok)
+                val.append(scored.ok)
         scores = HashTrieMap(
             {
                 "val_accuracy": _mean(val),
@@ -106,7 +108,7 @@ class LmTaskEvaluator:
                 "brevity": brevity_score(candidate),
             }
         )
-        return Ok(CandidateScores(scores=scores, failed_train_ids=failed))
+        return Ok(CandidateScores(scores=scores, failed_train_ids=tuple(failed)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,11 +121,11 @@ class ReflectiveLmProposer:
     def propose(
         self, program: PromptProgram, view: QuarantinedDatasetView, seed_scores: CandidateScores
     ) -> EvalResult[tuple[str, ...]]:
-        proposals: tuple[str, ...] = ()
+        proposals: list[str] = []
         for variant in range(self.variants):
             prompt = program.reflection_prompt(view, seed_scores, variant)
             reply = self.lm.complete(prompt)
             if isinstance(reply, Error):
                 return Error(reply.error)
-            proposals = (*proposals, unfence_candidate(reply.ok))
-        return Ok(proposals)
+            proposals.append(unfence_candidate(reply.ok))
+        return Ok(tuple(proposals))

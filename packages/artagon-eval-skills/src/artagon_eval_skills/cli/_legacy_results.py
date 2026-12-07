@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, TypeGuard
+from typing import Final, TypeGuard
 
 from expression import Error, Ok
 
@@ -13,14 +15,15 @@ from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.shell.custody_fs import PosixFilesystemPort
 from artagon_eval_skills.contracts._common import (
     has_control_chars,
-    is_json_document,
     is_json_object,
     schema_error,
 )
-from artagon_eval_skills.contracts._io import read_core_schema, read_json_file
-
-if TYPE_CHECKING:
-    from jsonschema.protocols import Validator
+from artagon_eval_skills.contracts._io import (
+    decode_json_text,
+    read_json_file,
+    result_schema_validator,
+    validate_result_schema,
+)
 
 __all__ = ["LEGACY_MANIFEST_NAME", "audit_legacy_manifests"]
 
@@ -39,30 +42,17 @@ def _is_obj_list(value: object) -> TypeGuard[Sequence[object]]:
     return isinstance(value, list)
 
 
-def _compile_schema(schema: Mapping[str, object]) -> Validator:
-    from jsonschema import Draft202012Validator
-
-    return Draft202012Validator(schema)
-
-
-def _run_schema_validator(
-    schema: object, raw: Mapping[str, object]
-) -> EvalResult[Mapping[str, object]]:
-    if not _is_str_map(schema):
-        return Error(schema_error("result_schema_unavailable"))
-    doc: object = raw
-    if not is_json_document(doc) or not _compile_schema(schema).is_valid(doc):
-        return Error(schema_error("legacy_manifest_schema_failed"))
-    return Ok(raw)
-
-
 def _validate_manifest_schema(raw: object) -> EvalResult[Mapping[str, object]]:
     if has_control_chars(raw) or not _is_str_map(raw):
         return Error(schema_error("invalid_legacy_manifest"))
     if raw.get("schema") != _LEGACY_SCHEMA:
         return Error(schema_error("unexpected_legacy_manifest_schema"))
-    return read_core_schema("skill-eval-result").bind(
-        lambda schema: _run_schema_validator(schema, raw)
+    return result_schema_validator().bind(
+        lambda validator: (
+            Ok(raw)
+            if validate_result_schema(raw, validator)
+            else Error(schema_error("legacy_manifest_schema_failed"))
+        )
     )
 
 
@@ -171,14 +161,19 @@ def _entry_matches_historical(
 
 def _check_historical_file(
     target: Path,
-    digest: str,
+    data: bytes,
     expected_sha: str,
     plugin: str,
     entry: Mapping[str, object],
 ) -> EvalResult[Path]:
-    if digest != expected_sha:
+    digest = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(digest.encode("ascii"), expected_sha.encode("ascii")):
         return Error(schema_error("legacy_summary_sha256_mismatch"))
-    loaded = read_json_file(target)
+    try:
+        decoded = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return Error(schema_error("unreadable_json_file"))
+    loaded = decode_json_text(decoded)
     if isinstance(loaded, Error):
         return Error(loaded.error)
     if not _is_str_map(loaded.ok) or not _entry_matches_historical(plugin, entry, loaded.ok):
@@ -199,15 +194,20 @@ def _verify_entry(
     filename, expected_sha = entry.get("file"), entry.get("sha256")
     if not isinstance(filename, str) or not isinstance(expected_sha, str):
         return Error(schema_error("invalid_legacy_entry"))
-    rel = (manifest_dir / filename).relative_to(root).as_posix()
+    if Path(filename).is_absolute():
+        return Error(schema_error("invalid_legacy_entry"))
+    try:
+        rel = (manifest_dir / filename).relative_to(root).as_posix()
+    except ValueError:
+        return Error(schema_error("invalid_legacy_entry"))
     resolved = fs.resolve_contained(root, rel)
     if isinstance(resolved, Error):
         return resolved
     target = resolved.ok
     if target.name == LEGACY_MANIFEST_NAME or target in audited:
         return Error(schema_error("duplicate_or_recursive_legacy_entry"))
-    return fs.sha256_regular_file(target).bind(
-        lambda digest: _check_historical_file(target, digest, expected_sha, plugin, entry)
+    return fs.read_regular_bytes(target).bind(
+        lambda data: _check_historical_file(target, data, expected_sha, plugin, entry)
     )
 
 
@@ -221,8 +221,11 @@ def _verify_manifest(
     plugin, files = doc.get("plugin"), doc.get("files")
     if not isinstance(plugin, str) or not _is_obj_list(files):
         return Error(schema_error("invalid_legacy_manifest"))
-    expected_dir = root / "plugins" / plugin / "evals" / "results"
-    if manifest_path.name != LEGACY_MANIFEST_NAME or manifest_path.parent != expected_dir:
+    expected_dirs = (
+        root / "evals" / "results",
+        root / "plugins" / plugin / "evals" / "results",
+    )
+    if manifest_path.name != LEGACY_MANIFEST_NAME or manifest_path.parent not in expected_dirs:
         return Error(schema_error("legacy_manifest_location_invalid"))
     for entry in files:
         checked = _verify_entry(fs, root, manifest_path.parent, plugin, entry, audited)
@@ -244,7 +247,10 @@ def _collect_manifests(
             candidates.add(sibling)
     confined: list[Path] = []
     for candidate in sorted(candidates):
-        rel = candidate.relative_to(root).as_posix()
+        try:
+            rel = candidate.relative_to(root).as_posix()
+        except ValueError:
+            return Error(schema_error("legacy_manifest_location_invalid"))
         checked = fs.resolve_contained(root, rel)
         if isinstance(checked, Error):
             return Error(checked.error)

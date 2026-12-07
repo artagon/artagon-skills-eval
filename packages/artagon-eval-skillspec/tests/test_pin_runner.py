@@ -247,6 +247,7 @@ def test_property_non_allowlisted_argv_never_spawns(
         sha256=support.test_digest,
         platform=support.platform,
         manifest=manifest,
+        staging_dir=support.repo_root,
     )
 
     assert isinstance(authorize_command(manifest, tokens), Error)
@@ -301,7 +302,8 @@ def test_verify_accepts_matching_digest_and_version(support: Support) -> None:
 
     binary = _ok(verify_pinned_binary(_ctx(support, deps), _manifest(support), support.platform))
 
-    assert binary.path == support.binary_path
+    assert binary.path != support.binary_path
+    assert binary.path.name == support.binary_path.name
     assert binary.sha256 == hashlib.sha256(support.binary_bytes).hexdigest()
     assert [r.argv for r in bundle.subprocess.requests] == [(str(support.binary_path), "--version")]
 

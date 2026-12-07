@@ -11,16 +11,12 @@ from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from expression import NOTHING, Error, Ok, Option, Some
 
+from artagon_eval_core.cli.cmd_trace import holdout_hash_required
 from artagon_eval_core.cli.overlays import write_private
 from artagon_eval_core.cli.services import TraceExportOptions, invalid
 from artagon_eval_core.cli.wiring_io import CustodyPair, load_campaign_traces, load_hmac_custody
-from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError
-from artagon_eval_core.domain.primitives import (
-    CampaignId,
-    ConfinedScratchPath,
-    HmacKeyId,
-    static_redacted_literal,
-)
+from artagon_eval_core.domain.errors import EvalResult
+from artagon_eval_core.domain.primitives import CampaignId, ConfinedScratchPath, HmacKeyId
 from artagon_eval_core.domain.trace_models import FourLayerTrialTrace
 from artagon_eval_core.plugins.contracts import (
     AdapterRuntimeDeps,
@@ -34,7 +30,6 @@ from artagon_eval_core.ports import effects as fx
 from artagon_eval_core.shell.custody_fs import tamper
 from artagon_eval_core.shell.custody_hmac import PosixHmacCustodyPort, default_custody_dir
 from artagon_eval_core.store.duckdb_query import query_campaign_sql
-from artagon_eval_core.store.otlp_export import encode_otlp, export_otlp
 
 __all__ = ["LiveTraceService", "TraceDeps"]
 
@@ -142,18 +137,33 @@ class LiveTraceService:
 
     def __init__(self, deps: TraceDeps) -> None:
         self._deps = deps
+        self._checked: tuple[Path, tuple[FourLayerTrialTrace, ...]] | None = None
 
     def query_readonly_sql(self, campaign_dir: Path, sql: str) -> EvalResult[fx.SqlQueryResult]:
         return query_campaign_sql(
             campaign_dir, sql, allow_holdout=False, scrubber=self._deps.scrubber
         )
 
+    def _load_once(self, campaign_dir: Path) -> EvalResult[tuple[FourLayerTrialTrace, ...]]:
+        """Use the traces that `contains_holdout` just checked, once; else read them."""
+        checked, self._checked = self._checked, None
+        if checked is not None and checked[0] == campaign_dir:
+            return Ok(checked[1])
+        return load_campaign_traces(campaign_dir, self._deps.scrubber, require_dir=True)
+
     def contains_holdout(self, campaign_dir: Path) -> EvalResult[bool]:
-        return load_campaign_traces(campaign_dir, self._deps.scrubber).map(_has_holdout)
+        """Hand the checked traces to the next export, so the proof and the export agree."""
+        loaded = self._load_once(campaign_dir)
+        if isinstance(loaded, Ok):
+            self._checked = (campaign_dir, loaded.ok)
+        return loaded.map(_has_holdout)
 
     def _export_otlp(
         self, options: TraceExportOptions, traces: tuple[FourLayerTrialTrace, ...]
     ) -> EvalResult[TelemetryExportReceipt]:
+        # Deferred: protobuf loads only for an OTLP export, not at CLI start.
+        from artagon_eval_core.store.otlp_export import encode_otlp, export_otlp
+
         ctype = (
             "application/x-protobuf"
             if options.export_format == "otlp-proto"
@@ -275,22 +285,14 @@ class LiveTraceService:
         )
 
     def export_traces(self, options: TraceExportOptions) -> EvalResult[TelemetryExportReceipt]:
-        def dispatch(traces: tuple[FourLayerTrialTrace, ...]) -> EvalResult[TelemetryExportReceipt]:
-            if any(t.trial.split.default_value(None) not in ("train", "val") for t in traces) and (
-                not options.hash_holdout_payloads
-            ):
-                return Error(
-                    IsolationTamperError(
-                        reason_code="holdout_hash_required",
-                        message=static_redacted_literal(
-                            "Holdout trace export requires --hash-holdout-payloads"
-                        ),
-                    )
-                )
+        def dispatch(loaded: tuple[FourLayerTrialTrace, ...]) -> EvalResult[TelemetryExportReceipt]:
+            # The holdout proof covers every arm of the campaign, not only the exported arm.
+            if _has_holdout(loaded) and not options.hash_holdout_payloads:
+                return Error(holdout_hash_required())
+            arm = options.arm
+            traces = tuple(t for t in loaded if arm is None or t.trial.arm_id == arm)
             if options.export_format in ("otlp-json", "otlp-proto", "otlp"):
                 return self._export_otlp(options, traces)
             return self._export_sink(options, traces)
 
-        return load_campaign_traces(
-            options.campaign_dir, self._deps.scrubber, arm=options.arm
-        ).bind(dispatch)
+        return self._load_once(options.campaign_dir).bind(dispatch)

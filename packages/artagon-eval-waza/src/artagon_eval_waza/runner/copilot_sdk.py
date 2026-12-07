@@ -15,7 +15,7 @@ from artagon_eval_core.ports.effects import SubprocessRequest, SubprocessResult
 from artagon_eval_waza._errors import runner_error
 from artagon_eval_waza.compiler.plan import WazaBenchmarkPlan
 from artagon_eval_waza.exporter.ingest import WazaOutcomeSummary, ingest_waza_outcome
-from artagon_eval_waza.pin import WazaBinaryReceipt, verify_waza_binary
+from artagon_eval_waza.pin import WazaBinaryReceipt, discard_staging, verify_waza_binary
 from artagon_eval_waza.runner.context import (
     WazaRunContext,
     admit_launches,
@@ -57,6 +57,8 @@ def _finalize(
 ) -> EvalResult[BenchmarkReceipt]:
     if result.timed_out:
         return Error(runner_error("waza_timeout"))
+    if result.returncode != 0:
+        return Error(runner_error("waza_process_failed"))
     text = ctx.deps.fs.read_regular_utf8(output, max_bytes=_MAX_OUTCOME_BYTES)
     if isinstance(text, Error):
         reason = "waza_process_failed" if result.returncode != 0 else "waza_outcome_missing"
@@ -82,13 +84,18 @@ def _launch(
     timeout = float(plan.suite.config.timeout_seconds * sessions)
 
     def run(eval_yaml: Path, output: Path) -> EvalResult[BenchmarkReceipt]:
+        try:
+            output.unlink(missing_ok=True)
+        except OSError:
+            return Error(runner_error("waza_outcome_missing"))
         argv = build_copilot_sdk_argv(binary.binary, eval_yaml, output, plan.model)
         request = SubprocessRequest(argv=argv, cwd=ctx.run_dir, env=env, timeout_seconds=timeout)
-        ctx.latch.register_termination_hook(ctx.deps.subprocess.terminate_active_groups)
+
+        def finalize(result: SubprocessResult) -> EvalResult[BenchmarkReceipt]:
+            return _finalize(ctx, plan, result, output)
+
         return admit_launches(ctx, sessions).bind(
-            lambda _left: ctx.deps.subprocess.run(request).bind(
-                lambda result: _finalize(ctx, plan, result, output)
-            )
+            lambda _left: ctx.deps.subprocess.run(request).bind(finalize)
         )
 
     return fs.resolve_contained(ctx.repo_root, plan.suite.eval_yaml_rel).bind(
@@ -102,14 +109,24 @@ def run_copilot_sdk(ctx: WazaRunContext, plan: WazaBenchmarkPlan) -> EvalResult[
     """Billing guard -> pin hash -> version probe -> budget admission -> bounded `waza run`."""
 
     def with_env(env: HashTrieMap[str, str]) -> EvalResult[BenchmarkReceipt]:
-        return ctx.pin_loader().bind(
-            lambda pin: verify_waza_binary(
-                ctx.deps.fs,
-                ctx.deps.subprocess,
-                pin,
-                path_env=env.get("PATH") or "",
-                platform_key=ctx.platform_key,
-            ).bind(lambda binary: _launch(ctx, plan, env, binary))
-        )
+        def launch_and_cleanup(binary: WazaBinaryReceipt) -> EvalResult[BenchmarkReceipt]:
+            outcome = _launch(ctx, plan, env, binary)
+            if not discard_staging(binary.staging_dir):
+                return Error(runner_error("waza_binary_cleanup_failed"))
+            return outcome
+
+        def register_then_verify(_none: None) -> EvalResult[BenchmarkReceipt]:
+            ctx.latch.register_termination_hook(ctx.deps.subprocess.terminate_active_groups)
+            return ctx.pin_loader().bind(
+                lambda pin: verify_waza_binary(
+                    ctx.deps.fs,
+                    ctx.deps.subprocess,
+                    pin,
+                    path_env=env.get("PATH") or "",
+                    platform_key=ctx.platform_key,
+                ).bind(launch_and_cleanup)
+            )
+
+        return ctx.latch.check().bind(register_then_verify)
 
     return subscription_env(ctx).bind(with_env)

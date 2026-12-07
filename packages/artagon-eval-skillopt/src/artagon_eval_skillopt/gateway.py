@@ -53,7 +53,8 @@ DEFAULT_REFLECT_TIMEOUT_SECONDS: Final = 120.0
 CLAUDE_REFLECT_ARGS: Final = (
     "-p",
     "--output-format",
-    "json",
+    "stream-json",
+    "--verbose",
     "--tools",
     "",
     "--strict-mcp-config",

@@ -34,17 +34,10 @@ from artagon_eval_core.cli.services import (
     unavailable,
 )
 from artagon_eval_core.domain.auth import AuthConfig, HttpMcpServer, StdioMcpServer
-from artagon_eval_core.domain.errors import (
-    EvalResult,
-    parse_model,
-)
+from artagon_eval_core.domain.errors import EvalResult, MutationScope, parse_model
 from artagon_eval_core.domain.model_spec import ModelSource
 from artagon_eval_core.domain.primitives import HarnessName
-from artagon_eval_core.domain.protocol import (
-    DraftProtocol,
-    FrozenManifest,
-    ResolvedProtocol,
-)
+from artagon_eval_core.domain.protocol import DraftProtocol, FrozenManifest, ResolvedProtocol
 from artagon_eval_core.domain.schedule import build_abba_schedule
 from artagon_eval_core.domain.types import FrozenModel, PersistentMap
 
@@ -118,11 +111,13 @@ def resolve_draft(
         return Error(billing.error)
     if not policy.allow_live_mcp and _live_mcp_enabled(draft):
         return Error(invalid("live_mcp_requires_opt_in"))
+    from artagon_eval_core.shell.model_policy import reject_banned_models  # deferred: shell graph
+
     return draft.resolve(
         fallbacks=model_fallbacks(draft, config),
         allow_api_keys=policy.allow_api_keys,
         allow_host_pin=policy.allow_host_pin,
-    )
+    ).bind(reject_banned_models)
 
 
 def protocol_path(target: OverlayTarget, manifest: Path | None) -> Path:
@@ -221,7 +216,8 @@ def freeze(
     frozen = _freeze(target, manifest, policy, runtime.services).bind(
         lambda f: persist_model(f, out)
     )
-    complete(runtime, "freeze", frozen.map(FreezeReceipt.from_manifest))
+    scope: MutationScope = "frozen_manifest" if out is not None and frozen.is_ok() else "none"
+    complete(runtime, "freeze", frozen.map(FreezeReceipt.from_manifest), mutations=scope)
 
 
 def run(
@@ -270,23 +266,21 @@ def run(
     service = runtime.services.campaign
     if service is None:
         complete(runtime, "run", frozen.bind(lambda _: Error(unavailable("campaign-runner"))))
-    complete(
-        runtime,
-        "run",
-        frozen.bind(
-            lambda f: service.run(
-                RunRequest(
-                    manifest=f,
-                    campaign_dir=campaign_dir,
-                    target=target,
-                    allow_env_only_billing=allow_env_only_billing,
-                    snapshot_workspaces=snapshot_workspaces,
-                    keep_workspaces=keep_workspaces,
-                    max_block_replays=max_block_replays,
-                )
+    run_result = frozen.bind(
+        lambda f: service.run(
+            RunRequest(
+                manifest=f,
+                campaign_dir=campaign_dir,
+                target=target,
+                allow_env_only_billing=allow_env_only_billing,
+                snapshot_workspaces=snapshot_workspaces,
+                keep_workspaces=keep_workspaces,
+                max_block_replays=max_block_replays,
             )
-        ),
+        )
     )
+    scope: MutationScope = "campaign_artifacts" if run_result.is_ok() else "none"
+    complete(runtime, "run", run_result, mutations=scope)
 
 
 def register_campaign_commands(app: typer.Typer) -> None:

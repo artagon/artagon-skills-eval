@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Protocol
+from typing import Annotated
 
 import typer
 from expression import Error, Ok
 
 from artagon_eval_core.cli.app import emit_cli_result
 from artagon_eval_core.domain.billing import enforce_subscription_no_metered_env
-from artagon_eval_core.domain.errors import AdapterUnavailableError, EvalResult, parse_model
-from artagon_eval_core.domain.primitives import SafeId, static_redacted_literal
+from artagon_eval_core.domain.errors import (
+    EvalResult,
+    MutationScope,
+    parse_model,
+)
+from artagon_eval_core.domain.primitives import SafeId
 from artagon_eval_core.domain.protocol import DraftProtocol
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.runtime.latch import CampaignAbortLatch, LaunchBudget
@@ -20,6 +23,7 @@ from artagon_eval_core.runtime.logging import configure_stderr_logger
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.shell.custody_fs import tamper
 from artagon_eval_skills.cli.cmd_lint_ext import LintRunner, register_lint_ext_commands, tier0_lint
+from artagon_eval_skills.cli.workflow_hooks import WorkflowHooks, register_workflow_hooks
 from artagon_eval_skills.workflows.application import (
     GateInputs,
     WorkflowServices,
@@ -37,7 +41,9 @@ from artagon_eval_skills.workflows.ntm_lab import LabExperiment, ntm_lab
 from artagon_eval_skills.workflows.promote import promote
 from artagon_eval_skills.workflows.purge import purge
 from artagon_eval_skills.workflows.report import CampaignReport, report
-from artagon_eval_skills.workflows.support import confine_run, invalid
+from artagon_eval_skills.workflows.support import confine_run
+
+__all__ = ["WorkflowHooks", "register_workflow_commands"]
 
 RepoRoot = Annotated[Path, typer.Option("--repo-root")]
 RunDir = Annotated[Path, typer.Option("--run-dir")]
@@ -46,36 +52,25 @@ RunnerArgv = Annotated[
 ]
 
 
-class GenerateRunner(Protocol):
-    def __call__(self, repo_root: Path, *, check: bool) -> EvalResult[FrozenModel]: ...
+def _gate_mutations(verify_only: bool, result: EvalResult[FrozenModel]) -> MutationScope:
+    if verify_only:
+        return "none"
+    if isinstance(result, Error):
+        return "campaign_artifacts" if result.error.kind == "gate_rejected" else "none"
+    return "campaign_artifacts"
 
 
-class ValidateResultsRunner(Protocol):
-    def __call__(
-        self, repo_root: Path, *, all_results: bool, result_path: Path | None
-    ) -> EvalResult[FrozenModel]: ...
-
-
-@dataclass(frozen=True, slots=True)
-class WorkflowHooks:
-    generate: GenerateRunner | None = None
-    validate_results: ValidateResultsRunner | None = None
-
-
-def _finish[T: FrozenModel](command: SafeId, result: EvalResult[T], vault: SecretVault) -> None:
-    code = emit_cli_result(command, result, logger=configure_stderr_logger(vault))
-    raise typer.Exit(code=code)
-
-
-def _unconfigured(name: str) -> EvalResult[FrozenModel]:
-    return Error(
-        AdapterUnavailableError(
-            adapter_name=name,
-            install_extra="artagon-eval-skills",
-            reason_code="skill_eval_service_unconfigured",
-            message=static_redacted_literal("Skill evaluation service is not configured"),
-        )
+def _finish[T: FrozenModel](
+    command: SafeId,
+    result: EvalResult[T],
+    vault: SecretVault,
+    *,
+    mutations: MutationScope = "none",
+) -> None:
+    code = emit_cli_result(
+        command, result, logger=configure_stderr_logger(vault), mutations=mutations
     )
+    raise typer.Exit(code=code)
 
 
 def _read_gate_if_present(
@@ -113,6 +108,7 @@ def _register_lanes(app: typer.Typer, services: WorkflowServices) -> None:
     def build(
         run_dir: RunDir,
         protocol: Annotated[Path, typer.Option("--protocol")],
+        allow_host_pin: Annotated[bool, typer.Option("--allow-host-pin")] = False,
         repo_root: RepoRoot = Path("."),
     ) -> None:
         """Build a train and validation lane plan."""
@@ -121,11 +117,21 @@ def _register_lanes(app: typer.Typer, services: WorkflowServices) -> None:
             .bind(lambda _: load_document(services.fs, repo_root, protocol, DraftProtocol))
             .bind(
                 lambda draft: lanes_build(
-                    services.fs, repo_root, run_dir, draft, env=services.environment
+                    services.fs,
+                    repo_root,
+                    run_dir,
+                    draft,
+                    env=services.environment,
+                    allow_host_pin=allow_host_pin,
                 )
             )
         )
-        _finish("lanes-build", build_result, SecretVault())
+        _finish(
+            "lanes-build",
+            build_result,
+            SecretVault(),
+            mutations="campaign_artifacts" if build_result.is_ok() else "none",
+        )
 
     @app.command("lanes-run")
     def run(
@@ -147,7 +153,12 @@ def _register_lanes(app: typer.Typer, services: WorkflowServices) -> None:
             latch=CampaignAbortLatch(),
             budget=LaunchBudget(max_cli_launches),
         )
-        _finish("lanes-run", output, vault)
+        _finish(
+            "lanes-run",
+            output,
+            vault,
+            mutations="campaign_artifacts" if output.is_ok() else "none",
+        )
 
     @app.command("lanes-score")
     def score(
@@ -162,7 +173,12 @@ def _register_lanes(app: typer.Typer, services: WorkflowServices) -> None:
             output = load_document(services.fs, repo_root, scores, LaneScores).bind(
                 lambda rows: lanes_score(services.fs, repo_root, run_dir, rows)
             )
-        _finish("lanes-score", output, SecretVault())
+        _finish(
+            "lanes-score",
+            output,
+            SecretVault(),
+            mutations="campaign_artifacts" if output.is_ok() else "none",
+        )
 
 
 def _register_gate(app: typer.Typer, services: WorkflowServices) -> None:
@@ -204,7 +220,7 @@ def _register_gate(app: typer.Typer, services: WorkflowServices) -> None:
                     )
                 )
             )
-        _finish("gate", result, vault)
+        _finish("gate", result, vault, mutations=_gate_mutations(verify_only, result))
 
     @app.command("promote")
     def stage(run_dir: RunDir, repo_root: RepoRoot = Path(".")) -> None:
@@ -212,41 +228,12 @@ def _register_gate(app: typer.Typer, services: WorkflowServices) -> None:
         result = services.custody_port().bind(
             lambda custody: promote(services.fs, custody, repo_root, run_dir)
         )
-        _finish("promote", result, SecretVault())
-
-
-def _register_hooks(app: typer.Typer, hooks: WorkflowHooks) -> None:
-    @app.command("generate")
-    def generate(
-        check: Annotated[bool, typer.Option("--check")] = False, repo_root: RepoRoot = Path(".")
-    ) -> None:
-        """Generate skill eval suites or check them for drift."""
-        generate_runner = hooks.generate
-        result = (
-            _unconfigured("generator")
-            if generate_runner is None
-            else generate_runner(repo_root, check=check)
+        _finish(
+            "promote",
+            result,
+            SecretVault(),
+            mutations="promotion_patch" if result.is_ok() else "none",
         )
-        _finish("generate", result, SecretVault())
-
-    @app.command("validate-results")
-    def validate(
-        all_results: Annotated[bool, typer.Option("--all")] = False,
-        result_path: Annotated[Path | None, typer.Option("--result")] = None,
-        repo_root: RepoRoot = Path("."),
-    ) -> None:
-        """Validate a result document or all results in the target repository."""
-        validator = hooks.validate_results
-        if all_results == (result_path is not None):
-            result: EvalResult[FrozenModel] = invalid(
-                "invalid_results_target",
-                static_redacted_literal("Use exactly one of --all or --result"),
-            )
-        elif validator is None:
-            result = _unconfigured("validate-results")
-        else:
-            result = validator(repo_root, all_results=all_results, result_path=result_path)
-        _finish("validate-results", result, SecretVault())
 
 
 def register_workflow_commands(
@@ -258,7 +245,7 @@ def register_workflow_commands(
     runtime = services if services is not None else WorkflowServices()
     _register_lanes(app, runtime)
     _register_gate(app, runtime)
-    _register_hooks(app, hooks if hooks is not None else WorkflowHooks())
+    register_workflow_hooks(app, hooks if hooks is not None else WorkflowHooks(), _finish)
 
     @app.command("report")
     def summarize(run_dir: RunDir, repo_root: RepoRoot = Path(".")) -> None:
@@ -269,7 +256,13 @@ def register_workflow_commands(
     @app.command("purge")
     def remove(run_dir: RunDir, repo_root: RepoRoot = Path(".")) -> None:
         """Remove a confined skill evaluation run directory."""
-        _finish("purge", purge(runtime.fs, repo_root, run_dir), SecretVault())
+        result = purge(runtime.fs, repo_root, run_dir)
+        _finish(
+            "purge",
+            result,
+            SecretVault(),
+            mutations="campaign_artifacts" if result.is_ok() else "none",
+        )
 
     @app.command("ntm-lab")
     def analyze(

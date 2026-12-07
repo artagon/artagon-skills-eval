@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -17,6 +19,7 @@ from artagon_eval_core.domain.primitives import static_redacted_literal
 from artagon_eval_evoskill._common import tamper
 
 _API_FILE = "src/orchestrator/plugin_api.py"
+_API_SHA256 = "9772295184e0d32ff70fb528aa2549104b0c885ebb54d4fe5bfe27a223e744d7"
 
 
 def _lists_api(dist: metadata.Distribution) -> bool:
@@ -34,6 +37,9 @@ def _source() -> EvalResult[Path]:
         source = root / _API_FILE
         if source.resolve(strict=True) != source or not source.is_file():
             return Error(tamper("evoskill_api_path_invalid"))
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        if not hmac.compare_digest(digest, _API_SHA256):
+            return Error(tamper("evoskill_api_digest_mismatch"))
     except metadata.PackageNotFoundError:
         return Error(
             AdapterUnavailableError(

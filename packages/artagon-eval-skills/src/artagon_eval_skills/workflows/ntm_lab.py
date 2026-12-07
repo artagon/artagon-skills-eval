@@ -103,7 +103,9 @@ def _means(pairs: tuple[LabPair, ...]) -> tuple[float, ...]:
 
 def _summary(comparison: LabComparison, seed: int) -> _Inference:
     pairs = tuple(sorted(comparison.pairs, key=lambda pair: pair.task_id))
-    usable = tuple(pair for pair in pairs if _scored(pair) and _matching(pair))
+    usable = tuple(
+        pair for pair in pairs if _scored(pair) and _matching(pair) and pair.audit != "violation"
+    )
     means = _means(usable)
     return _Inference(
         comparison_id=comparison.comparison_id,

@@ -10,7 +10,7 @@ from typing import Final
 from expression import NOTHING, Error, Ok, Option, Some
 from rpds import HashTrieMap
 
-from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError
+from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError, SchemaUsageError
 from artagon_eval_core.domain.fp import NullableOption
 from artagon_eval_core.domain.pareto import (
     CandidateSelector,
@@ -30,7 +30,11 @@ from artagon_eval_core.plugins.contracts import (
     OptimizerReceipt,
     OptimizerRequest,
 )
-from artagon_eval_core.runtime.patch import render_unified_skill_patch, stage_promotion_patch
+from artagon_eval_core.runtime.patch import (
+    is_valid_skill_patch_target,
+    render_unified_skill_patch,
+    stage_promotion_patch,
+)
 from artagon_eval_dspy.dspy_module import (
     CandidateEvaluator,
     CandidateProposer,
@@ -41,8 +45,9 @@ from artagon_eval_dspy.dspy_module import (
     validate_candidate,
 )
 from artagon_eval_dspy.evaluation import OBJECTIVES
+from artagon_eval_dspy.gepa_receipt import store_receipt
 from artagon_eval_dspy.quarantine import QuarantinedDatasetView
-from artagon_eval_dspy.receipts import RECEIPT_FILENAME, receipt_json, write_receipt
+from artagon_eval_dspy.receipts import RECEIPT_FILENAME
 
 __all__ = [
     "DEFAULT_POLICY",
@@ -234,31 +239,6 @@ def _optional_patch(
             return Ok(NOTHING)
 
 
-def _receipt(
-    request: OptimizerRequest,
-    view: QuarantinedDatasetView,
-    program: PromptProgram,
-    found: _SearchResult,
-    patch_rel: Option[str],
-    launches_used: NonNegInt,
-) -> OptimizerReceipt:
-    return OptimizerReceipt(
-        adapter_name=request.adapter_name,
-        promotion_status="unpromoted_candidate" if patch_rel.is_some() else "no_viable_candidate",
-        skill_id=view.skill_id,
-        harness=request.harness,
-        seed_sha256=make_candidate_sha256(program.seed.render()),
-        candidate_sha256=found.winner.map(lambda doc: make_candidate_sha256(doc.render())),
-        candidate_patch_rel=patch_rel,
-        launches_used=launches_used,
-        max_cli_launches=request.max_cli_launches,
-        train_count=len(view.train),
-        val_count=len(view.val),
-        test_quarantined_count=view.test_quarantined_count,
-        os_sandbox_active=request.os_sandbox_active,
-    )
-
-
 def run_gepa_search(
     request: OptimizerRequest,
     deps: AdapterRuntimeDeps,
@@ -272,16 +252,26 @@ def run_gepa_search(
         run_dir: Path, program: PromptProgram, found: _SearchResult
     ) -> EvalResult[OptimizerReceipt]:
         return _optional_patch(request, deps, program, found.winner).bind(
-            lambda patch_rel: _emit(run_dir, program, found, patch_rel)
+            lambda patch_rel: store_receipt(
+                run_dir,
+                request,
+                deps,
+                view,
+                program,
+                found.snapshot,
+                found.winner,
+                patch_rel,
+                launches_used,
+            )
         )
 
-    def _emit(
-        run_dir: Path, program: PromptProgram, found: _SearchResult, patch_rel: Option[str]
-    ) -> EvalResult[OptimizerReceipt]:
-        receipt = _receipt(request, view, program, found, patch_rel, launches_used())
-        document = receipt_json(receipt, found.snapshot)
-        return write_receipt(deps.fs, run_dir, document).map(lambda _: receipt)
-
+    if not is_valid_skill_patch_target(request.skill_rel_dir):
+        return Error(
+            SchemaUsageError(
+                reason_code="invalid_skill_patch_target",
+                message=static_redacted_literal("Skill path is not an eligible patch target"),
+            )
+        )
     return enforce_sandbox_policy(request).bind(
         lambda _: _prepare_run_dir(request, deps).bind(
             lambda run_dir: _load_seed(request, deps).bind(

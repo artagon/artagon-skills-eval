@@ -46,13 +46,22 @@ def _empty_str_map() -> HashTrieMap[str, str]:
     return HashTrieMap()
 
 
+# Upper bounds mirror `data/schemas/protocol.schema.json` (`budget` / `finite_budget`).
+BudgetCostUsd = Annotated[PositiveFloat, Field(le=100_000.0)]
+BudgetTokens = Annotated[PositiveInt, Field(le=100_000_000)]
+BudgetCalls = Annotated[PositiveInt, Field(le=100_000)]
+MeteredCalls = Annotated[PositiveInt, Field(le=10_000_000)]
+BudgetCredits = Annotated[PositiveInt, Field(le=1_000_000)]
+BudgetOutputBytes = Annotated[int, Field(ge=1024, le=1_073_741_824)]
+
+
 class FiniteBudget(FrozenModel):
     """Metered spend ceiling; at least one finite positive bound is mandatory."""
 
-    max_cost_usd: NullableOption[PositiveFloat] = NOTHING
-    max_tokens: NullableOption[PositiveInt] = NOTHING
-    max_calls: NullableOption[PositiveInt] = NOTHING
-    max_credits: NullableOption[PositiveInt] = NOTHING
+    max_cost_usd: NullableOption[BudgetCostUsd] = NOTHING
+    max_tokens: NullableOption[BudgetTokens] = NOTHING
+    max_calls: NullableOption[MeteredCalls] = NOTHING
+    max_credits: NullableOption[BudgetCredits] = NOTHING
 
     @model_validator(mode="after")
     def _require_finite_bound(self) -> Self:
@@ -159,8 +168,8 @@ class CampaignBudget(FrozenModel):
     """Campaign-wide wall-clock ceiling plus optional call/token/cost/credit/output caps."""
 
     max_wall_seconds: WallSeconds
-    max_calls: NullableOption[PositiveInt] = NOTHING
-    max_tokens: NullableOption[PositiveInt] = NOTHING
-    max_cost_usd: NullableOption[PositiveFloat] = NOTHING
-    max_ai_credits: NullableOption[PositiveInt] = NOTHING
-    max_output_bytes: NullableOption[PositiveInt] = NOTHING
+    max_calls: NullableOption[BudgetCalls] = NOTHING
+    max_tokens: NullableOption[BudgetTokens] = NOTHING
+    max_cost_usd: NullableOption[BudgetCostUsd] = NOTHING
+    max_ai_credits: NullableOption[BudgetCredits] = NOTHING
+    max_output_bytes: NullableOption[BudgetOutputBytes] = NOTHING

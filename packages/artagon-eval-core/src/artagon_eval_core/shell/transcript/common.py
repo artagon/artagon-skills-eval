@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import partial
 from types import MappingProxyType
 from typing import Final, Literal, TypeGuard
 
@@ -86,13 +88,55 @@ def schema_failure[T](reason_code: str) -> EvalResult[T]:
 
 
 EMPTY_OBJECT: Final[JsonObject] = MappingProxyType({})
+# Faults that one hostile telemetry record can raise; the record is dropped, fusion continues.
+RECORD_FAULTS: Final = (ValueError, TypeError, RecursionError, OverflowError, KeyError, IndexError)
+INT64_MAX: Final[int] = 2**63 - 1
+_MAX_INT_DIGITS: Final[int] = 19  # a nanosecond wall clock needs 19 digits; `int()` caps at 4300
+
+
+@dataclass(slots=True)
+class FaultLog:
+    """Call-local tally of dropped telemetry records: static fault names, never content."""
+
+    entries: list[str] = field(default_factory=list[str])
+
+    def note(self, layer: str, fault: str) -> None:
+        self.entries.append(f"{layer}:{fault}")
+
+
+def attempt[T](
+    build: Callable[[], EvalResult[T]], layer: str, log: FaultLog | None = None
+) -> Option[T]:
+    """Build one record; a record that fails validation or raises is dropped and tallied."""
+    try:
+        result = build()
+    except RECORD_FAULTS as exc:
+        fault = type(exc).__name__
+    else:
+        if not isinstance(result, Error):
+            return Some(result.ok)
+        fault = result.error.reason_code
+    if log is not None:
+        log.note(layer, fault)
+    return NOTHING
+
+
+def keep_valid[A, T](
+    build: Callable[[A], EvalResult[T]], items: Iterable[A], layer: str, log: FaultLog | None = None
+) -> tuple[T, ...]:
+    """Degrade per record: keep every record that builds, drop and tally the rest."""
+    built = (attempt(partial(build, item), layer, log) for item in items)
+    return tuple(value for option in built for value in option.to_list())
 
 
 def load_json(text: str, decoder: Callable[[str], object] = json.loads) -> Option[object]:
-    """Parse one JSON document, mapping malformed input to Nothing."""
+    """Parse one JSON document, mapping malformed input to Nothing.
+
+    `ValueError` covers `JSONDecodeError` and the integer digit limit of the interpreter.
+    """
     try:
         doc = decoder(text)
-    except (json.JSONDecodeError, RecursionError):
+    except (ValueError, RecursionError):
         return NOTHING
     return Some(doc)
 
@@ -131,28 +175,48 @@ def get_str(obj: JsonObject, *keys: str) -> str | None:
     return None
 
 
+def _bounded_int(value: object) -> int | None:
+    """Non-negative int64 from an int or an ASCII digit string; anything else is absent."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        if not (value.isascii() and value.isdigit() and len(value) <= _MAX_INT_DIGITS):
+            return None
+        value = int(value)
+    return value if isinstance(value, int) and 0 <= value <= INT64_MAX else None
+
+
 def get_int(obj: JsonObject, *keys: str) -> int | None:
     for key in keys:
-        value = obj.get(key)
-        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-            return value
-        if isinstance(value, str) and value.isdigit():
-            return int(value)
+        found = _bounded_int(obj.get(key))
+        if found is not None:
+            return found
     return None
+
+
+def finite_float(value: object) -> float | None:
+    """Finite non-negative float; an int too large for a float is absent, not an error."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
 
 
 def get_float(obj: JsonObject, *keys: str) -> float | None:
     for key in keys:
-        value = obj.get(key)
-        if isinstance(value, bool):
-            continue
-        if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0:
-            return float(value)
+        found = finite_float(obj.get(key))
+        if found is not None:
+            return found
     return None
 
 
 def to_json_value(value: object, depth: int = 0) -> JsonValue:
     """Convert decoded JSON into the closed immutable JsonValue (depth-bounded)."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # `1e999` parses to inf; strict JSON has no such value
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if depth >= 64:
@@ -197,7 +261,7 @@ def first_some[T](options: Iterable[Option[T]]) -> Option[T]:
 
 def _total_int(values: Iterable[Option[int]]) -> Option[int]:
     present = [value for option in values for value in option.to_list()]
-    return Some(sum(present)) if present else NOTHING
+    return Some(min(sum(present), INT64_MAX)) if present else NOTHING  # saturate for BIGINT
 
 
 def _total_float(values: Iterable[Option[float]]) -> Option[float]:

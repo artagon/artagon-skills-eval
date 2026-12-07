@@ -16,9 +16,34 @@ from artagon_eval_core.domain.primitives import (
     ConfinedScratchPath,
     RelativeRepoPath,
     static_redacted_literal,
+    validate_relative_repo_path,
 )
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.ports.filesystem import FilesystemPort
+
+__all__ = [
+    "PromotionPatch",
+    "is_valid_skill_patch_target",
+    "render_unified_skill_patch",
+    "stage_promotion_patch",
+    "verify_patch_confinement",
+]
+
+
+def is_valid_skill_patch_target(skill_rel_dir: str) -> bool:
+    """Return True when `skill_rel_dir` names a promotable skill directory.
+
+    The argument is a skill *directory* (as `skill_rel_dir` callers pass it), such as
+    `skills/harness-eval` or `plugins/<plugin>/skills/<skill>`, never a file path. The value must
+    first pass `RelativeRepoPath` validation (rejecting `..`, `//`, `\\`, NUL, control chars,
+    absolute, drive-letter, and trailing-`/` forms); then `<skill_rel_dir>/SKILL.md` must be a
+    valid promotion patch target.
+    """
+    try:
+        checked = validate_relative_repo_path(skill_rel_dir)
+    except ValueError:
+        return False
+    return _is_valid_skill_patch_target(f"{checked}/SKILL.md")
 
 
 def _is_valid_skill_patch_target(path: str) -> bool:

@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import os
-import platform
-import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from types import MappingProxyType
-from typing import Final, assert_never
+from typing import assert_never
 
 from rpds import HashTrieMap
 
@@ -30,13 +27,10 @@ from artagon_eval_core.domain.errors import (
 from artagon_eval_core.domain.primitives import ConfinedScratchPath, RedactedStr, Sha256Hex
 from artagon_eval_core.domain.types import PersistentMap
 from artagon_eval_core.runtime.latch import CampaignAbortLatch
+from artagon_eval_core.runtime.pins import host_platform_key as host_platform_key
 
 type EnvProvider = Callable[[], Mapping[str, str]]
 type PlatformProvider = Callable[[], str]
-
-_MACHINE_ALIASES: Final[Mapping[str, str]] = MappingProxyType(
-    {"aarch64": "arm64", "amd64": "x86_64"}
-)
 
 
 def repo_root_of(run_dir: ConfinedScratchPath) -> Path:
@@ -47,12 +41,6 @@ def repo_root_of(run_dir: ConfinedScratchPath) -> Path:
 def host_environment() -> PersistentMap[str, str]:
     """Snapshot the host environment at call time (never at import time)."""
     return HashTrieMap(dict(os.environ))
-
-
-def host_platform_key() -> str:
-    """Return the pin artifact key for this host, such as `darwin-arm64`."""
-    machine = platform.machine().lower()
-    return f"{sys.platform}-{_MACHINE_ALIASES.get(machine, machine)}"
 
 
 def sha256_text(text: str) -> Sha256Hex:

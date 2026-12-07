@@ -66,6 +66,9 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/artagon_skills_eval"]
 
+[tool.hatch.build.targets.sdist]
+only-include = ["src/artagon_skills_eval", "pyproject.toml", "README.md", "LICENSE", "NOTICE"]
+
 [tool.uv.workspace]
 members = ["packages/*"]
 

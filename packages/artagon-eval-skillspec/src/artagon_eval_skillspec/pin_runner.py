@@ -27,6 +27,7 @@ from artagon_eval_skillspec._common import (
     host_environment,
     host_platform_key,
     repo_root_of,
+    tamper,
     trip_if_fatal,
     usage,
 )
@@ -35,6 +36,7 @@ from artagon_eval_skillspec.pin_verify import (
     LaunchContext,
     PinnedBinary,
     authorize_command,
+    discard_staging,
     run_skillspec_command,
     subcommand_key,
     verify_pinned_binary,
@@ -148,11 +150,18 @@ def _execute(
     platform: str,
 ) -> EvalResult[BenchmarkReceipt]:
     def run_verified(plan: CommandPlan) -> EvalResult[BenchmarkReceipt]:
-        return verify_pinned_binary(ctx, manifest, platform).bind(
-            lambda binary: _run_plan(ctx, binary, plan).map(
-                lambda steps: _receipt(ctx, params, binary, steps)
-            )
-        )
+        def run(binary: PinnedBinary) -> EvalResult[BenchmarkReceipt]:
+            steps = _run_plan(ctx, binary, plan)
+            if not discard_staging(binary.staging_dir):
+                return Error(
+                    tamper(
+                        "skillspec_binary_cleanup_failed",
+                        static_redacted_literal("SkillSpec staged binary cleanup failed"),
+                    )
+                )
+            return steps.map(lambda found: _receipt(ctx, params, binary, found))
+
+        return verify_pinned_binary(ctx, manifest, platform).bind(run)
 
     # Authorize the whole plan before `which`, hashing, or any spawn.
     return (

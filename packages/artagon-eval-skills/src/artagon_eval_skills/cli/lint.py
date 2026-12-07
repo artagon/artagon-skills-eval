@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from expression import Error, Ok
 
@@ -12,8 +13,7 @@ from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.ports.effects import SecretScrubberPort
 from artagon_eval_skills.cli.cmd_lint_ext import LintTargetSummary, create_skill_lint_app
 from artagon_eval_skills.lint.models import LintReport
-from artagon_eval_skills.lint.plugin_parity import present_manifests
-from artagon_eval_skills.lint.runner import lint_plugin_dir, lint_skills_dir
+from artagon_eval_skills.lint.runner import lint_all_plugins, lint_plugin_dir, lint_skills_dir
 from artagon_eval_skills.spec_adapter import load_and_validate_spec_tier0
 
 __all__ = [
@@ -70,11 +70,21 @@ def lint_skills_directory(
     )
 
 
-def _is_plugin_skills_dir(skills_dir: Path) -> bool:
-    if skills_dir.name != "skills" or not skills_dir.is_dir():
-        return False
-    parent = skills_dir.parent
-    return parent.parent.name == "plugins" or bool(present_manifests(parent))
+def run_lint_target(
+    target: Path,
+    *,
+    mode: Literal["skills", "plugin", "all_plugins"],
+    scrubber: SecretScrubberPort,
+) -> EvalResult[LintTargetSummary]:
+    """Dispatch directly from the CLI-selected target mode and summarize the report."""
+    result = (
+        lint_skills_dir(target, scrubber=scrubber)
+        if mode == "skills"
+        else lint_plugin_dir(target, scrubber=scrubber)
+        if mode == "plugin"
+        else lint_all_plugins(target, scrubber=scrubber)
+    )
+    return result.map(lambda report: _to_target_summary(target, report, scrubber))
 
 
 def _to_target_summary(
@@ -93,17 +103,13 @@ def _to_target_summary(
 
 
 def layered_lint(
-    skills_dir: Path,
+    target: Path,
     *,
+    mode: Literal["skills", "plugin", "all_plugins"],
     scrubber: SecretScrubberPort,
 ) -> EvalResult[LintTargetSummary]:
-    """Run Tier-0/1/2 lint via `lint.runner` and project to `LintTargetSummary`."""
-    outcome = (
-        lint_plugin_dir(skills_dir.parent, scrubber=scrubber)
-        if _is_plugin_skills_dir(skills_dir)
-        else lint_skills_dir(skills_dir, scrubber=scrubber)
-    )
-    return outcome.map(lambda report: _to_target_summary(skills_dir, report, scrubber))
+    """Run the selected Tier-0/1/2 lint target and project to `LintTargetSummary`."""
+    return run_lint_target(target, mode=mode, scrubber=scrubber)
 
 
 app = create_skill_lint_app(runner=layered_lint)

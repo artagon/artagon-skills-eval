@@ -33,6 +33,7 @@ from artagon_eval_core.domain.splits import (
 )
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.ports.effects import FilesystemPort
+from artagon_eval_skills.contracts._invariants import normalize_prompt_text
 from artagon_eval_skills.workflows.support import (
     confine_run,
     content_digest,
@@ -90,7 +91,7 @@ class LanePlanReceipt(FrozenModel):
 
 
 def _case(task: ProtocolTaskSpec) -> EvalResult[EvalCase]:
-    digest = content_digest(task.prompt)
+    digest = content_digest(normalize_prompt_text(task.prompt))
     match task.split.default_value(None):
         case "train":
             return Ok(
@@ -132,17 +133,25 @@ def _plan(protocol: ResolvedProtocol, suite: QuarantinedSuiteSplit) -> EvalResul
     )
 
 
-def _schedule(draft: DraftProtocol, suite: QuarantinedSuiteSplit) -> EvalResult[LanePlan]:
+def _schedule(
+    draft: DraftProtocol, suite: QuarantinedSuiteSplit, *, allow_host_pin: bool
+) -> EvalResult[LanePlan]:
     tasks = tuple(task for task in draft.tasks if task.split.default_value(None) != "test")
     filtered = parse_model(
         DraftProtocol, dict(draft.core_items(), arms=draft.arms, surface="skill_eval", tasks=tasks)
     )
-    return filtered.bind(lambda d: d.resolve(allow_host_pin=True)).bind(lambda p: _plan(p, suite))
+    return filtered.bind(lambda d: d.resolve(allow_host_pin=allow_host_pin)).bind(
+        lambda p: _plan(p, suite)
+    )
 
 
-def build_lane_plan(draft: DraftProtocol, *, env: Mapping[str, str]) -> EvalResult[LanePlan]:
+def build_lane_plan(
+    draft: DraftProtocol, *, env: Mapping[str, str], allow_host_pin: bool = False
+) -> EvalResult[LanePlan]:
     return guard_protocol(env, draft).bind(
-        lambda _: quarantine_tasks(draft.tasks).bind(lambda suite: _schedule(draft, suite))
+        lambda _: quarantine_tasks(draft.tasks).bind(
+            lambda suite: _schedule(draft, suite, allow_host_pin=allow_host_pin)
+        )
     )
 
 
@@ -167,5 +176,8 @@ def lanes_build(
     draft: DraftProtocol,
     *,
     env: Mapping[str, str],
+    allow_host_pin: bool = False,
 ) -> EvalResult[LanePlanReceipt]:
-    return build_lane_plan(draft, env=env).bind(lambda plan: _persist(fs, repo_root, run_dir, plan))
+    return build_lane_plan(draft, env=env, allow_host_pin=allow_host_pin).bind(
+        lambda plan: _persist(fs, repo_root, run_dir, plan)
+    )

@@ -423,48 +423,183 @@ def test_synced_schemas_are_valid_draft_2020_12(name: str) -> None:
     jsonschema.Draft202012Validator.check_schema(schema)
 
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_MINIMAL_PROTOCOL: dict[str, object] = {
+    "schema_version": "harness-eval-protocol/v1",
+    "campaign_id": "c1",
+    "seed": 1,
+    "budget": {"max_wall_seconds": 10},
+    "arms": [
+        {
+            "arm_id": "a",
+            "harness": "claude",
+            "effort": "ultra",
+            "auth": {"auth_mode": "subscription"},
+        }
+    ],
+    "tasks": [{"task_id": "t", "prompt": "p"}],
+}
+
+
+def _protocol_validator() -> jsonschema.Draft202012Validator:
+    text = resources.files("artagon_eval_core.data.schemas").joinpath("protocol.schema.json")
+    return jsonschema.Draft202012Validator(json.loads(text.read_text(encoding="utf-8")))
+
+
+def _schema_errors(instance: object) -> list[str]:
+    return [error.message for error in _protocol_validator().iter_errors(instance)]
+
+
+def _domain_accepts(instance: object) -> bool:
+    try:
+        _ = DraftProtocol.model_validate_json(json.dumps(instance))
+    except ValidationError:
+        return False
+    return True
+
+
 def test_protocol_schema_model_optional_and_effort_enum() -> None:
     text = resources.files("artagon_eval_core.data.schemas").joinpath("protocol.schema.json")
     defs = json.loads(text.read_text(encoding="utf-8"))["$defs"]
-    efforts = ["low", "medium", "high", "xhigh", "max", "ultra"]
-    for key in ("arm", "judge_member", "judge"):
+    assert defs["effort"]["enum"] == ["low", "medium", "high", "xhigh", "max", "ultra", None]
+    for key in ("arm", "judge_member"):
         assert "model" not in defs[key].get("required", [])
-        assert defs[key]["properties"]["effort"]["enum"] == efforts
-    validator = jsonschema.Draft202012Validator(json.loads(text.read_text(encoding="utf-8")))
-    minimal = {
-        "schema_version": "harness-eval-protocol/v1",
-        "campaign_id": "c1",
-        "seed": 1,
-        "budget": {"max_wall_seconds": 10},
-        "arms": [{"arm_id": "a", "harness": "claude", "effort": "ultra"}],
-        "tasks": [{"task_id": "t", "prompt": "p"}],
+        assert defs[key]["properties"]["effort"] == {"$ref": "#/$defs/effort"}
+    assert "auth" in defs["arm"]["required"]
+    assert set(defs["judge"]["properties"]) == {"enabled", "member", "panel", "rubric"}
+    assert not _schema_errors(_MINIMAL_PROTOCOL)
+    assert _domain_accepts(_MINIMAL_PROTOCOL)
+
+
+@pytest.mark.parametrize(
+    "relative",
+    ["skills/harness-eval-author/references/paired-protocol.json", "examples/four-cli-canary.json"],
+)
+def test_reference_protocols_are_schema_and_domain_valid_and_round_trip(relative: str) -> None:
+    raw_text = (_REPO_ROOT / relative).read_text(encoding="utf-8")
+    assert not _schema_errors(json.loads(raw_text))
+    draft = DraftProtocol.model_validate_json(raw_text)
+    dumped = json.loads(draft.model_dump_json())
+    assert not _schema_errors(dumped)
+    assert DraftProtocol.model_validate_json(draft.model_dump_json()) == draft
+
+
+def test_fully_populated_protocol_dump_is_schema_valid() -> None:
+    member = JudgeMemberSpec(harness="codex", model="gpt-x", effort="high", member_id="j1")
+    task = ProtocolTaskSpec(
+        task_id="t1",
+        prompt="do it",
+        family="fam",
+        split="val",
+        fixture_path="fixtures/a",
+        fixture_sha256=SHA,
+        verifier_cmd=("python3", "-c", "pass"),
+        verifier_path="verifiers/v.py",
+        verifier_sha256=SHA,
+        rubric="be good",
+    )
+    servers = {
+        "s1": {"transport": "stdio", "name": "s1", "mode": "mock"},
+        "s2": {"transport": "stdio", "name": "s2", "command": "srv", "args": ("-x",)},
+        "s3": {"transport": "http", "name": "s3", "url": "https://example.invalid/mcp"},
+        "s4": {"transport": "cassette_replay", "name": "s4", "cassette_path": "c/a.json"},
+        "s5": {
+            "transport": "cassette_record",
+            "name": "s5",
+            "cassette_path": "c/b.json",
+            "command": "srv",
+        },
     }
-    assert not list(validator.iter_errors(minimal))
+    arms = (
+        _arm("a", mcp_servers=servers, extra_argv=("--verbose",), harness_config={"k": 1}),
+        _arm("b", "codex", auth=API, model=None, effort="max", pin_mode="nix"),
+    )
+    budget = CampaignBudget(
+        max_wall_seconds=60,
+        max_calls=10,
+        max_tokens=100,
+        max_cost_usd=1.5,
+        max_ai_credits=3,
+        max_output_bytes=4096,
+    )
+    for judge in (
+        JudgeSpec(),
+        JudgeSpec(enabled=True, member=member, rubric="r"),
+        JudgeSpec(enabled=True, panel=(member,) * 3),
+    ):
+        draft = _draft(
+            arms=arms,
+            budget=budget,
+            judge=judge,
+            tasks=(task,),
+            contract_version="artagon/skill-evals/v1",
+            description="d",
+            allow_mixed_auth_modes=True,
+        )
+        dumped = json.loads(draft.model_dump_json())
+        assert not _schema_errors(dumped), _schema_errors(dumped)
+        assert DraftProtocol.model_validate_json(draft.model_dump_json()) == draft
 
-    repo_root = Path(__file__).resolve().parents[3]
-    paired_path = repo_root / "skills/harness-eval-author/references/paired-protocol.json"
-    paired_text = paired_path.read_text(encoding="utf-8")
-    paired_raw = json.loads(paired_text)
-    assert not list(validator.iter_errors(paired_raw))
-    assert DraftProtocol.model_validate_json(paired_text).campaign_id == "paired-effort"
 
-    canary_path = repo_root / "examples/four-cli-canary.json"
-    if canary_path.is_file():
-        canary_raw = json.loads(canary_path.read_text(encoding="utf-8"))
-        assert not list(validator.iter_errors(canary_raw))
+def _with_arm(**fields: object) -> dict[str, object]:
+    arm = {"arm_id": "a", "harness": "claude", "auth": {"auth_mode": "subscription"}, **fields}
+    return {**_MINIMAL_PROTOCOL, "arms": [arm]}
 
-    mixed_auth = {
-        **minimal,
-        "arms": [
-            {
-                "arm_id": "a",
-                "harness": "claude",
-                "auth_mode": "subscription",
-                "auth": {"auth_mode": "subscription"},
-            }
-        ],
-    }
-    assert list(validator.iter_errors(mixed_auth))
+
+@pytest.mark.parametrize(
+    "instance",
+    [
+        _with_arm(auth_mode="subscription"),
+        _with_arm(api_key_ref="vault:x"),
+        _with_arm(budget={"max_wall_seconds": 1}),
+        _with_arm(provider_override={"type": "x"}),
+        _with_arm(claude_auth_strategy="persisted_eval_config_dir"),
+        _with_arm(skills=[]),
+        _with_arm(plugins=[]),
+        _with_arm(system_prompt={"mode": "append", "text": "x"}),
+        _with_arm(mcp_servers=[{"transport": "stdio", "name": "s", "mode": "mock"}]),
+        _with_arm(mcp_servers={"s": {"transport": "stdio", "name": "s"}}),
+        _with_arm(mcp_servers={"s": {"name": "s", "mode": "mock"}}),
+        _with_arm(model="default"),
+        _with_arm(model=" Auto "),
+        {**_MINIMAL_PROTOCOL, "arms": [{"arm_id": "a", "harness": "claude"}]},
+        {**_MINIMAL_PROTOCOL, "tasks": [{"task_id": "t", "prompt": "p", "trace_assertions": []}]},
+        {**_MINIMAL_PROTOCOL, "judge": {"enabled": True, "harness": "codex"}},
+        {**_MINIMAL_PROTOCOL, "judge": {"enabled": True}},
+        {**_MINIMAL_PROTOCOL, "judge": {"enabled": False, "panel": [{"harness": "codex"}] * 2}},
+        {
+            **_MINIMAL_PROTOCOL,
+            "judge": {
+                "enabled": True,
+                "member": {"harness": "codex"},
+                "panel": [{"harness": "codex"}] * 3,
+            },
+        },
+        {**_MINIMAL_PROTOCOL, "budget": {"max_wall_seconds": 10, "max_calls": 100001}},
+        {**_MINIMAL_PROTOCOL, "budget": {"max_wall_seconds": 10, "max_output_bytes": 1023}},
+        _with_arm(auth={"auth_mode": "api_key", "api_key_ref": "r", "budget": {}}),
+        _with_arm(auth={"auth_mode": "subscription", "api_key_ref": "r"}),
+    ],
+)
+def test_protocol_schema_rejects_legacy_and_invalid_shapes(instance: dict[str, object]) -> None:
+    assert _schema_errors(instance)
+    assert not _domain_accepts(instance)
+
+
+@pytest.mark.parametrize(
+    "instance",
+    [
+        {**_MINIMAL_PROTOCOL, "judge": {"enabled": False, "member": None, "panel": []}},
+        {**_MINIMAL_PROTOCOL, "judge": {"enabled": True, "member": {"harness": "codex"}}},
+        {**_MINIMAL_PROTOCOL, "judge": {"enabled": True, "member": None, "panel": []}},
+        {**_MINIMAL_PROTOCOL, "contract_version": None, "description": None},
+        _with_arm(model=None, effort=None),
+    ],
+)
+def test_protocol_schema_and_domain_agree_on_nullable_judge_shapes(
+    instance: dict[str, object],
+) -> None:
+    assert (not _schema_errors(instance)) == _domain_accepts(instance)
 
 
 def test_descriptor_schema_model_and_effort_nullable() -> None:

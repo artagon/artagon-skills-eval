@@ -19,6 +19,8 @@ from artagon_eval_core.plugins.contracts import (
     OptimizerRequest,
     opt_hookimpl,
 )
+from artagon_eval_core.runtime.latch import CampaignAbortLatch
+from artagon_eval_core.runtime.patch import is_valid_skill_patch_target
 from artagon_eval_dspy.dspy_module import INSTALL_EXTRA, SdkName, require_sdks
 from artagon_eval_dspy.evaluation import LmTaskEvaluator, ReflectiveLmProposer
 from artagon_eval_dspy.gepa_runner import (
@@ -102,7 +104,7 @@ class DSPyOptimizerAdapter:
         return self._live_components(mode, lm) if factory is None else factory(mode, lm)
 
     def _open_lm(
-        self, request: OptimizerRequest, deps: AdapterRuntimeDeps
+        self, request: OptimizerRequest, deps: AdapterRuntimeDeps, latch: CampaignAbortLatch
     ) -> EvalResult[SubscriptionCliLm]:
         config = LmEngineConfig(
             harness=request.harness,
@@ -116,6 +118,7 @@ class DSPyOptimizerAdapter:
             ambient_env=self.ambient_env(),
             config=config,
             max_cli_launches=request.max_cli_launches,
+            latch=latch,
         )
 
     def _run(
@@ -125,7 +128,9 @@ class DSPyOptimizerAdapter:
         mode: OptimizerMode,
         view: QuarantinedDatasetView,
     ) -> EvalResult[OptimizerReceipt]:
-        return self._open_lm(request, deps).bind(
+        latch = CampaignAbortLatch()
+        latch.register_termination_hook(deps.subprocess.terminate_active_groups)
+        return self._open_lm(request, deps, latch).bind(
             lambda lm: self._components(mode, lm).bind(
                 lambda parts: run_gepa_search(request, deps, view, parts, lambda: lm.launches_used)
             )
@@ -137,6 +142,13 @@ class DSPyOptimizerAdapter:
         request: OptimizerRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[OptimizerReceipt]:
+        if not is_valid_skill_patch_target(request.skill_rel_dir):
+            return Error(
+                SchemaUsageError(
+                    reason_code="invalid_skill_patch_target",
+                    message=static_redacted_literal("Skill path is not an eligible patch target"),
+                )
+            )
         return self._mode(request).bind(
             lambda mode: (
                 enforce_sandbox_policy(request)

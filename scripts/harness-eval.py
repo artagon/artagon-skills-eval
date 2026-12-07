@@ -50,22 +50,39 @@ METERED_BILLING_ENV_PREFIXES = (
 )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the installed CLI with a subscription-safe environment."""
-    root = Path(__file__).resolve().parent.parent
-    args = list(sys.argv[1:] if argv is None else argv)
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key not in METERED_BILLING_ENV_VARS and not key.startswith(METERED_BILLING_ENV_PREFIXES)
-    }
-    code = "import sys; sys.argv[0] = 'harness-eval'; from artagon_eval_core.cli.app import main; main()"
+# Variables that let the working directory or the caller replace interpreter modules.
+INTERPRETER_PATH_ENV_VARS = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")
+
+
+def _child_env() -> dict[str, str]:
+    """Forward the environment without the interpreter search-path overrides.
+
+    Metered billing variables are forwarded on purpose. The CLI billing guard then refuses
+    a subscription command with exit 4, exactly as the installed console script does.
+    """
+    env = {key: value for key, value in os.environ.items() if key not in INTERPRETER_PATH_ENV_VARS}
+    metered = sorted(
+        key
+        for key, value in env.items()
+        if value
+        and (key in METERED_BILLING_ENV_VARS or key.startswith(METERED_BILLING_ENV_PREFIXES))
+    )
+    if metered:
+        sys.stderr.write(
+            "harness-eval: metered billing variables are set and forwarded; "
+            "subscription-only commands refuse them: " + ", ".join(metered) + "\n"
+        )
+    return env
+
+
+def _command(root: Path, code: str, args: list[str]) -> list[str]:
+    """Build the target-interpreter argv; `-P` keeps the working directory off `sys.path`."""
     venv_python = root / ".venv" / "bin" / "python"
     uv = shutil.which("uv")
     if venv_python.is_file():
-        command = [str(venv_python), "-c", code, *args]
-    elif uv:
-        command = [
+        return [str(venv_python), "-P", "-c", code, *args]
+    if uv:
+        return [
             uv,
             "--project",
             str(root),
@@ -73,15 +90,26 @@ def main(argv: Sequence[str] | None = None) -> int:
             "--frozen",
             "--offline",
             "python",
+            "-P",
             "-c",
             code,
             *args,
         ]
-    elif sys.version_info >= (3, 12):  # noqa: UP036 - bootstrap supports Python 3.9
-        command = [sys.executable, "-c", code, *args]
-    else:
+    if sys.version_info >= (3, 12):  # noqa: UP036 - bootstrap supports Python 3.9
+        return [sys.executable, "-P", "-c", code, *args]
+    return []
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the installed CLI; the CLI itself enforces the subscription billing guard."""
+    root = Path(__file__).resolve().parent.parent
+    args = list(sys.argv[1:] if argv is None else argv)
+    code = "import sys; sys.argv[0] = 'harness-eval'; from artagon_eval_core.cli.app import main; main()"
+    command = _command(root, code, args)
+    if not command:
         sys.stderr.write("harness-eval requires Python 3.12 or a workspace uv environment\n")
         return 2
+    env = _child_env()
     try:
         result = subprocess.run(command, env=env, check=False)  # noqa: S603 - argv is intentional
     except OSError:

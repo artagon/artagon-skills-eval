@@ -107,6 +107,28 @@ def test_successful_stdout_scrub(opt, deps, runner, tmp_path):
     assert "fixture-dedicated" not in result.ok
 
 
+def test_sandboxed_solver_withholds_ambient_oauth_tokens(opt, deps, runner, tmp_path, monkeypatch):
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    runner.raw = json.dumps({"type": "result", "result": "done"})
+    ambient = HashTrieMap(
+        {
+            "CLAUDE_CODE_OAUTH_TOKEN": "ambient-claude-canary",
+            "COPILOT_GITHUB_TOKEN": "ambient-copilot-canary",
+            "CLAUDE_EVAL_OAUTH_TOKEN": "dedicated-canary",
+            "COPILOT_EVAL_GITHUB_TOKEN": "dedicated-canary",
+        }
+    )
+    result = make_solver(opt, deps, sandbox=True, ambient=ambient).solve(
+        "task", ws(tmp_path), edit=False
+    )
+    assert isinstance(result, Ok)
+    child_env = runner.requests[-1].env
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in child_env
+    assert "COPILOT_GITHUB_TOKEN" not in child_env
+    assert "CLAUDE_EVAL_OAUTH_TOKEN" not in child_env
+    assert "COPILOT_EVAL_GITHUB_TOKEN" not in child_env
+
+
 @pytest.mark.parametrize(
     ("raw", "code"),
     [

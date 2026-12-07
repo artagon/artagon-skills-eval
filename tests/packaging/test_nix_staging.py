@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -24,7 +26,9 @@ from artagon_eval_core.packaging.staging import (
 
 _WORKSPACE = Path(__file__).resolve().parents[2]
 _DIRECTORIES = (
+    "examples",
     "scripts",
+    "skills",
     "src",
     *(
         f"packages/artagon-eval-{name}/src"
@@ -97,13 +101,95 @@ def test_stage_manifest_and_permissions(source: Path) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(FORBIDDEN_ROOT_NAMES))
-def test_stage_rejects_forbidden_root(source: Path, name: str) -> None:
-    (source / name).touch()
+def test_stage_ignores_unlisted_forbidden_root_entries(source: Path, name: str) -> None:
+    # Root-level `.venv`, `.ntm`, `scratch`, ... are never on the allowlist, so they are
+    # simply not copied; only forbidden names *inside* allowlisted trees fail closed.
+    (source / name).mkdir()
+    (source / name / "payload.txt").write_bytes(b"synthetic")
+    target = source.parent / "stage"
+    result = stage_environment(source, stage_dir=target)
+    assert isinstance(result, Ok)
+    assert not (target / name).exists()
+    assert all(not entry.path.startswith(f"{name}/") for entry in result.ok.files)
+
+
+@pytest.mark.parametrize("name", sorted(FORBIDDEN_ROOT_NAMES))
+def test_stage_rejects_forbidden_names_inside_allowlisted_trees(source: Path, name: str) -> None:
+    (source / "src" / name).touch()
     target = source.parent / "stage"
     result = stage_environment(source, stage_dir=target)
     assert isinstance(result, Error)
     assert isinstance(result.error, IsolationTamperError)
     assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["holdout_hash.py", "test_store_holdout_otlp.py", "holdouts_doc.md", "Holdout_Hash.py"],
+)
+def test_stage_allows_holdout_substring_module_names(source: Path, name: str) -> None:
+    (source / "src" / name).write_bytes(b"synthetic")
+    target = source.parent / "stage"
+    result = stage_environment(source, stage_dir=target)
+    assert isinstance(result, Ok)
+    assert (target / "src" / name).read_bytes() == b"synthetic"
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "src/eval.holdout.yaml",
+        "src/EVAL.HOLDOUT.JSON",
+        "src/holdout.yaml",
+        "src/split.holdout",
+        "tests/holdouts/case.yaml",
+        "packages/artagon-eval-core/tests/Holdouts/x.py",
+    ],
+)
+def test_stage_rejects_holdout_files_outside_skills(source: Path, relative: str) -> None:
+    path = source / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"synthetic")
+    target = source.parent / "stage"
+    result = stage_environment(source, stage_dir=target)
+    assert isinstance(result, Error)
+    assert isinstance(result.error, IsolationTamperError)
+    assert not target.exists()
+
+
+def test_stage_skips_holdout_entries_under_skills(source: Path) -> None:
+    evals = source / "skills" / "demo" / "evals"
+    evals.mkdir(parents=True)
+    (source / "skills" / "demo" / "SKILL.md").write_bytes(b"skill")
+    (evals / "eval.yaml").write_bytes(b"public")
+    (evals / "eval.holdout.yaml").write_bytes(b"private")
+    (evals / "trigger_tests.HOLDOUT.yaml").write_bytes(b"private")
+    (source / "skills" / "demo" / "holdouts").mkdir()
+    (source / "skills" / "demo" / "holdouts" / "case.yaml").write_bytes(b"private")
+    target = source.parent / "stage"
+    result = stage_environment(source, stage_dir=target)
+    assert isinstance(result, Ok)
+    staged = {entry.path for entry in result.ok.files}
+    assert {"skills/demo/SKILL.md", "skills/demo/evals/eval.yaml"} <= staged
+    assert not any("holdout" in path.lower() for path in staged if path.startswith("skills/"))
+    assert not (target / "skills" / "demo" / "holdouts").exists()
+
+
+def test_stage_real_workspace_keeps_holdout_hash_and_drops_skill_holdouts(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path.resolve() / "stage"
+    result = stage_environment(_WORKSPACE, stage_dir=target)
+    assert isinstance(result, Ok), result
+    staged = {entry.path for entry in result.ok.files}
+    holdout_hash = "packages/artagon-eval-core/src/artagon_eval_core/store/holdout_hash.py"
+    assert holdout_hash in staged
+    assert (target / holdout_hash).is_file()
+    assert any(path.startswith("skills/") for path in staged)
+    assert not any("holdout" in path.lower() for path in staged if path.startswith("skills/"))
+    skills_root = target / "skills"
+    assert [p for p in skills_root.rglob("*") if "holdout" in p.name.lower()] == []
+    assert not any(path.split("/")[0] in FORBIDDEN_ROOT_NAMES for path in staged)
 
 
 @pytest.mark.parametrize(
@@ -144,6 +230,30 @@ def test_stage_rejects_unsafe_inputs(source: Path, unsafe: str) -> None:
     assert isinstance(result, Error)
     assert isinstance(result.error, IsolationTamperError)
     assert not target.exists()
+
+
+def test_packaging_package_exports_resolve_lazily() -> None:
+    import artagon_eval_core.packaging as packaging
+
+    for name in packaging.__all__:
+        assert getattr(packaging, name) is not None
+        assert name in dir(packaging)
+    assert packaging.stage_environment is stage_environment
+    with pytest.raises(AttributeError, match="no_such_export"):
+        _ = packaging.no_such_export  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def test_boundary_check_module_runs_without_runpy_warning() -> None:
+    completed = subprocess.run(
+        (sys.executable, "-W", "error", "-m", "artagon_eval_core.packaging.boundary_check", "."),
+        cwd=_WORKSPACE,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "RuntimeWarning" not in completed.stderr
 
 
 def test_workspace_boundaries_are_clean() -> None:

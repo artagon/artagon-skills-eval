@@ -66,7 +66,7 @@ Bypassing any boundary below is in scope for a security report.
 
 ### 5. Apache-2.0-Only Phoenix and Permissive SPDX Policy
 
-- All runtime and adapter dependencies must satisfy the repository permissive SPDX allowlist (`MIT`, `Apache-2.0`, `BSD-2/3-Clause`, `0BSD`, `ISC`, `PSF-2.0`, `MPL-2.0`, `Zlib`, `Unlicense`).
+- All runtime and adapter dependencies must satisfy the repository permissive SPDX allowlist (`MIT`, `MIT-0`, `CC0-1.0`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `BSD-2-Clause-Views`, `0BSD`, `ISC`, `PSF-2.0`, `Python-2.0`, `CNRI-Python`, `MPL-2.0`, `Zlib`, `Unlicense`).
 - `artagon-eval-observability` uses strictly Apache-2.0 Phoenix packages (`arize-phoenix-otel`, `arize-phoenix-client`, `openinference-semantic-conventions`).
 - The non-OSI `Elastic-2.0` `arize-phoenix` server package and `arize-phoenix-evals` are explicitly banned and blocked by automated license guard tests.
 
@@ -75,7 +75,7 @@ Bypassing any boundary below is in scope for a security report.
 - `trace-query` opens DuckDB with `access_mode='READ_ONLY'` and `enable_external_access=false`, allowing only a single `SELECT` or `WITH` statement (`exit 2` on DDL, DML, `COPY`, `ATTACH`, `PRAGMA`, or file-reading table functions).
 - Post-run trace exporters default to loopback-only endpoints (`127.0.0.1`, `localhost`, `[::1]`) unless remote export is explicitly authorized.
 - Waza code graders require explicit `--trust-suite-code` opt-in.
-- Tool-enabled `EvoSkill` Evolver sessions require an active default-deny OS kernel read-allowlist sandbox and fail closed (`exit 5`) if unavailable.
+- `EvoSkill` sandboxed candidates run without network access or ambient OAuth credentials. If the OS sandbox is unavailable, candidates require the explicit `--allow-unsandboxed-candidates` opt-in and the tool-free `reflect_no_tools` profile. This fallback records `os_sandbox_active=False` and its integrity downgrade.
 
 ## Out of Scope
 

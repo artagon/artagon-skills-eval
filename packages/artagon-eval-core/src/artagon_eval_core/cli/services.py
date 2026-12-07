@@ -24,6 +24,7 @@ from artagon_eval_core.domain.errors import (
     AdapterUnavailableError,
     BillingGuardError,
     EvalResult,
+    MutationScope,
     SchemaUsageError,
 )
 from artagon_eval_core.domain.primitives import SafeId, static_redacted_literal
@@ -235,12 +236,18 @@ def complete[T: FrozenModel](
     runtime: CliRuntimeContext,
     command: SafeId,
     result: EvalResult[T],
+    *,
+    mutations: MutationScope = "none",
 ) -> Never:
     from artagon_eval_core.cli.app import emit_cli_result
 
     raise typer.Exit(
         emit_cli_result(
-            command, result, logger=runtime.app.logger, output_format=runtime.app.output_format
+            command,
+            result,
+            logger=runtime.app.logger,
+            output_format=runtime.app.output_format,
+            mutations=mutations,
         )
     )
 

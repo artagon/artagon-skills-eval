@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar, Final
 
@@ -20,8 +20,12 @@ from artagon_eval_core.plugins.contracts import (
     BenchmarkRequest,
     WazaBenchmarkParams,
 )
-from artagon_eval_core.ports.effects import SubprocessResult
-from artagon_eval_core.ports.fakes import FakePortsBundle, make_fake_runtime_deps
+from artagon_eval_core.ports.effects import SubprocessRequest, SubprocessResult
+from artagon_eval_core.ports.fakes import (
+    FakePortsBundle,
+    FakeSubprocessPort,
+    make_fake_runtime_deps,
+)
 from artagon_eval_waza.pin import WazaPin, load_waza_pin
 from artagon_eval_waza.runner import run_waza_benchmark
 from artagon_eval_waza.runner.copilot_sdk import COPILOT_SDK_OUTCOME_NAME
@@ -34,6 +38,23 @@ BINARY: Final[Path] = Path("/opt/waza/bin/waza")
 BINARY_BYTES: Final[bytes] = b"waza-binary-fixture"
 PLATFORM: Final[str] = "test-plat"
 SAFE_PATH: Final[str] = "/opt/waza/bin:/usr/bin:/bin"
+
+
+class _StagedBinarySubprocessPort(FakeSubprocessPort):
+    """Map staged executable paths to scripted fake results while recording real argv."""
+
+    def run(self, request: SubprocessRequest):
+        if request.argv and Path(request.argv[0]).name in self.executables:
+            original = self.executables[Path(request.argv[0]).name]
+            return super().run(
+                SubprocessRequest(
+                    argv=(str(original), *request.argv[1:]),
+                    cwd=request.cwd,
+                    env=request.env,
+                    timeout_seconds=request.timeout_seconds,
+                )
+            )
+        return super().run(request)
 
 
 def ok_result(
@@ -121,7 +142,7 @@ class WazaEnv:
 
 
 def make_env() -> WazaEnv:
-    ports = make_fake_runtime_deps()
+    ports = replace(make_fake_runtime_deps(), subprocess=_StagedBinarySubprocessPort())
     deps = AdapterRuntimeDeps(
         subprocess=ports.subprocess,
         fs=ports.fs,

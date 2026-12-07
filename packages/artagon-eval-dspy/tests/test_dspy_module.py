@@ -56,6 +56,12 @@ def _task(response_targets: tuple[str, ...] = ("Includes status=ready",)) -> Qua
     )
 
 
+class _FakeDspy(types.ModuleType):
+    def configure_cache(self, *, enable_disk_cache: bool, enable_memory_cache: bool) -> None:
+        assert enable_disk_cache is False
+        assert enable_memory_cache is False
+
+
 def test_valid_skill_md_round_trips_byte_for_byte() -> None:
     doc = _ok(parse_skill_md(VALID_DOC))
     assert doc.render() == VALID_DOC
@@ -84,6 +90,20 @@ def test_missing_frontmatter_is_schema_error() -> None:
 def test_missing_name_is_schema_error() -> None:
     err = _err(parse_skill_md("---\ndescription: d\n---\nBody\n"))
     assert err.exit_code == NormativeExitCode.SCHEMA_USAGE
+    assert err.reason_code == "skill_frontmatter_incomplete"
+
+
+@pytest.mark.parametrize(
+    "frontmatter",
+    [
+        "name: demo\nname: injected\ndescription: d",
+        "'name': demo\ndescription: d\nname: injected",
+        "- name: demo",
+        "name: [invalid",
+    ],
+)
+def test_invalid_or_duplicate_frontmatter_is_rejected(frontmatter: str) -> None:
+    err = _err(parse_skill_md(f"---\n{frontmatter}\n---\nBody\n"))
     assert err.reason_code == "skill_frontmatter_incomplete"
 
 
@@ -126,7 +146,7 @@ def test_unsupported_dspy_version_is_adapter_unavailable() -> None:
         require_sdks(
             ("dspy",),
             adapter_name="dspy-gepa",
-            importer=types.ModuleType,
+            importer=lambda name: _FakeDspy(name),
             version_of=lambda _name: "3.4.1",
         )
     )
@@ -140,12 +160,35 @@ def test_supported_versions_return_both_handles() -> None:
         require_sdks(
             ("dspy", "gepa"),
             adapter_name="dspy-gepa",
-            importer=types.ModuleType,
+            importer=lambda name: _FakeDspy(name) if name == "dspy" else types.ModuleType(name),
             version_of=versions.__getitem__,
         )
     )
     assert handles.names == ("dspy", "gepa")
     assert len(handles.modules) == 2
+
+
+@pytest.mark.parametrize("version", ["3.5.0a1", "3.5.0.dev0"])
+def test_prerelease_dspy_versions_are_rejected(version: str) -> None:
+    err = _err(
+        require_sdks(
+            ("dspy",),
+            adapter_name="dspy-gepa",
+            importer=lambda name: _FakeDspy(name),
+            version_of=lambda _name: version,
+        )
+    )
+    assert err.reason_code == "optional_sdk_version_unsupported"
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("private"), OSError("private")])
+def test_sdk_initialization_failures_are_redacted(failure: Exception) -> None:
+    def broken_import(_name: str) -> ModuleType:
+        raise failure
+
+    err = _err(require_sdks(("dspy",), adapter_name="dspy-gepa", importer=broken_import))
+    assert err.reason_code == "optional_sdk_initialization_failed"
+    assert "private" not in str(err)
 
 
 def test_empty_sdk_request_never_imports() -> None:

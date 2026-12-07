@@ -21,7 +21,7 @@ Install these tools before you make changes:
 2. Sync all workspace packages and development tools from the lockfile:
 
    ```bash
-   uv sync --group dev
+   uv sync --frozen --group dev
    ```
 
 3. Verify the CLI entrypoints run cleanly:
@@ -53,6 +53,7 @@ Run the offline Nix verification check under an empty `$HOME` before changing `f
 ```bash
 nix-instantiate --parse flake.nix >/dev/null
 nix flake metadata --no-write-lock-file --no-update-lock-file
+uv run --frozen harness-eval-nix-check --offline
 nix build .#checks.<system>.offline --no-link
 ```
 
@@ -87,7 +88,7 @@ Every pull request must uphold the contracts documented in [AGENTS.md](AGENTS.md
 - **FP algebra and typing:** Use `Expression 6.0.1` (`Option`, `Result`, `Either`, `NullableOption`), ban `Any` and `cast` in `domain/`, and keep zero `# type: ignore` comments in `src/`.
 - **Adapter isolation:** Keep `artagon-eval-core` and `artagon-eval-skills` free of direct adapter imports, and keep all six adapters mutually independent.
 - **Security and billing guards:** Preserve subscription-first billing checks, `SecretVault`/`RedactedStr` scrubbing, holdout split quarantine (`test_executions == 0`), and ADR-0006 Nix clean-source filtering.
-- **Permissive SPDX policy:** Add only permissive open-source dependencies (`MIT`, `Apache-2.0`, `BSD-2/3-Clause`, `0BSD`, `ISC`, `PSF-2.0`, `MPL-2.0`, `Zlib`, `Unlicense`). Never pull `Elastic-2.0` packages such as `arize-phoenix`.
+- **Permissive SPDX policy:** Add only reviewed permissive identifiers (`MIT`, `MIT-0`, `CC0-1.0`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `BSD-2-Clause-Views`, `0BSD`, `ISC`, `PSF-2.0`, `Python-2.0`, `CNRI-Python`, `MPL-2.0`, `Zlib`, `Unlicense`). Never pull `Elastic-2.0` packages such as `arize-phoenix`.
 - **Public repository hygiene:** Use repository-relative markdown links only. Never commit secrets, `.env` files, holdout runs, machine-local home paths, or local file-scheme URIs.
 
 ## Pull Request Quality Gates

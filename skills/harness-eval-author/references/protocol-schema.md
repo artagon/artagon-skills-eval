@@ -20,6 +20,6 @@ harness-eval --output json run --manifest skills/harness-eval-author/references/
 
 Omit the draft model when using the harness default. Freeze uses the configured harness default or provider catalog to resolve the arm. Use an explicit effort when the experiment requires one. With no configured effort the runtime can retain the CLI default. If the model cannot resolve, inspect the overlay and correct the draft before running.
 
-Use `harness-eval --output json --repo-root TARGET freeze --manifest protocol.json --out FROZEN.json` to save the resolved arms and their provenance. Compare each resolved model with its harness capability's `banned_model_regex`. Treat a match as a reason to stop. This review matters because the standalone freeze command currently does not call the capability validator.
+Use `harness-eval --output json --repo-root TARGET freeze --manifest protocol.json --out FROZEN.json` to save the resolved arms and their provenance. Freeze enforces each harness capability's `banned_model_regex`; resolve a match before continuing.
 
 Use `harness-eval --output json schema export` to inspect the packaged JSON Schema documents. Both the packaged `protocol.schema.json` and the standalone CLI validate nested arm `auth`, `pin_mode`, and keyed `mcp_servers` maps.

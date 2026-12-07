@@ -118,8 +118,9 @@
               ./flake.nix
               ./flake.lock
               ./nix/locked-versions.json
+              ./examples
               ./scripts
-              (fs.fileFilter (file: !(lib.hasInfix "holdout" file.name)) ./skills)
+              (fs.fileFilter (file: !(lib.hasInfix "holdout" (lib.toLower file.name))) ./skills)
               ./src
               ./packages/artagon-eval-core/pyproject.toml
               ./packages/artagon-eval-core/src
@@ -322,7 +323,6 @@
             pythonRelaxDeps = true;
             dependencies = [
               evalCorePkg
-              evalSkillsPkg
               py.markdown-it-py
               skilloptUpstreamPkg
             ];
@@ -459,7 +459,13 @@
           skillEvalApp = mkWrappedBin "skill-eval" umbrellaPkg runtimeTools;
           skillLintApp = mkWrappedBin "skill-lint" umbrellaPkg runtimeTools;
           nixCheckApp = mkWrappedBin "harness-eval-nix-check" umbrellaPkg runtimeTools;
-          skilloptRunnerApp = mkWrappedBin "skillopt-runner" umbrellaPkg skilloptRuntimeTools;
+          skilloptRunnerApp = pkgs.writeShellApplication {
+            name = "skillopt-runner";
+            runtimeInputs = skilloptRuntimeTools;
+            text = ''
+              exec ${skilloptPythonEnv}/bin/python -m artagon_eval_core.cli.skillopt_proxy "$@"
+            '';
+          };
 
           unifiedDefaultPkg = pkgs.symlinkJoin {
             name = "artagon-skills-eval-0.2.0";
@@ -548,8 +554,10 @@
               python -m artagon_eval_core.packaging.nix_check --offline
 
               python -m pytest -q -p no:cacheprovider --import-mode=importlib \
+                --fail-on-skip \
                 packages/artagon-eval-core/tests \
                 packages/artagon-eval-skills/tests \
+                tests/test_fail_on_skip_plugin.py \
                 tests/packaging \
                 tests/integration
 

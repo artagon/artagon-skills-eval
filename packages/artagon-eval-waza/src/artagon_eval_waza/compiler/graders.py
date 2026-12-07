@@ -10,7 +10,7 @@ from typing import Final, Literal
 from expression import Error, Ok, Option
 from pydantic import Field
 
-from artagon_eval_core.domain.errors import EvalResult
+from artagon_eval_core.domain.errors import EvalResult, parse_model
 from artagon_eval_core.domain.primitives import NonEmptyStr
 from artagon_eval_core.domain.types import FrozenModel, JsonValue, PersistentMap
 from artagon_eval_waza._errors import schema_error, untrusted_code_error
@@ -144,14 +144,20 @@ def _build(
     if kind in SUITE_CODE_GRADER_KINDS and not trust_suite_code:
         return Error(untrusted_code_error())
     if kind == "code":
-        return _code_expressions(config).map(
-            lambda exprs: WazaGrader(kind=kind, name=name, config=config, code_expressions=exprs)
+        return _code_expressions(config).bind(
+            lambda exprs: parse_model(
+                WazaGrader,
+                {"kind": kind, "name": name, "config": config, "code_expressions": exprs},
+            )
         )
     if kind == "program":
-        return _program_argv(config).map(
-            lambda argv: WazaGrader(kind=kind, name=name, config=config, program_argv=argv)
+        return _program_argv(config).bind(
+            lambda argv: parse_model(
+                WazaGrader,
+                {"kind": kind, "name": name, "config": config, "program_argv": argv},
+            )
         )
-    return Ok(WazaGrader(kind=kind, name=name, config=config))
+    return parse_model(WazaGrader, {"kind": kind, "name": name, "config": config})
 
 
 def _compile_one(

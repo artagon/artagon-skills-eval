@@ -9,11 +9,13 @@ from pydantic import Field, StringConstraints
 from artagon_eval_core.domain.primitives import (
     ContractVersion,
     NonNegInt,
+    RedactedStr,
     RelativeRepoPath,
     Sha256Hex,
     TaskSplit,
 )
 from artagon_eval_core.domain.types import FrozenModel
+from artagon_eval_skills.contracts._assertions import ExecutionAssertionSpec
 
 V1: Final[ContractVersion] = "artagon/skill-evals/v1"
 V2: Final[ContractVersion] = "artagon/skill-evals/v2"
@@ -38,7 +40,7 @@ class DriftEntry(FrozenModel):
 
 
 class GenerationReceipt(FrozenModel):
-    repo_root: str
+    repo_root: RedactedStr
     check_only: bool
     skills_processed: NonNegInt
     files_written: tuple[RelativeRepoPath, ...]
@@ -72,6 +74,8 @@ class CaseRow(Metadata):
     expected_output: Text | None = None
     expectations: Annotated[tuple[Text, ...], Field(min_length=1)]
     files: tuple[RelativeRepoPath | Fixture, ...] = ()
+    verifier_cmd: Text | None = None
+    trace_assertions: tuple[ExecutionAssertionSpec, ...] = ()
 
 
 class CaseDocument(Metadata):
@@ -107,6 +111,8 @@ class Case(FrozenModel):
     expected_output: str
     expectations: tuple[str, ...]
     files: tuple[ResolvedFixture, ...]
+    verifier_cmd: Text | None = None
+    trace_assertions: tuple[ExecutionAssertionSpec, ...] = ()
 
 
 class Trigger(FrozenModel):

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from pathlib import PurePosixPath
-from types import MappingProxyType
 from typing import Final
 
 from expression import NOTHING, Error, Ok, Option, Some
@@ -46,10 +44,9 @@ __all__ = [
 
 _ID_BAD_RE: Final[re.Pattern[str]] = re.compile(r"[^A-Za-z0-9_.-]+")
 _SPLIT_TAG_PREFIX: Final[str] = "split:"
+
+
 # Waza suites use `validation`; core SPLIT_ALIASES does not list it, so map it here first.
-_WAZA_SPLIT_ALIASES: Final[Mapping[str, str]] = MappingProxyType({"validation": "val"})
-
-
 class WazaInputFile(FrozenModel):
     path: RelativeRepoPath
     content: NullableOption[str] = NOTHING
@@ -81,9 +78,8 @@ def _some(split: TaskSplit) -> Option[TaskSplit]:
 
 
 def normalize_waza_split(raw: str) -> EvalResult[Option[TaskSplit]]:
-    """Core alias normalization plus the Waza-only `validation` -> `val` alias."""
-    clean = raw.strip().lower()
-    return normalize_task_split(_WAZA_SPLIT_ALIASES.get(clean, clean)).map(_some)
+    """Normalize a Waza split using the canonical core split vocabulary."""
+    return normalize_task_split(raw).map(_some)
 
 
 def _split_value(raw: JsonValue) -> EvalResult[Option[TaskSplit]]:

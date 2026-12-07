@@ -19,19 +19,13 @@
       "harness": "claude",
       "model": "sonnet",
       "effort": "high",
-      "auth_mode": "subscription",
-      "claude_auth_strategy": "persisted_eval_config_dir",
-      "mcp_servers": [
-        {
+      "auth": {"auth_mode": "subscription"},
+      "mcp_servers": {
+        "canary-docs": {
+          "transport": "cassette_replay",
           "name": "canary-docs",
-          "mode": "cassette_replay",
           "cassette_path": "examples/cassettes/canary-docs.json"
         }
-      ],
-      "skills": [],
-      "system_prompt": {
-        "mode": "append",
-        "text": "Complete the workspace task concisely and verify canary_ok.txt exists."
       }
     },
     {
@@ -39,18 +33,13 @@
       "harness": "codex",
       "model": "gpt-6-astra",
       "effort": "high",
-      "auth_mode": "subscription",
-      "mcp_servers": [
-        {
+      "auth": {"auth_mode": "subscription"},
+      "mcp_servers": {
+        "canary-docs": {
+          "transport": "cassette_replay",
           "name": "canary-docs",
-          "mode": "cassette_replay",
           "cassette_path": "examples/cassettes/canary-docs.json"
         }
-      ],
-      "skills": [],
-      "system_prompt": {
-        "mode": "append",
-        "text": "Complete the workspace task concisely and verify canary_ok.txt exists."
       }
     },
     {
@@ -58,18 +47,13 @@
       "harness": "agy",
       "model": "gemini-4-carbon-high",
       "effort": "high",
-      "auth_mode": "subscription",
-      "mcp_servers": [
-        {
+      "auth": {"auth_mode": "subscription"},
+      "mcp_servers": {
+        "canary-docs": {
+          "transport": "cassette_replay",
           "name": "canary-docs",
-          "mode": "cassette_replay",
           "cassette_path": "examples/cassettes/canary-docs.json"
         }
-      ],
-      "skills": [],
-      "system_prompt": {
-        "mode": "append",
-        "text": "Complete the workspace task concisely and verify canary_ok.txt exists."
       }
     },
     {
@@ -77,18 +61,13 @@
       "harness": "copilot",
       "model": "claude-sonnet-4.6",
       "effort": "high",
-      "auth_mode": "subscription",
-      "mcp_servers": [
-        {
+      "auth": {"auth_mode": "subscription"},
+      "mcp_servers": {
+        "canary-docs": {
+          "transport": "cassette_replay",
           "name": "canary-docs",
-          "mode": "cassette_replay",
           "cassette_path": "examples/cassettes/canary-docs.json"
         }
-      ],
-      "skills": [],
-      "system_prompt": {
-        "mode": "append",
-        "text": "Complete the workspace task concisely and verify canary_ok.txt exists."
       }
     }
   ],

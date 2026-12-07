@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -43,6 +48,7 @@ class PinnedBinary:
     sha256: Sha256Hex
     platform: str
     manifest: ToolPinManifest
+    staging_dir: Path
 
 
 def _subcommand_tokens(tokens: tuple[str, ...]) -> tuple[str, ...]:
@@ -107,17 +113,40 @@ def spawn(
     )
 
 
-def _verify_digest(ctx: LaunchContext, path: Path, expected: Sha256Hex) -> EvalResult[Path]:
-    def compare(actual: Sha256Hex) -> EvalResult[Path]:
-        if actual != expected:
-            return Error(
-                tamper(
-                    "skillspec_binary_sha256_mismatch",
-                    static_redacted_literal("SkillSpec binary digest does not match the pin"),
-                )
+def _stage_verified(path: Path, expected: Sha256Hex, data: bytes) -> EvalResult[tuple[Path, Path]]:
+    actual = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(actual.encode("ascii"), expected.encode("ascii")):
+        return Error(
+            tamper(
+                "skillspec_binary_sha256_mismatch",
+                static_redacted_literal("SkillSpec binary digest does not match the pin"),
             )
-        return Ok(path)
+        )
+    staging_dir: Path | None = None
+    try:
+        staging_dir = Path(tempfile.mkdtemp(prefix="skillspec-verified-"))
+        staged = staging_dir / path.name
+        fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o500)
+        with os.fdopen(fd, "wb") as stream:
+            _ = stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(staged, 0o500)
+        return Ok((staged, staging_dir))
+    except OSError:
+        if staging_dir is not None:
+            shutil.rmtree(staging_dir, ignore_errors=True)
+        return Error(
+            tamper(
+                "skillspec_binary_staging_failed",
+                static_redacted_literal("SkillSpec binary could not be staged safely"),
+            )
+        )
 
+
+def _verify_digest(
+    ctx: LaunchContext, path: Path, expected: Sha256Hex
+) -> EvalResult[tuple[Path, Path]]:
     if not path.is_absolute():
         return Error(
             tamper(
@@ -125,7 +154,9 @@ def _verify_digest(ctx: LaunchContext, path: Path, expected: Sha256Hex) -> EvalR
                 static_redacted_literal("SkillSpec binary path must be absolute"),
             )
         )
-    return ctx.deps.fs.sha256_regular_file(path).bind(compare)
+    return ctx.deps.fs.read_regular_bytes(path, max_bytes=268_435_456).bind(
+        lambda data: _stage_verified(path, expected, data)
+    )
 
 
 def _verify_version(ctx: LaunchContext, manifest: ToolPinManifest, path: Path) -> EvalResult[Path]:
@@ -142,6 +173,35 @@ def _verify_version(ctx: LaunchContext, manifest: ToolPinManifest, path: Path) -
         return Ok(path)
 
     return spawn(ctx, (str(path), manifest.version_flag), VERSION_TIMEOUT_SECONDS).bind(compare)
+
+
+def discard_staging(path: Path) -> bool:
+    try:
+        shutil.rmtree(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    else:
+        return True
+
+
+def _versioned_stage(
+    ctx: LaunchContext,
+    manifest: ToolPinManifest,
+    staged: tuple[Path, Path],
+) -> EvalResult[tuple[Path, Path]]:
+    result = _verify_version(ctx, manifest, staged[0])
+    if isinstance(result, Error):
+        if not discard_staging(staged[1]):
+            return Error(
+                tamper(
+                    "skillspec_binary_cleanup_failed",
+                    static_redacted_literal("SkillSpec staged binary cleanup failed"),
+                )
+            )
+        return Error(result.error)
+    return Ok((result.ok, staged[1]))
 
 
 def verify_pinned_binary(
@@ -165,10 +225,15 @@ def verify_pinned_binary(
             )
         )
         .bind(lambda path: _verify_digest(ctx, path, expected))
-        .bind(lambda path: _verify_version(ctx, manifest, path))
-        .map(
-            lambda path: PinnedBinary(
-                path=path, sha256=expected, platform=platform, manifest=manifest
+        .bind(
+            lambda staged: _versioned_stage(ctx, manifest, staged).map(
+                lambda path: PinnedBinary(
+                    path=path[0],
+                    sha256=expected,
+                    platform=platform,
+                    manifest=manifest,
+                    staging_dir=path[1],
+                )
             )
         )
     )

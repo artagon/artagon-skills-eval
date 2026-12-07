@@ -21,6 +21,7 @@ from artagon_eval_core.cli.services import (
     unavailable,
 )
 from artagon_eval_core.domain.errors import (
+    EvalError,
     EvalResult,
     IsolationTamperError,
     NormativeExitCode,
@@ -50,11 +51,11 @@ from artagon_eval_core.domain.stats_inference import (
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.plugins.contracts import TelemetryExportReceipt
 
+_FROZEN_NAME: Final = "manifest.frozen.json"
+
 
 def trace_query(
-    ctx: typer.Context,
-    campaign_dir: CampaignDir,
-    sql: Annotated[str, typer.Option("--sql")],
+    ctx: typer.Context, campaign_dir: CampaignDir, sql: Annotated[str, typer.Option("--sql")]
 ) -> None:
     """Query campaign traces through a read-only database connection."""
     runtime = get_runtime_context(ctx)
@@ -66,29 +67,29 @@ def trace_query(
     complete(runtime, "trace-query", service.query_readonly_sql(campaign_dir, sql))
 
 
+def holdout_hash_required() -> EvalError:
+    """Exit 5: an unhashed export needs proof that the campaign holds no holdout trace."""
+    return IsolationTamperError(
+        reason_code="holdout_hash_required",
+        message=static_redacted_literal("Holdout trace export requires --hash-holdout-payloads"),
+    )
+
+
 def export_campaign(
-    runtime: CliRuntimeContext,
-    options: TraceExportOptions,
+    runtime: CliRuntimeContext, options: TraceExportOptions
 ) -> EvalResult[TelemetryExportReceipt]:
     if not options.export_format.strip():
         return Error(invalid("invalid_export_format"))
     service = runtime.services.trace
-    if not options.hash_holdout_payloads:
-        required = IsolationTamperError(
-            reason_code="holdout_hash_required",
-            message=static_redacted_literal(
-                "Holdout trace export requires --hash-holdout-payloads"
-            ),
-        )
-        if service is None:
-            return Error(required)
-        holdout = service.contains_holdout(options.campaign_dir)
-        if isinstance(holdout, Error):
-            return Error(holdout.error)
-        return Error(required) if holdout.ok else service.export_traces(options)
+    hashed = options.hash_holdout_payloads
     if service is None:
-        return Error(unavailable("trace-exporter"))
-    return service.export_traces(options)
+        return Error(unavailable("trace-exporter") if hashed else holdout_hash_required())
+    holdout: EvalResult[bool] = (
+        Ok(False) if hashed else service.contains_holdout(options.campaign_dir)
+    )
+    if isinstance(holdout, Error):
+        return Error(holdout.error)
+    return Error(holdout_hash_required()) if holdout.ok else service.export_traces(options)
 
 
 def trace_export(
@@ -123,7 +124,11 @@ def trace_export(
         allow_remote_export=allow_remote_export,
         repo_root=runtime.target.repo_root,
     )
-    complete(runtime, "trace-export", export_campaign(runtime, options))
+    result = export_campaign(runtime, options)
+    wrote = out is not None and result.is_ok()
+    from artagon_eval_core.cli.app import complete_cli  # lazy: `app` imports this module
+
+    complete_cli(runtime, "trace-export", result, "campaign_artifacts" if wrote else "none")
 
 
 def register_trace_commands(app: typer.Typer) -> None:
@@ -133,9 +138,6 @@ def register_trace_commands(app: typer.Typer) -> None:
 
 def create_trace_app() -> typer.Typer:
     return standalone_app(register_trace_commands)
-
-
-_FROZEN_NAME: Final = "manifest.frozen.json"
 
 
 def verify_manifest(manifest: FrozenManifest) -> EvalResult[FrozenManifest]:

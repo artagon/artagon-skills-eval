@@ -37,7 +37,7 @@
       "files": [],
       "expectations": [
         "Use `harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json` with the local --endpoint and no --out.",
-        "Include --hash-holdout-payloads for test or unsplit traces.",
+        "Include --hash-holdout-payloads and --hmac-key-file for test or unsplit traces.",
         "Explain the loopback default. Do not enable --allow-remote-export without explicit operator authorization."
       ]
     },

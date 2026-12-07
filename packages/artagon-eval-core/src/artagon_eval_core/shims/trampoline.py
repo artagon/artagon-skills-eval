@@ -8,11 +8,20 @@ import os
 import stat
 import sys
 import time
-from collections.abc import Sequence
 
 from artagon_eval_core.shims._hot_env import BillingFailure, prepare_env
-from artagon_eval_core.shims._hot_io import append, cleaner_for, load_descriptor, primary_receipt
+from artagon_eval_core.shims._hot_io import (
+    append,
+    clean_text,
+    cleaner_for,
+    load_descriptor,
+    primary_receipt,
+)
 from artagon_eval_core.shims.wire import HotPathShimDescriptor, encode_json_bytes
+
+TYPE_CHECKING = False  # ADR-0012: keep `typing` off the cold-import path
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _PROBES = frozenset(("--version", "-V", "-v", "--help", "-h", "version"))
 
@@ -74,33 +83,35 @@ def _launch(desc: HotPathShimDescriptor, path: str, args: list[str], fd: int, di
     for value in cleaner_for(desc, env).exact_secrets:
         cleaner.register_secret(value)
     record: dict[str, object] = dict(
-        trial_id=cleaner.scrub_text(desc.trial_id),
+        # Descriptor identity is control-plane data; the secret scrubber never rewrites it.
+        trial_id=clean_text(desc.trial_id),
         harness=desc.harness,
         pid=os.getpid(),
         ppid=os.getppid(),
         started_wall_ns=time.time_ns(),
         started_mono_ns=time.monotonic_ns(),
-        final_argv=[cleaner.scrub_text(a) for a in argv],
-        cwd=cleaner.scrub_text(os.getcwd()),
+        final_argv=[cleaner.scrub_text(clean_text(a)) for a in argv],
+        cwd=cleaner.scrub_text(clean_text(os.getcwd())),
     )
     if primary:
         record.update(
             schema_version="harness-eval-shim-exec/v1",
             auth_mode=desc.auth_mode,
             pin_mode=desc.pin_mode,
-            real_binary=cleaner.scrub_text(desc.real_binary),
+            real_binary=cleaner.scrub_text(clean_text(desc.real_binary)),
             observed_binary_sha256=digest,
             observed_binary_size=os.fstat(fd).st_size,
             billing_guard_verified=True,
             secret_file_consumed=bool(secrets),
         )
-        primary_receipt(desc.shim_receipt_path, encode_json_bytes(record))
+        # The stdlib codec keeps `msgspec` and `tempfile` off the launch path.
+        primary_receipt(desc.shim_receipt_path, encode_json_bytes(record, force_stdlib=True))
         env.update(
             ARTHARNESS_ACTIVE="1", ARTHARNESS_TRIAL_ID=desc.trial_id, ARTHARNESS_DESCRIPTOR=path
         )
     else:
         record["kind"] = "metadata_probe" if probe else "nested_exec"
-        append(desc.child_execs_path, encode_json_bytes(record))
+        append(desc.child_execs_path, encode_json_bytes(record, force_stdlib=True))
     _exec(desc.real_binary, fd, argv, env)
 
 

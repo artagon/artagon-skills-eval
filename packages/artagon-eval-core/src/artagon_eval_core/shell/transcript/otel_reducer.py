@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import partial
 
 from expression import NOTHING, Option, Some
 from pydantic import Field
@@ -23,15 +24,18 @@ from artagon_eval_core.domain.trace_models import SpanKind, SpanStatus
 from artagon_eval_core.domain.types import FrozenModel, PersistentMap, empty_persistent_map
 from artagon_eval_core.ports.effects import SecretScrubberPort
 from artagon_eval_core.shell.transcript.common import (
+    INT64_MAX,
     DecodedUsage,
+    FaultLog,
     JsonObject,
     build_model,
+    finite_float,
     first_some,
     get_float,
     get_int,
     get_str,
+    keep_valid,
     opt,
-    sequence_results,
     sum_usage,
     to_json_value,
 )
@@ -157,40 +161,44 @@ def _summary_fields(raw: tuple[RawSpan, ...], metrics: MetricUsage) -> tuple[Dec
     totals = metrics.totals
 
     def token(name: Counter) -> Option[int]:
-        value = totals.get(name)
-        return NOTHING if value is None else Some(int(value))
+        value = finite_float(totals.get(name))  # a float sum can overflow to inf
+        return NOTHING if value is None else Some(min(int(value), INT64_MAX))
 
     usage = DecodedUsage(
         input_tokens=token("input"),
         output_tokens=token("output"),
         cache_read_tokens=token("cache_read"),
         reasoning_tokens=token("reasoning"),
-        cost_usd=opt(totals.get("cost")),
+        cost_usd=opt(finite_float(totals.get("cost"))),
     )
     return usage, metrics.usage_complete
 
 
 def reduce_otel(
-    records: tuple[object, ...], scrubber: SecretScrubberPort
+    records: tuple[object, ...], scrubber: SecretScrubberPort, log: FaultLog | None = None
 ) -> EvalResult[OtelSummary]:
-    """Reduce normalized or raw OTLP records; unclassified internal spans are dropped."""
-    raw = _dedupe(tuple(iter_raw_spans(records)))
-    metrics = reduce_metrics(records)
-    usage, complete = _summary_fields(raw, metrics)
-    span_ttfts = [span.ttft_ms for span in raw if span.ttft_ms is not None]
+    """Reduce normalized or raw OTLP records; unclassified internal spans are dropped.
+
+    Degrades per record: a span or metric record that raises or fails validation is dropped
+    and tallied in `log`; the remaining records still reduce to a summary.
+    """
+    raw = _dedupe(tuple(iter_raw_spans(records, log)))
+    metrics = reduce_metrics(records, log)
+    spans = keep_valid(partial(_reduce_span, scrubber=scrubber), raw, "otel_span", log)
+    kept_ids = frozenset(span.span_id for span in spans)
+    kept = tuple(span for span in raw if span.span_id in kept_ids)
+    usage, complete = _summary_fields(kept, metrics)
+    span_ttfts = [span.ttft_ms for span in kept if span.ttft_ms is not None]
     ttft = metrics.ttft_ms if metrics.ttft_ms is not None else min(span_ttfts, default=None)
-    models = (opt(_model(span.attributes)) for span in raw)
-    return sequence_results(_reduce_span(span, scrubber) for span in raw).bind(
-        lambda spans: build_model(
-            OtelSummary,
-            {
-                "spans": spans,
-                "usage": usage,
-                "usage_complete": complete,
-                "cost_complete": usage.cost_usd.is_some(),
-                "ttft_ms": opt(ttft),
-                "observed_model": first_some(models),
-                "record_count": len(records),
-            },
-        )
+    return build_model(
+        OtelSummary,
+        {
+            "spans": spans,
+            "usage": usage,
+            "usage_complete": complete,
+            "cost_complete": usage.cost_usd.is_some(),
+            "ttft_ms": opt(ttft),
+            "observed_model": first_some(span.model for span in spans),
+            "record_count": len(records),
+        },
     )

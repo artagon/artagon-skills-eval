@@ -22,6 +22,7 @@ from artagon_eval_core.ports.effects import SubprocessRequest, SubprocessResult
 from artagon_eval_core.ports.fakes import FakeSubprocessPort, make_fake_runtime_deps
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.shell.custody_fs import PosixFilesystemPort
+from artagon_eval_evoskill import loader as loader_module
 
 SEED = "---\nname: demo\ndescription: Teach a task.\n---\nold guidance\n"
 WINNER = SEED.replace("old guidance", "winning guidance")
@@ -42,6 +43,7 @@ class Task:
 
 @pytest.fixture
 def wheel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(loader_module, "_API_SHA256", sha256(API.encode()).hexdigest())
     folder = tmp_path / "dist"
     info = folder / "evoskill-2.0.0.dist-info"
     info.mkdir(parents=True)

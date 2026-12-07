@@ -93,7 +93,13 @@ def test_adapter_stages_a_candidate_after_private_workspace_cleanup(
         optimizer,
         "verify_installed_sleep_tree",
         lambda _fs, pin: Ok(
-            SleepTreeReceipt(version=pin.version, sha256=pin.reviewed_component.sha256, files=32)
+            SleepTreeReceipt(
+                version=pin.version,
+                sha256=pin.reviewed_component.sha256,
+                files=32,
+                root=Path("/fixture/skillopt_sleep"),
+                sources=(),
+            )
         ),
     )
     ports.keyring.separation["claude"] = "separated"
@@ -101,7 +107,7 @@ def test_adapter_stages_a_candidate_after_private_workspace_cleanup(
     candidate = json.dumps({"edits": [{"section": 1, "body": "Refined body.\n"}]})
     ports.subprocess.results[("/fixture/claude", *CLAUDE_REFLECT_ARGS)] = SubprocessResult(
         returncode=0,
-        stdout=json.dumps({"is_error": False, "result": candidate}),
+        stdout=json.dumps({"type": "result", "result": candidate}) + "\n",
         stderr="",
         timed_out=False,
         duration_ms=0.0,

@@ -71,7 +71,7 @@ ORDER BY misses DESC
 
 ## 5. Export redacted OpenTelemetry data
 
-Write a local OTLP JSON file. Campaigns containing test or unsplit trials require `--hash-holdout-payloads` together with `--hmac-key-file` pointing to a `0600` private HMAC key file.
+Write a local OTLP JSON file. Campaigns containing test or unsplit trials require `--hash-holdout-payloads` together with `--hmac-key-file` pointing to a `0600` private HMAC key file. Create a 32-byte key as 64 ASCII hexadecimal characters with `openssl rand -hex 32`, then restrict its permissions with `chmod 0600 HMAC_KEY_FILE`.
 
 ```sh
 harness-eval --output json trace-export --campaign CAMPAIGN_DIR --format otlp-json --hash-holdout-payloads --hmac-key-file HMAC_KEY_FILE --out spans.json

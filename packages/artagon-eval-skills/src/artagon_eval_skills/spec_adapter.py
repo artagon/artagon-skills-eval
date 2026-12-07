@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 import unicodedata
@@ -9,15 +10,17 @@ from collections.abc import Callable, Iterator, Mapping
 from inspect import getattr_static as _gs
 from pathlib import Path
 from types import MemberDescriptorType
-from typing import Annotated, Final, TypeGuard
+from typing import Final, TypeGuard
 
 import yaml
 from expression import NOTHING, Error, Ok, Some, option
-from pydantic import Field, ValidationError
+from pydantic import ValidationError
 from rpds import HashTrieMap
 from skills_ref import parser as sr_parser, validator as sr_validator
 
 from artagon_eval_core import domain as _d, ports as _p, runtime as _r
+from artagon_eval_core.shell.custody_fs import PosixFilesystemPort
+from artagon_eval_skills.spec_models import SkillFrontmatter
 
 type _Pos = tuple[int | None, int | None]
 type _RK = tuple[str, str]
@@ -55,37 +58,24 @@ _C_ASCII: Final[_d.RedactedStr] = _d.static_redacted_literal("non_ascii_skill_id
 _C_SPEC: Final[_d.RedactedStr] = _d.static_redacted_literal("agentskills_spec_violation")
 
 
-class SkillFrontmatter(_d.FrozenModel):
-    """Frozen Tier-0 agentskills.io manifest produced exclusively by spec_adapter."""
-
-    name: _d.SkillId
-    description: Annotated[str, Field(min_length=1, max_length=1024)]
-    license: _d.NullableOption[_d.NonEmptyStr] = NOTHING
-    compatibility: _d.NullableOption[Annotated[str, Field(min_length=1, max_length=500)]] = NOTHING
-    allowed_tools: tuple[_d.NonEmptyStr, ...] = ()
-    metadata: _d.PersistentMap[str, str] = Field(default_factory=_d.empty_persistent_map)
-    disable_model_invocation: _d.NullableOption[bool] = NOTHING
-    user_invocable: _d.NullableOption[bool] = NOTHING
-    body_markdown: str
-    skill_dir: Path
-    skill_rel_dir: _d.NullableOption[_d.RelativeRepoPath] = NOTHING
-
-
 def _err(sc: _Scrub, c: _d.RedactedStr, m: str, p: _Pos = (None, None), rk: _RK = _DEF_RK) -> _Err:
     d: dict[str, _d.RedactedJsonValue] = {rk[1]: c}
     d.update((k, v) for k, v in (("line", p[0]), ("column", p[1])) if v is not None)
     return _d.SchemaUsageError(reason_code=rk[0], message=sc.scrub(m), details=HashTrieMap(d))
 
 
-def _read_skill_markdown(skill_dir: Path) -> _d.EvalResult[str]:
-    if not (skill_md := skill_dir / "SKILL.md").is_file():
+def _read_skill_markdown(skill_dir: Path, raw_text: str | None = None) -> _d.EvalResult[str]:
+    if raw_text is not None:
+        return Ok(raw_text.lstrip("\ufeff"))
+    if not os.path.lexists(skill_md := skill_dir / "SKILL.md"):
         msg = _d.static_redacted_literal("SKILL.md not found in target skill directory")
         return Error(_d.SchemaUsageError(reason_code="skill_md_missing", message=msg))
-    try:
-        return Ok(skill_md.read_text(encoding="utf-8").lstrip("\ufeff"))
-    except (OSError, UnicodeDecodeError):
-        msg = _d.static_redacted_literal("Failed to read SKILL.md as UTF-8")
-        return Error(_d.SchemaUsageError(reason_code="skill_md_unreadable", message=msg))
+    match PosixFilesystemPort().read_regular_utf8(skill_md, max_bytes=1_048_576):
+        case Ok(text):
+            return Ok(text.lstrip("\ufeff"))
+        case Error(_):
+            msg = _d.static_redacted_literal("Failed to read SKILL.md as UTF-8")
+            return Error(_d.SchemaUsageError(reason_code="skill_md_unreadable", message=msg))
 
 
 def _split_frontmatter_lines(raw: str, sc: _Scrub) -> _d.EvalResult[tuple[str, str]]:
@@ -278,11 +268,17 @@ def _to_fm(m: _ObjMap, fl: _Flags, body: str, d: Path, rel: _Rel) -> SkillFrontm
 
 
 def load_and_validate_spec_tier0(
-    skill_dir: Path, *, skill_rel_dir: _Rel = None, scrubber: _Scrub | None = None
+    skill_dir: Path,
+    *,
+    skill_rel_dir: _Rel = None,
+    scrubber: _Scrub | None = None,
+    raw_text: str | None = None,
 ) -> _d.EvalResult[SkillFrontmatter]:
     """Tier-0 validation delegating canonical agentskills.io rules to official `skills-ref`."""
     sc = _r.SecretVault() if scrubber is None else scrubber
-    s1 = _read_skill_markdown(skill_dir).bind(lambda raw: _split_frontmatter_lines(raw, sc))
+    s1 = _read_skill_markdown(skill_dir, raw_text).bind(
+        lambda raw: _split_frontmatter_lines(raw, sc)
+    )
     s2 = s1.bind(lambda fb: _inspect_yaml_events(fb[0], sc).map(lambda af: (fb[0], fb[1], af)))
     s3 = s2.bind(lambda t: _sr_parse(t[0], sc).map(lambda rm: (rm, t[1], t[2])))
     match s3.bind(lambda u: _reconcile(u[0], u[2], sc).map(lambda r: (r[0], r[1], u[1]))):

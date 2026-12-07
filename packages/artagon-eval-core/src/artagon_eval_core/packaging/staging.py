@@ -40,7 +40,9 @@ PUBLIC_SOURCE_ALLOWLIST: Final[tuple[str, ...]] = (
     "flake.lock",
     "pyproject.toml",
     "README.md",
+    "examples",
     "scripts",
+    "skills",
     "src",
     "nix/locked-versions.json",
     *(
@@ -150,13 +152,20 @@ def _copy_file(src: int, dst: int, name: str, relative: str, before: os.stat_res
 
 
 def _forbidden_name(name: str) -> bool:
+    # `holdout` as a dot-delimited name component (`*.holdout.*`, `holdout.*`, `*.holdout`).
     lowered = name.lower()
     return (
         lowered in FORBIDDEN_ROOT_NAMES
         or lowered == ".agents"
         or lowered.startswith(".env.")
-        or "holdout" in lowered
+        or ".holdout." in f".{lowered}."
     )
+
+
+def _skipped(relative: str, entry: str) -> bool:
+    """Skip caches and, under the exported `skills/` tree only, any holdout-named entry."""
+    skill_holdout = relative.split("/")[0] == "skills" and "holdout" in entry.lower()
+    return entry in _CACHE_NAMES or skill_holdout
 
 
 def _copy_entry(src: int, dst: int, name: str, relative: str, records: list[StageFile]) -> None:
@@ -176,7 +185,7 @@ def _copy_entry(src: int, dst: int, name: str, relative: str, records: list[Stag
         target = os.open(name, _DIR_FLAGS, dir_fd=dst)
         try:
             for entry in sorted(os.listdir(child)):
-                if entry not in _CACHE_NAMES:
+                if not _skipped(relative, entry):
                     _copy_entry(child, target, entry, f"{relative}/{entry}", records)
             if _identity(os.fstat(child)) != _identity(before):
                 raise ValueError
@@ -222,10 +231,8 @@ def _same_directory(parent: int, name: str, expected: os.stat_result) -> bool:
         current = os.stat(name, dir_fd=parent, follow_symlinks=False)
     except FileNotFoundError:
         return False
-    return stat.S_ISDIR(current.st_mode) and (current.st_dev, current.st_ino) == (
-        expected.st_dev,
-        expected.st_ino,
-    )
+    same_id = (current.st_dev, current.st_ino) == (expected.st_dev, expected.st_ino)
+    return stat.S_ISDIR(current.st_mode) and same_id
 
 
 def _populate_stage(
@@ -265,8 +272,6 @@ def _stage(root: Path, destination: Path) -> StageManifest:
     source = _open_directory(root_path)
     try:
         original = os.fstat(source)
-        if FORBIDDEN_ROOT_NAMES.intersection(os.listdir(source)):
-            raise ValueError
         parent = _open_directory(stage_path.parent)
         try:
             return _populate_stage(parent, stage_path, source, original)

@@ -7,11 +7,12 @@ A reflection prompt is accepted only when every fenced block carries a valid hea
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from typing import Final, Literal
 
 from expression import Error, Ok
 
-from artagon_eval_core.domain.errors import EvalResult
+from artagon_eval_core.domain.errors import EvalResult, SchemaUsageError
 from artagon_eval_core.domain.primitives import (
     SAFE_ID_PATTERN,
     HmacKeyId,
@@ -29,15 +30,18 @@ from artagon_eval_skillopt.asi import (
     has_structural_token,
 )
 
-_SIGNED_BLOCK_RE: Final[re.Pattern[str]] = re.compile(
-    r"^(?P<header>\[ahe_provenance task_id=(?P<task_id>[^\s=\]]+) split=(?P<split>[^\s=\]]+)"
-    r" tag=[0-9a-f]{64}\])\n(?P<block>"
-    + re.escape(OPEN_TAG)
-    + r"\n.*?\n"
-    + re.escape(CLOSE_TAG)
-    + r")$",
-    re.DOTALL | re.MULTILINE,
+_HEADER_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\[ahe_provenance task_id=(?P<task_id>[^\s=\]]+) split=(?P<split>[^\s=\]]+)"
+    r" tag=[0-9a-f]{64}\]$"
 )
+
+
+@dataclass(frozen=True, slots=True)
+class _SignedBlock:
+    header: str
+    task_id: str
+    split: str
+    block: str
 
 
 def _rejected[T](reason_code: str) -> EvalResult[T]:
@@ -58,8 +62,17 @@ def sign_block(
     block: str,
 ) -> EvalResult[ProvenanceTag]:
     """Sign one fenced block. The split type makes a holdout signature unrepresentable."""
+    try:
+        parsed_id = parse_task_id(task_id)
+    except ValueError:
+        return Error(
+            SchemaUsageError(
+                reason_code="provenance_task_id_invalid",
+                message=static_redacted_literal("Trajectory task identifier is invalid"),
+            )
+        )
     return custody.sign_provenance(
-        key_id, task_id=parse_task_id(task_id), split=split, payload_sha256=sha256_text(block)
+        key_id, task_id=parsed_id, split=split, payload_sha256=sha256_text(block)
     )
 
 
@@ -76,17 +89,17 @@ def _header_split(raw: str) -> EvalResult[TaskSplit]:
 
 
 def _verify_match(
-    custody: HmacCustodyPort, key_id: HmacKeyId, found: re.Match[str]
+    custody: HmacCustodyPort, key_id: HmacKeyId, found: _SignedBlock
 ) -> EvalResult[ProvenanceTag]:
-    task_id = found.group("task_id")
-    block = found.group("block")
+    task_id = found.task_id
+    block = found.block
     if re.fullmatch(SAFE_ID_PATTERN, task_id) is None or not _valid_block(block):
         return _rejected("provenance_malformed")
     refused: EvalResult[ProvenanceTag] = _rejected("provenance_rejected")
-    return _header_split(found.group("split")).bind(
+    return _header_split(found.split).bind(
         lambda split: custody.verify_provenance(
             key_id,
-            header_line=found.group("header"),
+            header_line=found.header,
             task_id=parse_task_id(task_id),
             split=split,
             payload_sha256=sha256_text(block),
@@ -112,10 +125,34 @@ def verify_prompt_provenance(
     A prompt with no block, an unsigned or malformed block, a tampered body, or a
     `test` split header fails closed with `IsolationTamperError` (exit 5).
     """
-    matches = tuple(_SIGNED_BLOCK_RE.finditer(text))
+    lines = text.split("\n")
+    matches: list[_SignedBlock] = []
+    residue: list[str] = []
+    index = 0
+    while index < len(lines):
+        header = _HEADER_RE.fullmatch(lines[index])
+        if header is None:
+            residue.append(lines[index])
+            index += 1
+            continue
+        if index + 1 >= len(lines) or lines[index + 1] != OPEN_TAG:
+            return _rejected("provenance_malformed")
+        end = index + 2
+        while end < len(lines) and lines[end] != CLOSE_TAG:
+            end += 1
+        if end >= len(lines):
+            return _rejected("provenance_malformed")
+        matches.append(
+            _SignedBlock(
+                header=lines[index],
+                task_id=header.group("task_id"),
+                split=header.group("split"),
+                block="\n".join(lines[index + 1 : end + 1]),
+            )
+        )
+        index = end + 1
     if not matches:
         return _rejected("provenance_missing")
-    residue = _SIGNED_BLOCK_RE.sub("", text)
-    if has_structural_token(residue):
+    if has_structural_token("\n".join(residue)):
         return _rejected("provenance_malformed")
-    return traverse(matches, lambda found: _verify_match(custody, key_id, found)).map(len)
+    return traverse(tuple(matches), lambda found: _verify_match(custody, key_id, found)).map(len)

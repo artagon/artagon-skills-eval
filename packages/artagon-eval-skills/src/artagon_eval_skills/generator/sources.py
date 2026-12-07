@@ -32,11 +32,19 @@ from .models import (
     TriggerRow,
     TriggerRows,
 )
-from .rubrics import EXECUTION_RUBRIC, PLAN_RUBRIC
+from .rubrics import execution_rubric, plan_rubric
 
 
 class SourceError(ValueError):
     """A canonical source violated the generator contract."""
+
+
+class InvalidSplitSourceError(SourceError):
+    """A source declares a split outside the closed split vocabulary."""
+
+
+class HoldoutContaminationSourceError(SourceError):
+    """A task or prompt collides across quarantined splits."""
 
 
 def _metadata(row: Metadata, rubric: Rubric, version: ContractVersion) -> None:
@@ -57,7 +65,7 @@ def _split(row: CaseRow | TriggerRow, fallback: TaskSplit | None) -> TaskSplit:
     parsed = parse_task_split(row.split)
     if isinstance(parsed, Error):
         msg = "Invalid task split"
-        raise SourceError(msg)
+        raise InvalidSplitSourceError(msg)
     return parsed.ok
 
 
@@ -71,9 +79,11 @@ def _legacy_split(index: int, count: int) -> TaskSplit:
 
 def _fixture(tree: ConfinedTree, folder: PurePath, item: str | Fixture) -> ResolvedFixture:
     fixture = Fixture(path=item) if isinstance(item, str) else item
-    data = tree.read_optional(folder / fixture.path)
+    data: bytes | None
     if fixture.content is not None:
         data = fixture.content.encode("utf-8")
+    else:
+        data = tree.read_optional(folder / fixture.path)
     if data is None:
         msg = "Missing execution fixture"
         raise SourceError(msg)
@@ -105,6 +115,8 @@ def _case(
         expected_output=row.expected_output or "; ".join(row.expectations),
         expectations=row.expectations,
         files=fixtures,
+        verifier_cmd=row.verifier_cmd,
+        trace_assertions=row.trace_assertions,
     )
 
 
@@ -134,8 +146,8 @@ def _check_ids(doc: CaseDocument) -> None:
 
 def _check_row(row: CaseRow, rubric: Rubric, version: ContractVersion) -> None:
     _metadata(row, rubric, version)
-    if rubric.tier == "plan" and row.files:
-        msg = "Plan cases cannot stage execution files"
+    if rubric.tier == "plan" and (row.files or row.verifier_cmd or row.trace_assertions):
+        msg = "Plan cases cannot declare execution files or verifiers"
         raise SourceError(msg)
     if version == V2 and not row.task_family:
         msg = "A v2 case requires a task family"
@@ -143,7 +155,7 @@ def _check_row(row: CaseRow, rubric: Rubric, version: ContractVersion) -> None:
 
 
 def _trigger(row: TriggerRow, version: ContractVersion) -> Trigger:
-    _metadata(row, PLAN_RUBRIC, version)
+    _metadata(row, plan_rubric(), version)
     return Trigger(
         query=row.query,
         should_trigger=row.should_trigger,
@@ -165,7 +177,7 @@ def _triggers(raw: bytes, skill: str, behavior: ContractVersion | None) -> tuple
     version: ContractVersion
     if isinstance(parsed, TriggerDocument):
         version = V2
-        _metadata(parsed, PLAN_RUBRIC, version)
+        _metadata(parsed, plan_rubric(), version)
         if parsed.skill_name is not None and parsed.skill_name != skill:
             msg = "Trigger skill name does not match its directory"
             raise SourceError(msg)
@@ -179,22 +191,33 @@ def _triggers(raw: bytes, skill: str, behavior: ContractVersion | None) -> tuple
     return tuple(_trigger(row, version) for row in rows)
 
 
+def _case_sources(
+    tree: ConfinedTree, folder: PurePath, skill: str, plan: bytes | None, execution: bytes | None
+) -> tuple[tuple[Case, ...], ContractVersion | None]:
+    cases: tuple[Case, ...] = ()
+    version: ContractVersion | None = None
+    if plan is not None:
+        doc = CaseDocument.model_validate_json(plan)
+        version = doc.contract_version or V1
+        cases = _cases(tree, folder, doc, plan_rubric(), skill)
+    if execution is not None:
+        execution_doc = CaseDocument.model_validate_json(execution)
+        execution_version = execution_doc.contract_version or V1
+        if version is not None and execution_version != version:
+            msg = "Plan and execution contract versions disagree"
+            raise SourceError(msg)
+        version = execution_version
+        prefix = skill if plan is None else f"{skill}-exec"
+        cases += _cases(tree, folder, execution_doc, execution_rubric(), prefix)
+    return cases, version
+
+
 def load_sources(tree: ConfinedTree, folder: PurePath, *, skill: str, project: str) -> Sources:
     plan = tree.read_optional(folder / "evals.json")
     execution = tree.read_optional(folder / "execution-evals.json")
     trigger = tree.read_optional(folder / "trigger-evals.json")
-    cases: tuple[Case, ...] = ()
-    version: ContractVersion | None = None
     if any(source is not None for source in (plan, execution, trigger)):
         _ = TypeAdapter[SkillId](SkillId).validate_python(skill)
-    if plan is not None:
-        doc = CaseDocument.model_validate_json(plan)
-        version = doc.contract_version or V1
-        cases = _cases(tree, folder, doc, PLAN_RUBRIC, skill)
-    if execution is not None:
-        prefix = skill if plan is None else f"{skill}-exec"
-        cases += _cases(
-            tree, folder, CaseDocument.model_validate_json(execution), EXECUTION_RUBRIC, prefix
-        )
+    cases, version = _case_sources(tree, folder, skill, plan, execution)
     triggers = () if trigger is None else _triggers(trigger, skill, version)
     return Sources(plugin_name=project, cases=cases, triggers=triggers)

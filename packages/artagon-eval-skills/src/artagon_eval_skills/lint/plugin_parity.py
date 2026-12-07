@@ -9,8 +9,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from expression import Error, Ok
+
 from artagon_eval_core.domain.primitives import RedactedStr, static_redacted_literal
 from artagon_eval_core.ports.effects import SecretScrubberPort
+from artagon_eval_core.shell.custody_fs import PosixFilesystemPort
 from artagon_eval_skills.lint.eval_parity import KIMI_RE, check_eval_suites as check_eval_suites
 from artagon_eval_skills.lint.models import LintFinding, LintSeverity, make_finding
 from artagon_eval_skills.lint.portability import is_relative_only, local_path_hits
@@ -18,7 +21,6 @@ from artagon_eval_skills.lint.scan import (
     is_mapping,
     is_sequence,
     parse_structured,
-    read_text_nofollow,
     rel_posix,
 )
 from artagon_eval_skills.lint.security import secret_hit_lines
@@ -125,25 +127,44 @@ def _text_findings(scan: _PluginScan, rel: str, text: str) -> Iterator[LintFindi
         yield scan.finding("error", rule_id, message, rel, line_no)
 
 
+def _path_findings(scan: _PluginScan, facts: ManifestFacts, doc: _Doc) -> Iterator[LintFinding]:
+    for key in _PATH_KEYS:
+        for path in _declared_paths(doc, key):
+            if not is_relative_only(path):
+                yield scan.finding("error", "manifest-path-not-relative", _M_PATH, facts.rel)
+            elif key == "skills" and _skills_path_missing(
+                scan.plugin_dir, posixpath.normpath(path)
+            ):
+                yield scan.finding("error", "manifest-skills-path-missing", _M_NO_SKILLS, facts.rel)
+
+
+def _skills_path_missing(plugin_dir: Path, path: str) -> bool:
+    match PosixFilesystemPort().resolve_contained(plugin_dir, path):
+        case Error(_):
+            return True
+        case Ok(contained):
+            return not contained.is_dir() or contained.is_symlink()
+
+
 def _doc_findings(scan: _PluginScan, facts: ManifestFacts, doc: _Doc) -> Iterator[LintFinding]:
     if facts.name is None:
         yield scan.finding("error", "manifest-name-missing", _M_NO_NAME, facts.rel)
     if facts.version is None:
         yield scan.finding("warning", "manifest-version-missing", _M_NO_VERSION, facts.rel)
-    for key in _PATH_KEYS:
-        for path in _declared_paths(doc, key):
-            if not is_relative_only(path):
-                yield scan.finding("error", "manifest-path-not-relative", _M_PATH, facts.rel)
-            elif key == "skills" and not (scan.plugin_dir / path).is_dir():
-                yield scan.finding("error", "manifest-skills-path-missing", _M_NO_SKILLS, facts.rel)
+    yield from _path_findings(scan, facts, doc)
 
 
 def _inspect_manifest(
     scan: _PluginScan, rel: str
 ) -> tuple[tuple[LintFinding, ...], ManifestFacts | None]:
-    state, text = read_text_nofollow(scan.plugin_dir / rel)
-    if state != "text":
+    match PosixFilesystemPort().resolve_contained(scan.plugin_dir, rel):
+        case Error(_):
+            return ((scan.finding("error", "manifest-unreadable", _M_UNREADABLE, rel),), None)
+        case Ok(path):
+            read = PosixFilesystemPort().read_regular_utf8(path)
+    if isinstance(read, Error):
         return ((scan.finding("error", "manifest-unreadable", _M_UNREADABLE, rel),), None)
+    text = read.ok
     text_findings = tuple(_text_findings(scan, rel, text))
     doc = parse_structured(rel, text).default_value(None)
     if not is_mapping(doc):

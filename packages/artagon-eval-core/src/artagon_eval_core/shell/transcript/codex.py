@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.domain.trace_models import ToolCallStatus
 from artagon_eval_core.ports.effects import SecretScrubberPort
@@ -83,14 +85,17 @@ def decode_codex_exec(text: str, scrubber: SecretScrubberPort) -> EvalResult[Dec
     events, skipped = iter_json_objects(text)
     acc = TranscriptAccumulator("codex", "codex_exec", skipped_lines=skipped)
     for event in events:
-        acc.event_count += 1
-        kind = get_str(event, "type") or ""
-        if kind in _ITEM_EVENTS:
-            _exec_item(acc, get_obj(event, "item"))
-        elif kind == "turn.completed":
-            acc.add_usage(codex_usage(get_obj(event, "usage")))
-        acc.observe_model(get_str(event, "model"))
+        acc.absorb(partial(_exec_event, acc, event), None)
     return acc.build(scrubber)
+
+
+def _exec_event(acc: TranscriptAccumulator, event: JsonObject) -> None:
+    kind = get_str(event, "type") or ""
+    if kind in _ITEM_EVENTS:
+        _exec_item(acc, get_obj(event, "item"))
+    elif kind == "turn.completed":
+        acc.add_usage(codex_usage(get_obj(event, "usage")))
+    acc.observe_model(get_str(event, "model"))
 
 
 def _parsed_arguments(payload: JsonObject) -> object:
@@ -117,19 +122,23 @@ def decode_codex_rollout(text: str, scrubber: SecretScrubberPort) -> EvalResult[
     acc = TranscriptAccumulator("codex", "codex_rollout", skipped_lines=skipped)
     last_total: JsonObject | None = None
     for event in events:
-        acc.event_count += 1
-        payload = get_obj(event, "payload")
-        kind = get_str(event, "type")
-        if kind == "response_item":
-            _rollout_payload(acc, payload)
-        elif kind == "turn_context":
-            acc.observe_model(get_str(payload, "model"))
-        elif kind == "event_msg" and get_str(payload, "type") == "token_count":
-            total = get_obj(get_obj(payload, "info"), "total_token_usage")
-            last_total = total or last_total
+        last_total = acc.absorb(partial(_rollout_event, acc, event), None) or last_total
     if last_total is not None:
         acc.add_usage(codex_usage(last_total))  # cumulative totals: keep only the last
     return acc.build(scrubber)
+
+
+def _rollout_event(acc: TranscriptAccumulator, event: JsonObject) -> JsonObject | None:
+    """Apply one rollout event; return its cumulative token totals when it reports them."""
+    payload = get_obj(event, "payload")
+    kind = get_str(event, "type")
+    if kind == "response_item":
+        _rollout_payload(acc, payload)
+    elif kind == "turn_context":
+        acc.observe_model(get_str(payload, "model"))
+    elif kind == "event_msg" and get_str(payload, "type") == "token_count":
+        return get_obj(get_obj(payload, "info"), "total_token_usage") or None
+    return None
 
 
 def merge_codex_transcripts(

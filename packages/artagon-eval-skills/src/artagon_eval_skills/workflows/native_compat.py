@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from expression import NOTHING, Ok, Option, Some
-
 from artagon_eval_core.domain.errors import EvalResult, parse_model
 from artagon_eval_core.domain.fp import NullableOption
+from artagon_eval_core.domain.model_spec import parse_optional_model_id
 from artagon_eval_core.domain.primitives import (
-    MODEL_SENTINELS,
     ModelId,
     SafeId,
     TaskSplit,
@@ -47,13 +45,10 @@ class NormalizedResult(FrozenModel):
     score: UnitFloat
 
 
-def normalize_model(raw: object) -> EvalResult[Option[ModelId]]:
-    if raw is None:
-        return Ok(NOTHING)
-    if not isinstance(raw, str):
+def normalize_model(raw: object) -> EvalResult[NullableOption[ModelId]]:
+    if raw is not None and not isinstance(raw, str):
         return invalid("invalid_native_model", static_redacted_literal("Invalid native model"))
-    value = raw.strip()
-    return Ok(NOTHING if value.lower() in MODEL_SENTINELS else Some(value))
+    return parse_optional_model_id(raw)
 
 
 def normalize_case(case: NativeCase) -> EvalResult[EvalCase]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import stat
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePath
@@ -10,7 +11,12 @@ from typing import Final
 from expression import Error, Ok
 from rpds import HashTrieMap
 
-from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError, SchemaUsageError
+from artagon_eval_core.domain.errors import (
+    EvalResult,
+    IsolationTamperError,
+    SchemaUsageError,
+    SplitDataError,
+)
 from artagon_eval_core.domain.primitives import (
     RedactedJsonValue,
     RelativeRepoPath,
@@ -23,7 +29,12 @@ from .filesystem import ConfinedTree, UnsafePathError, open_tree
 from .models import DriftEntry, EmittedArtifact, GenerationReceipt
 from .quarantine import SplitIndex
 from .render import render_suite
-from .sources import SourceError, load_sources
+from .sources import (
+    HoldoutContaminationSourceError,
+    InvalidSplitSourceError,
+    SourceError,
+    load_sources,
+)
 
 __all__ = [
     "DriftEntry",
@@ -54,6 +65,20 @@ def _guard[T](operation: Callable[[], EvalResult[T]]) -> EvalResult[T]:
                 message=static_redacted_literal(
                     "Generated eval paths must be confined regular files"
                 ),
+            )
+        )
+    except HoldoutContaminationSourceError:
+        return Error(
+            IsolationTamperError(
+                reason_code="holdout_split_contaminated",
+                message=static_redacted_literal("Evaluation data crosses quarantined splits"),
+            )
+        )
+    except InvalidSplitSourceError:
+        return Error(
+            SplitDataError(
+                reason_code="invalid_task_split",
+                message=static_redacted_literal("Evaluation source declares an invalid split"),
             )
         )
     except SourceError as exc:
@@ -93,9 +118,19 @@ def emit_skill_eval_artifacts(skill_dir: Path) -> EvalResult[PersistentMap[Relat
 
 
 def _existing(tree: ConfinedTree, folder: PurePath) -> tuple[str, ...]:
-    known = tuple(name for name, _ in tree.entries(folder) if name in _SUITE_FILES)
+    def regular_names(path: PurePath, accepted: Callable[[str], bool]) -> tuple[str, ...]:
+        names: list[str] = []
+        for name, mode in tree.entries(path):
+            if stat.S_ISLNK(mode):
+                raise UnsafePathError
+            if stat.S_ISREG(mode) and accepted(name):
+                names.append(name)
+        return tuple(names)
+
+    known = regular_names(folder, lambda name: name in _SUITE_FILES)
     tasks = tuple(
-        "tasks/" + name for name, _ in tree.entries(folder / "tasks") if name.endswith(".yaml")
+        "tasks/" + name
+        for name in regular_names(folder / "tasks", lambda name: name.endswith(".yaml"))
     )
     return tuple(str(folder / path) for path in (*known, *tasks))
 
@@ -131,7 +166,6 @@ def _plan_skill(tree: ConfinedTree, skill: PurePath, index: SplitIndex) -> _Skil
     wanted = {entry.path for entry in planned}
     extra: list[_Comparison] = []
     for path in sorted(set(_existing(tree, skill / "evals")) - wanted):
-        _ = tree.read_optional(PurePath(path))
         extra.append(_Comparison(path, DriftEntry(rel_path=path, kind="unexpected"), None))
     return _SkillPlan(bool(artifacts), (*planned, *extra))
 
@@ -172,7 +206,7 @@ def _apply(
             changed = tree.write(PurePath(entry.path), entry.replacement)
             (written if changed else unchanged).append(entry.path)
     return GenerationReceipt(
-        repo_root=str(tree.root),
+        repo_root=SecretVault().scrub(str(tree.root)),
         check_only=check,
         skills_processed=sum(p.has_sources for p in plans),
         files_written=tuple(sorted(written)),

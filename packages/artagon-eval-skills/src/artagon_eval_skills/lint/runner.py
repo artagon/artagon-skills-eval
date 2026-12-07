@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -109,14 +110,21 @@ def _lint_skill(
 ) -> SkillLintResult:
     skill_id = skill_id_option(skill_dir.name)
     findings: tuple[LintFinding, ...] = ()
+    ctx = (
+        build_skill_context(skill_dir, root, skill_id, scrubber)
+        if options.tiers != ("tier0",)
+        else None
+    )
     if "tier0" in options.tiers:
-        match load_and_validate_spec_tier0(skill_dir, scrubber=scrubber):
+        match load_and_validate_spec_tier0(
+            skill_dir, scrubber=scrubber, raw_text=None if ctx is None else ctx.text_of("SKILL.md")
+        ):
             case Ok(frontmatter):
                 skill_id = Some(frontmatter.name)
             case Error(err):
                 findings = (_tier0_finding(err, skill_dir, root, skill_id),)
-    if options.tiers != ("tier0",):
-        ctx = build_skill_context(skill_dir, root, skill_id, scrubber)
+    if ctx is not None:
+        ctx = replace(ctx, skill_id=skill_id)
         findings = (*findings, *_tier12_findings(ctx, options))
     return build_skill_result(
         skill_id, str(skill_dir), findings, strict_warnings=options.strict_warnings

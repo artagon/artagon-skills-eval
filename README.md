@@ -24,7 +24,11 @@ Install optional integrations with the tool, or into an existing Python environm
 ```bash
 uv tool install 'artagon-skills-eval[waza,skillspec,dspy,skillopt,evoskill,phoenix,mlflow]'
 uv pip install 'artagon-skills-eval[waza,skillspec,dspy,skillopt,evoskill,phoenix,mlflow]'
+uv tool install 'artagon-skills-eval[all-adapters]'
+uv pip install 'artagon-skills-eval[mlflow-skinny]'
 ```
+
+The `evoskill` extra is pinned to the upstream `2.0.0` source archive at a reviewed commit and SHA-256 in the workspace lock. Install it through this project's uv workspace so the source pin is applied.
 
 From a checkout, run the locked workspace or use the Nix flake:
 
@@ -85,7 +89,7 @@ Run `skill-eval COMMAND --help` for the required paths and options.
 
 `skill-lint` validates skills selected by `--skills-dir`, `--plugin-dir`, or `--all-plugins`. Use `--repo-root` to select the repository. `skill-eval lint` uses the same linter.
 
-`skillopt-runner` checks whether the optional SkillOpt adapter is installed. `harness-eval-nix-check check` validates the locked Nix receipt and accepts `--repo-root` and `--offline`.
+`skillopt-runner status` checks whether the optional SkillOpt adapter is installed. `skillopt-runner dry-run` runs its allowlisted mock-only smoke. `harness-eval-nix-check check` validates the locked Nix receipt and accepts `--repo-root` and `--offline`.
 
 ## Configuration
 
@@ -109,6 +113,10 @@ Choose the installation method for your host. All methods use the portable opera
 - **APM.** From a consumer project, run `apm install artagon/artagon-skills-eval`. [Manifest](apm.yml) · [Lockfile](apm.lock.yaml) · [APM install reference](https://microsoft.github.io/apm/reference/cli/install/)
 
 Optional Python integrations are discovered lazily. Install the needed extras and use `harness-eval adapters` to inspect discovery. A missing adapter reports an unavailable error.
+
+Trace export commands that sign evidence accept `--hmac-key-file`. The file must be a regular file with mode `0600` and contain a 64-character hexadecimal encoding of 32 bytes. Keep it outside source control.
+
+EvoSkill reports `os_sandbox_active=True` only when candidates run inside the OS sandbox, which denies network access and projects no ambient OAuth credentials. Hosted inference is therefore unavailable inside that boundary. The explicit `--allow-unsandboxed-candidates` fallback uses the catalog's `reflect_no_tools` profile, rejects tool use, and records the integrity downgrade. A brokered inference path is deferred until after `v0.2.0`.
 
 ## Verification
 

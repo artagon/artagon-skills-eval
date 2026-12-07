@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.domain.trace_models import ToolCallStatus
 from artagon_eval_core.ports.effects import SecretScrubberPort
@@ -58,19 +60,22 @@ def _result(acc: TranscriptAccumulator, event: JsonObject) -> None:
         acc.add_usage(claude_usage(usage, cost))
 
 
+def _event(acc: TranscriptAccumulator, event: JsonObject) -> None:
+    kind = get_str(event, "type")
+    if kind == "system":
+        acc.observe_model(get_str(event, "model"))
+    elif kind == "assistant":
+        _assistant(acc, get_obj(event, "message"))
+    elif kind == "user":
+        _user(acc, get_obj(event, "message"))
+    elif kind == "result":
+        _result(acc, event)
+
+
 def decode_claude(text: str, scrubber: SecretScrubberPort) -> EvalResult[DecodedTranscript]:
     """Decode Claude stream-json JSONL; malformed lines are counted, never raised."""
     events, skipped = iter_json_objects(text)
     acc = TranscriptAccumulator("claude", "claude_stream", skipped_lines=skipped)
     for event in events:
-        acc.event_count += 1
-        kind = get_str(event, "type")
-        if kind == "system":
-            acc.observe_model(get_str(event, "model"))
-        elif kind == "assistant":
-            _assistant(acc, get_obj(event, "message"))
-        elif kind == "user":
-            _user(acc, get_obj(event, "message"))
-        elif kind == "result":
-            _result(acc, event)
+        acc.absorb(partial(_event, acc, event), None)
     return acc.build(scrubber)

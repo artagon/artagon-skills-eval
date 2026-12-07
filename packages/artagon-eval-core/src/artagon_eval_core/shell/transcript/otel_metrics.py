@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import math
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -10,6 +11,8 @@ from typing import Literal
 
 from artagon_eval_core.shell.transcript.common import (
     EMPTY_OBJECT,
+    RECORD_FAULTS,
+    FaultLog,
     JsonObject,
     get_float,
     get_int,
@@ -160,22 +163,39 @@ def _complete(points: list[_Point]) -> bool:
     return bool(epochs) and all({"input", "output"} <= seen for seen in epochs.values())
 
 
-def reduce_metrics(records: tuple[object, ...]) -> MetricUsage:
-    """Reduce `signal=metrics` records or raw `resourceMetrics` payloads to usage totals."""
+def _record_points(record: JsonObject) -> _Acc:
+    part = _Acc()
+    for prefix, scope in _iter_scopes(record):
+        for metric in get_seq(scope, "metrics"):
+            if not is_object(metric):
+                continue
+            if "time_to_first_token" in (get_str(metric, "name") or ""):
+                _ttft_points(part, metric)
+            else:
+                _sum_points(part, metric, prefix)
+    return part
+
+
+def reduce_metrics(records: tuple[object, ...], log: FaultLog | None = None) -> MetricUsage:
+    """Reduce `signal=metrics` records or raw `resourceMetrics` payloads to usage totals.
+
+    A record that raises contributes nothing: it is dropped whole and tallied in `log`.
+    """
     acc = _Acc()
     for record in records:
         if not is_object(record) or get_str(record, "signal") == "traces":
             continue
-        for prefix, scope in _iter_scopes(record):
-            for metric in get_seq(scope, "metrics"):
-                if not is_object(metric):
-                    continue
-                if "time_to_first_token" in (get_str(metric, "name") or ""):
-                    _ttft_points(acc, metric)
-                else:
-                    _sum_points(acc, metric, prefix)
+        try:
+            part = _record_points(record)
+        except RECORD_FAULTS as exc:
+            if log is not None:
+                log.note("otel_metric", type(exc).__name__)
+            continue
+        acc.points.extend(part.points)
+        acc.ttft.extend(part.ttft)
+    ttft = [value for value in acc.ttft if math.isfinite(value)]
     return MetricUsage(
         totals=MappingProxyType(_totals(acc.points)),
         usage_complete=_complete(acc.points),
-        ttft_ms=min(acc.ttft) if acc.ttft else None,
+        ttft_ms=min(ttft) if ttft else None,
     )

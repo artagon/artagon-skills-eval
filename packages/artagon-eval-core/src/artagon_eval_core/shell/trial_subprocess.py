@@ -34,6 +34,7 @@ __all__ = ["TIMEOUT_RETURNCODE", "PosixSubprocessPort", "SystemClockPort"]
 
 TIMEOUT_RETURNCODE: Final[int] = 124
 _TRUNCATION_MARK: Final[str] = "\n[output truncated]\n"
+_REAP_POLL_SECONDS: Final[float] = 0.02
 
 type _Process = subprocess.Popen[bytes]
 
@@ -53,15 +54,31 @@ def _read_bounded(handle: IO[bytes], limit: int) -> str:
     return text + _TRUNCATION_MARK if len(data) > limit else text
 
 
-def _signal_group(process: _Process, signum: int, *, own_group: bool) -> None:
-    """Signal the child's process group; a child that already exited is not an error."""
+def _signal_group(process: _Process, signum: int, *, own_group: bool) -> bool:
+    """Signal the child's process group; return False when no live member took the signal.
+
+    A child that already exited is not an error. Darwin answers `EPERM`, not `ESRCH`, for a
+    group that holds only zombies (the leader exited and is not yet reaped), so
+    `PermissionError` also means "no live member"; the leader is then signaled directly.
+    """
     try:
         if own_group:
             os.killpg(process.pid, signum)
         else:
             process.send_signal(signum)
     except ProcessLookupError:
-        return
+        return False
+    except PermissionError:
+        return _signal_leader(process, signum)
+    return True
+
+
+def _signal_leader(process: _Process, signum: int) -> bool:
+    try:
+        process.send_signal(signum)  # `Popen` skips a leader that is already reaped
+    except (ProcessLookupError, PermissionError):
+        return False
+    return process.returncode is None
 
 
 class SystemClockPort(ClockPort):
@@ -97,22 +114,38 @@ class PosixSubprocessPort(SubprocessPort):
         with self._lock:
             active = tuple(self._active.values())
         for process, own_group in active:
-            _signal_group(process, signal.SIGTERM, own_group=own_group)
+            _ = _signal_group(process, signal.SIGTERM, own_group=own_group)
         deadline = time.monotonic() + self._grace
         for process, own_group in active:
             try:
                 _ = process.wait(max(0.0, deadline - time.monotonic()))
             except subprocess.TimeoutExpired:
-                _signal_group(process, signal.SIGKILL, own_group=own_group)
+                _ = _signal_group(process, signal.SIGKILL, own_group=own_group)
         return len(active)
 
     def _stop(self, process: _Process, *, own_group: bool) -> None:
-        _signal_group(process, signal.SIGTERM, own_group=own_group)
+        _ = _signal_group(process, signal.SIGTERM, own_group=own_group)
         try:
             _ = process.wait(self._grace)
         except subprocess.TimeoutExpired:
-            _signal_group(process, signal.SIGKILL, own_group=own_group)
+            _ = _signal_group(process, signal.SIGKILL, own_group=own_group)
             _ = process.wait()
+
+    def _reap_group(self, process: _Process) -> None:
+        """Stop what the leader left in its group: `SIGTERM`, a grace period, then `SIGKILL`.
+
+        Runs on every exit path. When the group is already empty, the first signal reports
+        no live member and this returns at once, so a clean exit pays no delay.
+        """
+        for signum in (signal.SIGTERM, signal.SIGKILL):
+            if not _signal_group(process, signum, own_group=True):
+                return
+            deadline = time.monotonic() + self._grace
+            while time.monotonic() < deadline:
+                _ = process.poll()  # reap the leader so that it cannot hold the group open
+                if not _signal_group(process, 0, own_group=True):
+                    return
+                time.sleep(_REAP_POLL_SECONDS)
 
     def _wait(self, process: _Process, request: SubprocessRequest) -> tuple[int, bool]:
         own_group = request.new_process_group
@@ -124,6 +157,8 @@ class PosixSubprocessPort(SubprocessPort):
             self._stop(process, own_group=own_group)
             return TIMEOUT_RETURNCODE, True
         finally:
+            if own_group:
+                self._reap_group(process)
             with self._lock:
                 _ = self._active.pop(process.pid, None)
 

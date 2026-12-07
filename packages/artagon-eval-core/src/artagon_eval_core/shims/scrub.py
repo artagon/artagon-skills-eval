@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable, Iterator, Mapping
 from functools import lru_cache
-from typing import Final
+
+TYPE_CHECKING = False  # ADR-0012: keep `typing` off the cold-import path
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Iterator, Mapping
+    from typing import Final
 
 REDACTED_PLACEHOLDER: Final[str] = "[REDACTED_SECRET]"
 
@@ -86,11 +89,7 @@ _PII_EXACT_KEYS_LOWER: frozenset[str] = frozenset(
         "tenantid",
     }
 )
-_PII_DOTTED_PREFIXES: tuple[str, ...] = (
-    "enduser.",
-    "account.",
-    "customer.",
-)
+_PII_DOTTED_PREFIXES: tuple[str, ...] = ("enduser.", "account.", "customer.")
 
 
 @lru_cache(maxsize=1)
@@ -131,8 +130,17 @@ _BASIC_B64_PATTERN: Final[str] = (
     r"(?![A-Za-z0-9._~+/=-])"
 )
 _AUTH_PATTERN_NAMES: Final[frozenset[str]] = frozenset({"auth_header", "basic_auth_b64"})
+# Scoped flags only: `_compiled_patterns` joins patterns as `(?:a)|(?:b)`, where a global
+# `(?s)` is a compile error. The terminated body stops at the next BEGIN/END marker (linear
+# time); an unterminated header redacts only PEM body characters, never trailing log text.
+_PEM_END: Final[str] = r"-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
+_PEM_PRIVATE_KEY_PATTERN: Final[str] = (
+    r"(?s:-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
+    r"(?:[^-]*(?:-(?!----(?:BEGIN|END) )[^-]*)*" + _PEM_END + r"|[A-Za-z0-9+/=\s]{0,8192}))"
+)
 
 SECRET_PATTERNS: Final[tuple[tuple[str, str], ...]] = (
+    ("pem_private_key", _PEM_PRIVATE_KEY_PATTERN),
     ("anthropic_key", r"\bsk-ant-[A-Za-z0-9_-]{10,}\b"),
     ("openai_key", r"\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{16,}\b"),
     ("github_pat", r"\b(?:gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{16,})\b"),
@@ -155,14 +163,7 @@ _SAFE_METADATA_KEYS: Final[frozenset[str]] = frozenset(
     }
 )
 
-_SENSITIVE_FAST_SUBSTRINGS: Final[tuple[str, ...]] = (
-    "key",
-    "token",
-    "secret",
-    "password",
-    "cookie",
-    "auth",
-)
+_SENSITIVE_FAST_SUBSTRINGS: Final = ("key", "token", "secret", "password", "cookie", "auth")
 
 
 @lru_cache(maxsize=1)

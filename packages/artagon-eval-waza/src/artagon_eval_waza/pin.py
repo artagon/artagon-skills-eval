@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import os
 import re
+import shutil
+import tempfile
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Final, Literal
@@ -20,7 +25,6 @@ from artagon_eval_core.ports.effects import (
     SubprocessRequest,
     SubprocessResult,
 )
-from artagon_eval_core.runtime.pins import validate_pin_manifest, verify_pin_sha256
 from artagon_eval_core.shell.cassette_io import parse_json_text, thaw_json
 from artagon_eval_waza._errors import binary_missing_error, schema_error, tamper_error
 
@@ -67,6 +71,7 @@ class WazaPin(FrozenModel):
 class WazaBinaryReceipt(FrozenModel):
     binary: Path
     sha256: Sha256Hex
+    staging_dir: Path
     version: Literal["0.41.0"] = "0.41.0"
 
 
@@ -88,14 +93,44 @@ def load_waza_pin() -> EvalResult[WazaPin]:
     return parse_waza_pin(text)
 
 
-def _verify_digest(fs: FilesystemPort, binary: Path, expected: Sha256Hex) -> EvalResult[Sha256Hex]:
+def discard_staging(path: Path) -> bool:
+    try:
+        shutil.rmtree(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    else:
+        return True
+
+
+def _verify_digest(
+    fs: FilesystemPort, binary: Path, expected: Sha256Hex
+) -> EvalResult[tuple[Path, Sha256Hex, Path]]:
     if not binary.is_absolute():
         return Error(tamper_error("dependency_version_mismatch"))
-    return (
-        validate_pin_manifest({"path": binary.name, "sha256": expected})
-        .bind(lambda spec: verify_pin_sha256(fs, binary.parent, spec))
-        .map(lambda receipt: receipt.sha256)
-    )
+
+    def stage(data: bytes) -> EvalResult[tuple[Path, Sha256Hex, Path]]:
+        digest = hashlib.sha256(data).hexdigest()
+        if not hmac.compare_digest(digest.encode("ascii"), expected.encode("ascii")):
+            return Error(tamper_error("pin_sha256_mismatch"))
+        staging_dir: Path | None = None
+        try:
+            staging_dir = Path(tempfile.mkdtemp(prefix="waza-verified-"))
+            staged = staging_dir / binary.name
+            fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o500)
+            with os.fdopen(fd, "wb") as handle:
+                _ = handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(staged, 0o500)
+            return Ok((staged, digest, staging_dir))
+        except OSError:
+            if staging_dir is not None:
+                _ = discard_staging(staging_dir)
+            return Error(tamper_error("dependency_version_mismatch"))
+
+    return fs.read_regular_bytes(binary, max_bytes=268_435_456).bind(stage)
 
 
 def _check_version(pin: WazaPin, result: SubprocessResult) -> EvalResult[None]:
@@ -132,11 +167,15 @@ def verify_waza_binary(
         return Error(tamper_error("waza_pin_artifact_missing"))
 
     def verify(binary: Path) -> EvalResult[WazaBinaryReceipt]:
-        return _verify_digest(fs, binary, expected).bind(
-            lambda digest: _probe_version(subprocess, pin, binary).map(
-                lambda _none: WazaBinaryReceipt(binary=binary, sha256=digest)
-            )
-        )
+        def probe(staged: tuple[Path, Sha256Hex, Path]) -> EvalResult[WazaBinaryReceipt]:
+            checked = _probe_version(subprocess, pin, staged[0])
+            if isinstance(checked, Error):
+                if not discard_staging(staged[2]):
+                    return Error(tamper_error("waza_binary_cleanup_failed"))
+                return Error(checked.error)
+            return Ok(WazaBinaryReceipt(binary=staged[0], sha256=staged[1], staging_dir=staged[2]))
+
+        return _verify_digest(fs, binary, expected).bind(probe)
 
     located = subprocess.which("waza", path_env=path_env)
     if isinstance(located, Error):

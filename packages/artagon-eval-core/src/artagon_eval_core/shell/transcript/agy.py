@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.domain.trace_models import ToolCallStatus
 from artagon_eval_core.ports.effects import SecretScrubberPort
@@ -64,8 +66,8 @@ def decode_agy_stream(text: str, scrubber: SecretScrubberPort) -> EvalResult[Dec
     events, skipped = iter_json_objects(text)
     acc = TranscriptAccumulator("agy", "agy_stream", skipped_lines=skipped)
     for event in events:
-        acc.event_count += 1
-        _stream_event(acc, get_str(event, "event", "type") or "", event)
+        kind = get_str(event, "event", "type") or ""
+        acc.absorb(partial(_stream_event, acc, kind, event), None)
     return acc.build(scrubber)
 
 
@@ -88,6 +90,5 @@ def decode_agy_brain(text: str, scrubber: SecretScrubberPort) -> EvalResult[Deco
     steps, skipped = iter_json_objects(text)
     acc = TranscriptAccumulator("agy", "agy_brain", skipped_lines=skipped)
     for step in steps:
-        acc.event_count += 1
-        _brain_step(acc, step)
+        acc.absorb(partial(_brain_step, acc, step), None)
     return acc.build(scrubber)

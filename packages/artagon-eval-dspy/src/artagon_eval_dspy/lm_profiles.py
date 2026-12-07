@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -23,6 +24,8 @@ from artagon_eval_core.domain.primitives import (
 from artagon_eval_core.domain.types import FrozenModel
 
 __all__ = ["LM_CLI_PROFILES", "LmCliProfile", "LmEngineConfig", "build_lm_argv"]
+
+_AGY_EFFORT_SUFFIX = re.compile(r"-(?:low|medium|high|xhigh|max)$", re.IGNORECASE)
 
 
 class LmCliProfile(FrozenModel):
@@ -87,7 +90,13 @@ LM_CLI_PROFILES: Final[Mapping[HarnessName, LmCliProfile]] = MappingProxyType(
         ),
         "agy": LmCliProfile(
             binary="agy",
-            head=("--output-format", "stream-json", "--disable-slash-commands"),
+            head=(
+                "--output-format",
+                "stream-json",
+                "--disable-slash-commands",
+                "--agent",
+                "evo-text",
+            ),
             prompt_via="flag",
             model_flag="--model",
             effort_flag=Some("--effort"),
@@ -125,6 +134,17 @@ def build_lm_argv(
         )
     profile = LM_CLI_PROFILES[config.harness]
     model, effort = fold_effort_into_model(config.harness, config.model, config.effort)
+    if model.is_some() and model.value.startswith("-"):
+        return Error(
+            SchemaUsageError(
+                reason_code="invalid_model_id",
+                message=static_redacted_literal("Invalid subscription LM model"),
+            )
+        )
+    if config.harness == "agy" and model.map(
+        lambda value: bool(_AGY_EFFORT_SUFFIX.search(value))
+    ).default_value(False):
+        effort = NOTHING
     control = (
         *profile.head,
         *_flag_pair(Some(profile.model_flag), model),

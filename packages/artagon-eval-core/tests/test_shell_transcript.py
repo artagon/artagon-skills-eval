@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from pathlib import Path
-from typing import cast
+from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from expression import Error, Ok, Some
-from hypothesis import given, strategies as st
+from hypothesis import HealthCheck, given, settings, strategies as st
 
 from artagon_eval_core.domain.errors import EvalResult, SchemaUsageError
 from artagon_eval_core.domain.primitives import (
@@ -20,8 +22,10 @@ from artagon_eval_core.domain.primitives import (
     parse_trial_id,
 )
 from artagon_eval_core.domain.trace_models import FourLayerTrialTrace, McpCallRecord
+from artagon_eval_core.ports.effects import SubprocessResult
 from artagon_eval_core.ports.fakes import FakeSecretScrubberPort
 from artagon_eval_core.runtime.redact import SecretVault
+from artagon_eval_core.shell import trial_fusion
 from artagon_eval_core.shell.transcript import (
     DecodedTranscript,
     DecodedUsage,
@@ -37,8 +41,29 @@ from artagon_eval_core.shell.transcript import (
     merge_codex_transcripts,
     reduce_otel,
 )
-from artagon_eval_core.shell.transcript.common import sum_usage
+from artagon_eval_core.shell.transcript.common import (
+    INT64_MAX,
+    FaultLog,
+    attempt,
+    get_float,
+    get_int,
+    keep_valid,
+    schema_failure,
+    sum_usage,
+)
 from artagon_eval_core.shell.transcript.otel_metrics import reduce_metrics
+from artagon_eval_core.shell.trial_fusion import (
+    FusedLayers,
+    FusionInput,
+    TrialIdentity as HeadlessIdentity,
+    fuse_headless_trial,
+)
+from artagon_eval_core.shell.workspace import TrialLayout
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from artagon_eval_core.domain.planner_models import TrialPlan
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "fixtures" / "golden_v0"
 METRIC_KEYS = (
@@ -978,3 +1003,469 @@ def test_property_monotone_cumulative_total_equals_last_value(values: list[int])
     )
     totals = reduce_metrics(records).totals
     assert totals["input"] == float(series[-1])
+
+
+# --- R2-F05 / R2-F06: hostile telemetry degrades per record and never stops a trial ---
+
+_FAULT_NAME = re.compile(r"[a-z_]+:[A-Za-z_]+")
+_NOW_NS = 1_796_000_000_000_000_000  # a real wall clock: 19 decimal digits
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("12", 12),
+        (12, 12),
+        (str(_NOW_NS), _NOW_NS),
+        (str(INT64_MAX), INT64_MAX),
+        (str(INT64_MAX + 1), None),
+        (INT64_MAX + 1, None),
+        ("²", None),
+        ("٣", None),
+        (chr(0xFF11) + chr(0xFF12), None),  # fullwidth digits: `isdigit()` yet not ASCII
+        ("9" * 20, None),
+        ("9" * 5000, None),
+        ("", None),
+        ("-1", None),
+        (-1, None),
+        (True, None),
+        (1.0, None),
+        ([], None),
+    ],
+)
+def test_get_int_accepts_only_ascii_digits_inside_int64(value: object, expected: object) -> None:
+    assert get_int({"k": value}, "k") == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(1, 1.0), (0.5, 0.5), (10**400, None), (float("inf"), None), (float("nan"), None), (-1, None)],
+)
+def test_get_float_treats_unrepresentable_numbers_as_absent(
+    value: object, expected: object
+) -> None:
+    assert get_float({"k": value}, "k") == expected
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+@pytest.mark.parametrize("digits", ["²", "9" * 5000, "9" * 20])
+def test_decoders_drop_a_hostile_token_count_and_keep_the_transcript(
+    harness: HarnessName, digits: str
+) -> None:
+    usage = '{"input_tokens":"' + digits + '","output_tokens":7}'
+    lines = (
+        '{"type":"result","usage":' + usage + "}",
+        '{"type":"turn.completed","usage":' + usage + "}",
+        '{"type":"result","result":{"usage":' + usage + "}}",
+        '{"type":"assistant.usage","data":' + usage + "}",
+        '{"type":"result","usage":{"input_tokens":' + "9" * 5000 + "}}",
+    )
+    decoded = _ok(decode_transcript(harness, "\n".join(lines), FakeSecretScrubberPort()))
+    assert decoded.usage.input_tokens.is_none()
+    assert decoded.skipped_lines == 1  # the 5000-digit literal exceeds the interpreter limit
+    assert decoded.event_count == 4
+
+
+@pytest.mark.parametrize("status", [[], {}, {"code": []}, {"code": {}}, {"code": None}, [1], 1.5])
+def test_unhashable_or_unknown_span_status_is_unset_not_a_crash(status: object) -> None:
+    span = _otlp_span("ab" * 8, "exec", attrs={"gen_ai.tool.name": "exec"})
+    span["status"] = status
+    summary = _ok(
+        reduce_otel(({"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]},), _vault())
+    )
+    assert [reduced.status for reduced in summary.spans] == ["unset"]
+
+
+def test_real_nanosecond_timestamps_survive_the_digit_bound() -> None:
+    span = _otlp_span("cd" * 8, "exec", start=_NOW_NS, end=_NOW_NS + 5, attrs={"tool_name": "x"})
+    span["attributes"] = [{"key": "gen_ai.tool.name", "value": {"stringValue": "exec"}}]
+    summary = _ok(
+        reduce_otel(({"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]},), _vault())
+    )
+    assert [(s.start_wall_ns, s.end_wall_ns) for s in summary.spans] == [(_NOW_NS, _NOW_NS + 5)]
+
+
+def _nested_array_value(depth: int) -> Json:
+    node: Json = {"stringValue": "leaf"}
+    for _ in range(depth):
+        node = {"arrayValue": {"values": [node]}}
+    return node
+
+
+def test_one_span_that_raises_is_dropped_and_tallied_while_the_rest_reduce() -> None:
+    good = _otlp_span("aa" * 8, "exec", attrs={"gen_ai.tool.name": "exec"})
+    bad = _otlp_span("bb" * 8, "exec", attrs={"gen_ai.tool.name": "exec"})
+    bad["attributes"] = [{"key": "deep", "value": _nested_array_value(5000)}]
+    log = FaultLog()
+    payload: Json = {"resourceSpans": [{"scopeSpans": [{"spans": [bad, good]}]}]}
+    summary = _ok(reduce_otel((payload,), _vault(), log))
+    assert [span.span_id for span in summary.spans] == ["aa" * 8]
+    assert log.entries == ["otel_span:RecursionError"]
+
+
+def test_metric_record_that_raises_is_dropped_whole_and_tallied() -> None:
+    good = _cum("r", "s", "gen_ai.client.token.usage", "1", "10", 5, 5)
+    resource = {"attributes": [{"key": "deep", "value": _nested_array_value(5000)}]}
+    bad: Json = {"resourceMetrics": [{"resource": resource, "scopeMetrics": [{"metrics": []}]}]}
+    log = FaultLog()
+    usage = reduce_metrics((bad, good), log)
+    assert usage.totals["input"] == 5.0
+    assert log.entries == ["otel_metric:RecursionError"]
+
+
+@pytest.mark.parametrize(
+    "fault", [ValueError, TypeError, RecursionError, OverflowError, KeyError, IndexError]
+)
+def test_attempt_drops_every_listed_record_fault_and_tallies_its_static_name(
+    fault: type[Exception],
+) -> None:
+    marker = "sk-ant-api03-must-not-reach-the-tally"
+
+    def build(item: int) -> EvalResult[int]:
+        if item == 1:
+            raise fault(marker)
+        return Ok(item) if item != 2 else schema_failure("invalid_record")
+
+    log = FaultLog()
+    assert keep_valid(build, range(4), "layer", log) == (0, 3)
+    assert log.entries == [f"layer:{fault.__name__}", "layer:invalid_record"]
+    assert marker not in "".join(log.entries)
+    assert attempt(lambda: build(0), "layer").is_some()
+
+
+def test_attempt_does_not_swallow_an_unlisted_exception() -> None:
+    def build() -> EvalResult[int]:
+        raise ZeroDivisionError
+
+    with pytest.raises(ZeroDivisionError):
+        _ = attempt(build, "layer")
+
+
+def test_hostile_tool_call_and_model_degrade_inside_one_transcript() -> None:
+    text = _jsonl(
+        {"type": "system", "model": "bad model\n\x00"},
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "id": "a", "name": "Bash", "input": {}}]},
+        },
+        {"type": "result", "result": "done", "usage": {"input_tokens": 3, "output_tokens": 4}},
+    )
+    decoded = _ok(decode_claude(text, FakeSecretScrubberPort()))
+    assert [call.tool_name for call in decoded.tool_calls] == ["Bash"]
+    assert (decoded.usage.input_tokens, decoded.usage.output_tokens) == (Some(3), Some(4))
+
+
+_HOT_KEYS = [
+    "type",
+    "event",
+    "event_name",
+    "signal",
+    "name",
+    "model",
+    "id",
+    "call_id",
+    "tool_use_id",
+    "tool_name",
+    "tool_id",
+    "item",
+    "payload",
+    "data",
+    "message",
+    "content",
+    "usage",
+    "input",
+    "output",
+    "result",
+    "status",
+    "code",
+    "attributes",
+    "key",
+    "value",
+    "intValue",
+    "doubleValue",
+    "stringValue",
+    "arrayValue",
+    "values",
+    "spanId",
+    "traceId",
+    "parentSpanId",
+    "startTimeUnixNano",
+    "endTimeUnixNano",
+    "timeUnixNano",
+    "resourceSpans",
+    "scopeSpans",
+    "spans",
+    "span_id",
+    "span_kind",
+    "trace_id",
+    "start_wall_ns",
+    "end_wall_ns",
+    "resourceMetrics",
+    "scopeMetrics",
+    "metrics",
+    "sum",
+    "gauge",
+    "histogram",
+    "dataPoints",
+    "asInt",
+    "asDouble",
+    "min",
+    "count",
+    "unit",
+    "resource",
+    "scope",
+    "aggregationTemporality",
+    "ttft_ms",
+    "trial_id",
+    "recv_wall_ns",
+    "recv_mono_ns",
+    "pid",
+    "ppid",
+    "transport",
+    "truncated",
+    "is_error",
+    "success",
+    "error",
+    "exit_code",
+    "input_tokens",
+    "output_tokens",
+    "total_cost_usd",
+    "gen_ai.usage.input_tokens",
+    "gen_ai.request.model",
+    "gen_ai.tool.name",
+    "gen_ai.operation.name",
+    "gen_ai.token.type",
+    "role",
+    "text",
+]
+_HOT_TEXT = [
+    "assistant",
+    "user",
+    "result",
+    "system",
+    "tool_use",
+    "tool_result",
+    "text",
+    "item.completed",
+    "turn.completed",
+    "response_item",
+    "event_msg",
+    "token_count",
+    "function_call",
+    "message",
+    "traces",
+    "execute_tool",
+    "chat",
+    "PreToolUse",
+    "PostToolUse",
+    "SubagentStart",
+    "SubagentStop",
+    "trial-1",
+    "other-trial",
+    "input",
+    "output",
+    "gen_ai.client.token.usage",
+    "gen_ai.client.cost.usage",
+    "gen_ai.server.time_to_first_token",
+    "tool.execution_start",
+    "tool.execution_complete",
+    "assistant.usage",
+    "STATUS_CODE_OK",
+    "s",
+]
+_hostile_scalar = st.one_of(
+    st.none(),
+    st.booleans(),
+    st.integers(),
+    st.sampled_from([0, 1, 2, -1, INT64_MAX, INT64_MAX + 1, 2**64, 10**400, _NOW_NS]),
+    st.floats(allow_nan=True, allow_infinity=True),
+    st.sampled_from([1e308, -1e308, 5e-324]),
+    st.sampled_from(_HOT_TEXT),
+    st.sampled_from(["", " ", "²", "٣", "9" * 19, "9" * 400, "bad model\n", "\ud800"]),
+    st.text(max_size=6),
+)
+_hostile_json = st.recursive(
+    _hostile_scalar,
+    lambda children: st.one_of(
+        st.lists(children, max_size=4),
+        st.dictionaries(st.sampled_from(_HOT_KEYS), children, max_size=6),
+    ),
+    max_leaves=24,
+)
+_hostile_records = st.lists(
+    st.one_of(
+        _hostile_json, st.dictionaries(st.sampled_from(_HOT_KEYS), _hostile_json, max_size=8)
+    ),
+    max_size=6,
+)
+
+
+@pytest.mark.property
+@given(records=_hostile_records, harness=st.sampled_from(HARNESSES))
+def test_property_every_decoder_survives_recursive_hostile_events(
+    records: list[object], harness: HarnessName
+) -> None:
+    text = "\n".join(json.dumps(record) for record in records)
+    decoders = (
+        lambda: decode_transcript(harness, text, FakeSecretScrubberPort()),
+        lambda: decode_codex_rollout(text, FakeSecretScrubberPort()),
+        lambda: decode_agy_brain(text, FakeSecretScrubberPort()),
+    )
+    for decode in decoders:
+        decoded = _ok(decode())
+        assert decoded.event_count + decoded.skipped_lines == len(records)
+        assert json.loads(decoded.model_dump_json())["redaction_applied"] is True
+
+
+@pytest.mark.property
+@given(hooks=_hostile_records, otel=_hostile_records)
+def test_property_fusion_survives_recursive_hostile_hook_and_otel_records(
+    hooks: list[object], otel: list[object]
+) -> None:
+    """No fault class is filtered out: every record either fuses or is dropped and tallied."""
+    log = FaultLog()
+    trace = _ok(
+        fuse_trial_trace(
+            _identity(),
+            FakeSecretScrubberPort(),
+            hook_events=tuple(hooks),
+            otel_records=tuple(otel),
+            log=log,
+        )
+    )
+    assert [event.event_index for event in trace.hook_events] == list(range(len(trace.hook_events)))
+    assert all(_FAULT_NAME.fullmatch(entry) for entry in log.entries), log.entries
+    dumped = json.loads(trace.model_dump_json())
+    assert dumped["trial"]["trial_id"] == "trial-1"
+    summary = _ok(reduce_otel(tuple(otel), FakeSecretScrubberPort()))
+    assert all(0 <= span.start_wall_ns <= span.end_wall_ns <= INT64_MAX for span in summary.spans)
+
+
+def _fusion_input(root: Path, stdout: str) -> FusionInput:
+    for name in ("workspace", "home", "harness", "tmp", "bin", "trace", "quarantine"):
+        (root / name).mkdir(exist_ok=True)
+    layout = TrialLayout(
+        trial_id=parse_trial_id("trial-1"),
+        root=root,
+        workspace=root / "workspace",
+        home=root / "home",
+        harness_home=root / "harness",
+        tmp=root / "tmp",
+        shim_bin=root / "bin",
+        trace=root / "trace",
+        quarantine=root / "quarantine",
+    )
+    result = SubprocessResult(
+        returncode=0, stdout=stdout, stderr="", timed_out=False, duration_ms=1.0
+    )
+    return FusionInput(layout=layout, plan=cast("TrialPlan", None), result=result)
+
+
+def _headless(
+    observed: FusionInput, harness: HarnessName = "claude", scrubber: SecretVault | None = None
+) -> EvalResult[FusedLayers]:
+    identity = HeadlessIdentity(
+        parse_campaign_id("camp-1"), parse_arm_id("arm-a"), parse_task_id("task-1"), harness
+    )
+    return fuse_headless_trial(
+        observed,
+        identity,
+        "subscription",
+        (1_000, 2_000),
+        (),
+        scrubber or FakeSecretScrubberPort(),
+    )
+
+
+def test_headless_fusion_keeps_good_telemetry_beside_records_that_used_to_abort(
+    tmp_path: Path,
+) -> None:
+    """FABLE-03 probes: `²` tokens and list-valued span status raised out of the slot loop."""
+    stdout = _jsonl(
+        {"type": "result", "result": "done", "usage": {"input_tokens": "²"}},
+        {"type": "result", "usage": {"input_tokens": 3, "output_tokens": 4}},
+    )
+    observed = _fusion_input(tmp_path, stdout)
+    good = _otlp_span("aa" * 8, "exec", attrs={"gen_ai.tool.name": "exec"})
+    hostile = [_otlp_span(f"{i:016x}", "exec", attrs={"gen_ai.tool.name": "exec"}) for i in (1, 2)]
+    hostile[0]["status"] = []
+    hostile[1]["status"] = {"code": []}
+    payload = {"resourceSpans": [{"scopeSpans": [{"spans": [*hostile, good]}]}]}
+    _ = (observed.layout.trace / "otel-spans.jsonl").write_text(
+        json.dumps(payload) + "\n" + '{"resourceSpans":%s}\n' % ("9" * 5000), encoding="utf-8"
+    )
+    hook = _hook("trial-1", "PreToolUse", 1_500, 1, "id-1", {"tool_name": "Bash"})
+    _ = (observed.layout.trace / "hook-events.jsonl").write_text(
+        json.dumps(hook) + '\n{"trial_id":"trial-1","recv_wall_ns":%s}\n' % ("9" * 5000),
+        encoding="utf-8",
+    )
+    fused = _ok(_headless(observed))
+    assert {span.span_id for span in fused.spans} >= {"aa" * 8, f"{1:016x}", f"{2:016x}"}
+    assert [event.event_name for event in fused.hook_events] == ["PreToolUse"]
+    assert fused.diagnostics == ()
+    assert not any(span.span_id.startswith("degraded-") for span in fused.spans)
+
+
+def test_headless_fusion_withholds_a_layer_that_still_fails_and_flags_the_trial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    observed = _fusion_input(tmp_path, _jsonl({"type": "result", "result": "done"}))
+    span = _otlp_span("aa" * 8, "exec", attrs={"gen_ai.tool.name": "exec"})
+    payload = {"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]}
+    _ = (observed.layout.trace / "otel-spans.jsonl").write_text(json.dumps(payload), "utf-8")
+    marker = "sk-ant-api03-raised-inside-fusion"
+    real_fuse = cast("Callable[..., object]", fuse_trial_trace)
+
+    def fragile(*args: object, otel_records: tuple[object, ...], **kwargs: object) -> object:
+        if otel_records:
+            raise KeyError(marker)
+        return real_fuse(*args, otel_records=otel_records, **kwargs)
+
+    monkeypatch.setattr(trial_fusion, "fuse_trial_trace", fragile)
+    fused = _ok(_headless(observed, scrubber=_vault(marker)))
+    assert fused.diagnostics == ("fusion:KeyError x1", "fusion:otel_layer_dropped x1")
+    flags = [span for span in fused.spans if span.span_id == "degraded-trial-1"]
+    assert [(flag.span_kind, flag.source_layer, flag.status) for flag in flags] == [
+        ("supervisor", "supervisor", "error")
+    ]
+    assert "otel_layer_dropped" in flags[0].name
+    assert marker not in repr(fused)
+    assert "transcript" in fused.layers_present
+
+
+def test_headless_fusion_fails_closed_only_when_supervisor_facts_are_invalid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    observed = _fusion_input(tmp_path, "")
+
+    def broken(*_args: object, **_kwargs: object) -> object:
+        raise IndexError
+
+    monkeypatch.setattr(trial_fusion, "fuse_trial_trace", broken)
+    result = _headless(observed)
+    assert result.is_error()
+    assert isinstance(result.error, SchemaUsageError)
+    assert result.error.reason_code == "trial_fusion_failed"
+
+
+@pytest.mark.property
+@settings(suppress_health_check=[HealthCheck.too_slow])
+@given(
+    hooks=_hostile_records,
+    otel=_hostile_records,
+    stdout=_hostile_records,
+    harness=st.sampled_from(HARNESSES),
+)
+def test_property_headless_fusion_never_raises_and_never_errors_on_hostile_telemetry(
+    hooks: list[object], otel: list[object], stdout: list[object], harness: HarnessName
+) -> None:
+    with TemporaryDirectory() as directory:
+        text = "\n".join(json.dumps(record) for record in stdout)
+        observed = _fusion_input(Path(directory), text)
+        for name, records in (("hook-events.jsonl", hooks), ("otel-spans.jsonl", otel)):
+            lines = "\n".join(json.dumps(record) for record in records)
+            _ = (observed.layout.trace / name).write_text(lines, encoding="utf-8")
+        fused = _ok(_headless(observed, harness))
+    assert "supervisor" in fused.layers_present
+    assert all(_FAULT_NAME.fullmatch(entry.split(" x")[0]) for entry in fused.diagnostics)
+    assert bool(fused.diagnostics) == any(s.span_id == "degraded-trial-1" for s in fused.spans)

@@ -121,19 +121,16 @@ def _summary(tasks: tuple[JsonObject, ...], runs: tuple[TrialTraceSummary, ...])
 def _arm_doc(
     request: TelemetryExportRequest,
     arm_id: ArmId,
-    traces: tuple[TrialTraceSummary, ...],
+    buckets: Mapping[TaskId, list[TrialTraceSummary]],
     *,
     timestamp: str,
     hasher: TextHasher,
 ) -> EvalResult[JsonObject]:
-    task_ids = tuple(sorted({trace.task_id for trace in traces}))
     grouped = tuple(
-        (
-            task_id,
-            tuple(sorted((t for t in traces if t.task_id == task_id), key=lambda t: t.trial_id)),
-        )
-        for task_id in task_ids
+        (task_id, tuple(sorted(runs, key=lambda trace: trace.trial_id)))
+        for task_id, runs in sorted(buckets.items())
     )
+    traces = tuple(trace for _, runs in grouped for trace in runs)
     runs_per_test = max((len(runs) for _, runs in grouped), default=1)
 
     def build(tasks: tuple[JsonObject, ...]) -> JsonObject:
@@ -212,11 +209,13 @@ def build_outcome_documents(
     if any(trace.campaign_id != request.campaign_id for trace in traces):
         return Error(tamper_error("trace_campaign_mismatch"))
     timestamp = deps.clock.utc_now().strftime("%Y-%m-%dT%H:%M:%SZ")
-    arms = tuple(sorted({trace.arm_id for trace in traces}))
+    buckets: dict[ArmId, dict[TaskId, list[TrialTraceSummary]]] = {}
+    for trace in traces:
+        buckets.setdefault(trace.arm_id, {}).setdefault(trace.task_id, []).append(trace)
+    arms = tuple(sorted(buckets))
 
     def per_arm(hasher: TextHasher, arm_id: ArmId) -> EvalResult[tuple[ArmId, JsonObject]]:
-        arm_traces = tuple(trace for trace in traces if trace.arm_id == arm_id)
-        doc = _arm_doc(request, arm_id, arm_traces, timestamp=timestamp, hasher=hasher)
+        doc = _arm_doc(request, arm_id, buckets[arm_id], timestamp=timestamp, hasher=hasher)
         return doc.map(lambda body: (arm_id, body))
 
     return _hasher(request, deps).bind(

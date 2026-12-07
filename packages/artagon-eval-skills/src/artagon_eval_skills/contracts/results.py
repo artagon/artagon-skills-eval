@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Self, TypeGuard
+from typing import Literal, Self
 
 from expression import Error, Ok, Option, Some
 from pydantic import Field, ValidationError, model_validator
@@ -15,12 +14,14 @@ from artagon_eval_core.domain.types import FrozenModel, PersistentMap
 from artagon_eval_skills.contracts._common import (
     ProvenanceToken,
     has_control_chars,
-    is_json_document,
-    is_json_object,
     schema_error,
     validate_json_model,
 )
-from artagon_eval_skills.contracts._io import read_core_schema, read_json_file
+from artagon_eval_skills.contracts._io import (
+    read_json_file,
+    result_schema_validator,
+    validate_result_schema,
+)
 from artagon_eval_skills.contracts._result_parts import (
     UNKNOWN_PROVENANCE_TOKENS,
     ArtifactRef,
@@ -35,9 +36,6 @@ from artagon_eval_skills.contracts.inventory import (
     SkillEvalInventory,
     load_packaged_rubric,
 )
-
-if TYPE_CHECKING:
-    from jsonschema.protocols import Validator
 
 __all__ = [
     "ArtifactRef",
@@ -163,23 +161,14 @@ class PromotedResultBundle(FrozenModel):
         return tuple(record for record in self.records if record.eligible_for_scoring)
 
 
-def _is_schema_document(value: object) -> TypeGuard[Mapping[str, object]]:
-    return is_json_object(value) and all(isinstance(key, str) for key in value)
-
-
-def _compile_schema(schema: Mapping[str, object]) -> Validator:
-    # Deferred: jsonschema loads its bundled metaschemas from disk when first imported.
-    from jsonschema import Draft202012Validator
-
-    return Draft202012Validator(schema)
-
-
-def _schema_check(schema: object, raw: object) -> EvalResult[object]:
-    if not _is_schema_document(schema):
-        return Error(schema_error("result_schema_unavailable"))
-    if not is_json_document(raw) or not _compile_schema(schema).is_valid(raw):
-        return Error(schema_error("result_schema_validation_failed"))
-    return Ok(raw)
+def _schema_check(raw: object) -> EvalResult[object]:
+    return result_schema_validator().bind(
+        lambda validator: (
+            Ok(raw)
+            if validate_result_schema(raw, validator)
+            else Error(schema_error("result_schema_validation_failed"))
+        )
+    )
 
 
 def _check_plan_rubric(
@@ -222,8 +211,7 @@ def validate_skill_eval_result(
     if has_control_chars(raw):
         return Error(schema_error("control_characters_in_result"))
     return (
-        read_core_schema("skill-eval-result")
-        .bind(lambda schema: _schema_check(schema, raw))
+        _schema_check(raw)
         .bind(lambda doc: validate_json_model(SkillEvalResultRecord, doc, "invalid_result"))
         .bind(lambda record: _check_plan_rubric(record, rubric))
         .bind(lambda record: _check_tier_support(record, inventory))

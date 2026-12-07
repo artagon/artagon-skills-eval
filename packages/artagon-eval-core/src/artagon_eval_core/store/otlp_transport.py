@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import closing
 from http.client import HTTPException, HTTPResponse
 from ipaddress import ip_address
@@ -13,6 +13,24 @@ from expression import Error, Ok
 
 from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError
 from artagon_eval_core.domain.primitives import static_redacted_literal
+
+_RESERVED_HEADERS = frozenset(
+    {
+        "authorization",
+        "proxy-authorization",
+        "content-type",
+        "content-length",
+        "host",
+        "transfer-encoding",
+    }
+)
+_TOKEN_CHARS = frozenset(
+    "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+)
+
+
+class _HeaderRejectedError(ValueError):
+    """A caller-supplied header is reserved, duplicated, or malformed."""
 
 
 class _NoRedirectHandler(HTTPRedirectHandler):
@@ -50,8 +68,34 @@ def _target(endpoint: str, remote: bool) -> str:
     return urlunsplit((url.scheme, authority, url.path, url.query, ""))
 
 
-def _headers(content_type: str, bearer: str | None) -> dict[str, str]:
-    headers = {"Content-Type": content_type}
+def _bad_header(name: str, value: str, seen: frozenset[str]) -> bool:
+    lowered = name.lower()
+    return (
+        not name
+        or not _TOKEN_CHARS.issuperset(name)
+        or lowered in _RESERVED_HEADERS
+        or lowered in seen
+        or any(not 32 <= ord(ch) <= 126 for ch in value)
+    )
+
+
+def _extra_headers(extra: Mapping[str, str] | None) -> dict[str, str]:
+    """Validate caller headers; a rejection never echoes a header name or value."""
+    checked: dict[str, str] = {}
+    seen: frozenset[str] = frozenset()
+    for name, value in (extra or {}).items():
+        if _bad_header(name, value, seen):
+            raise _HeaderRejectedError
+        seen |= {name.lower()}
+        checked[name] = value
+    return checked
+
+
+def _headers(
+    content_type: str, bearer: str | None, extra: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    headers = _extra_headers(extra)
+    headers["Content-Type"] = content_type
     if bearer is not None:
         if _invalid(bearer):
             raise ValueError
@@ -77,13 +121,22 @@ def send_otlp(
     *,
     allow_remote_export: bool,
     bearer_token: str | None,
+    extra_headers: Mapping[str, str] | None = None,
 ) -> EvalResult[None]:
+    """POST one OTLP body; reserved or malformed `extra_headers` fail closed before any I/O."""
     try:
         target = _target(endpoint, allow_remote_export)
-        headers = _headers(content_type, bearer_token)
+        headers = _headers(content_type, bearer_token, extra_headers)
         # _target permits only HTTP(S), disables redirects, and pins local hosts.
         _post(Request(target, data=body, headers=headers, method="POST"))  # noqa: S310
-    except (OSError, ValueError, TypeError, HTTPException):
+    except _HeaderRejectedError:
+        return Error(
+            IsolationTamperError(
+                reason_code="otlp_header_rejected",
+                message=static_redacted_literal("OTLP extra header refused"),
+            )
+        )
+    except (OSError, ValueError, TypeError, HTTPException, AttributeError):
         return Error(
             IsolationTamperError(
                 reason_code="otlp_export_failed",

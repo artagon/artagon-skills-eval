@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 import re
-from pathlib import PurePosixPath
 from typing import Final
 
 from expression import Error, Ok
@@ -75,9 +74,23 @@ _INTERPRETERS: Final[frozenset[str]] = frozenset(
         "node",
         "perl",
         "ruby",
+        "pypy",
+        "awk",
+        "gawk",
+        "xargs",
+        "find",
+        "uv",
+        "npx",
+        "deno",
+        "bun",
+        "osascript",
+        "lua",
+        "php",
     }
 )
-_PYTHON_RE: Final[re.Pattern[str]] = re.compile(r"^python\d+(?:\.\d+)?$")
+_PYTHON_RE: Final[re.Pattern[str]] = re.compile(r"^python\d+(?:\.\d+)?t?$")
+_PYPY_RE: Final[re.Pattern[str]] = re.compile(r"^pypy\d*(?:\.\d+)*$")
+_EXEC_SUFFIXES: Final[tuple[str, ...]] = (".exe", ".bat", ".cmd", ".com", ".ps1")
 MAX_CODE_EXPRESSION_CHARS: Final[int] = 4096
 
 
@@ -123,9 +136,23 @@ def validate_code_expression(source: str) -> EvalResult[str]:
 
 def validate_program_command(argv: tuple[str, ...]) -> EvalResult[tuple[str, ...]]:
     """Reject empty, NUL-bearing, shell-wrapped, or interpreter-launched program graders."""
-    if not argv or not argv[0].strip() or any("\0" in arg for arg in argv):
+    if not argv or not argv[0].strip() or "\0" in argv[0]:
         return Error(schema_error("invalid_waza_task"))
-    exe = PurePosixPath(argv[0]).name.lower()
-    if exe in _INTERPRETERS or _PYTHON_RE.fullmatch(exe):
+    if _is_interpreter(argv[0]):
         return Error(tamper_error("unsafe_shell_python_grader"))
+    if any(not arg or "\0" in arg for arg in argv[1:]):
+        return Error(schema_error("invalid_waza_task"))
     return Ok(argv)
+
+
+def _is_interpreter(raw: str) -> bool:
+    exe = raw.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    for suffix in _EXEC_SUFFIXES:
+        if exe.endswith(suffix):
+            exe = exe[: -len(suffix)]
+            break
+    return (
+        exe in _INTERPRETERS
+        or _PYTHON_RE.fullmatch(exe) is not None
+        or _PYPY_RE.fullmatch(exe) is not None
+    )

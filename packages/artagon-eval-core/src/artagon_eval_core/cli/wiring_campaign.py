@@ -35,6 +35,7 @@ from artagon_eval_core.shell.custody_fs import tamper
 from artagon_eval_core.shell.keyring import PosixKeyringPort
 from artagon_eval_core.shell.materializer import MaterializerDeps
 from artagon_eval_core.shell.materializer_auth import AuthProbe
+from artagon_eval_core.shell.signal_abort import abort_on_signal
 from artagon_eval_core.shell.trial_executor import (
     TrialDeps,
     TrialIdentity,
@@ -226,21 +227,32 @@ class LiveCampaignService:
         )
 
     def run(self, request: RunRequest) -> EvalResult[CampaignStatus]:
-        """Execute all scheduled headless trials, write traces, and compact tables."""
+        """Execute all scheduled headless trials, write traces, and compact tables.
+
+        `SIGINT` or `SIGTERM` trips the campaign latch: the latch hook stops every live
+        harness process group, and the campaign ends with `signal_interrupted` (exit 8).
+        """
         preferred = request.target.work_dir or (request.campaign_dir / "work")
-        return build_abba_schedule(request.manifest).bind(
-            lambda schedule: persist_model(
-                request.manifest, request.campaign_dir / "manifest.frozen.json"
-            ).bind(
-                lambda _: self._trial_deps(CampaignAbortLatch()).bind(
-                    lambda td: resolve_eval_base_dir(
-                        self._deps.fs, preferred=preferred, verify_ancestors=False
-                    ).bind(
-                        lambda base: self._run_scheduled_slots(td, base, request, schedule.slots())
+        latch = CampaignAbortLatch()
+        latch.register_termination_hook(self._deps.runner.terminate_active_groups)
+        with abort_on_signal(latch):
+            status = build_abba_schedule(request.manifest).bind(
+                lambda schedule: persist_model(
+                    request.manifest, request.campaign_dir / "manifest.frozen.json"
+                ).bind(
+                    lambda _: self._trial_deps(latch).bind(
+                        lambda td: resolve_eval_base_dir(
+                            self._deps.fs, preferred=preferred, verify_ancestors=False
+                        ).bind(
+                            lambda base: self._run_scheduled_slots(
+                                td, base, request, schedule.slots()
+                            )
+                        )
                     )
                 )
             )
-        )
+        # A signal during the last slot still means the campaign was interrupted.
+        return status.bind(lambda done: latch.check().map(lambda _: done))
 
     def status(self, campaign_dir: Path) -> EvalResult[CampaignStatus]:
         """Load verified frozen manifest and count recorded traces."""

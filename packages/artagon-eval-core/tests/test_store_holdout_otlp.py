@@ -19,6 +19,7 @@ from artagon_eval_core.ports.custody import FakeHmacCustodyPort
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.store.holdout_hash import ExportRefused, ExportText
 from artagon_eval_core.store.otlp_export import encode_otlp, export_otlp
+from artagon_eval_core.store.otlp_transport import send_otlp
 
 
 def _trace(split: str, payload_text: str = "holdout-payload-canary") -> FourLayerTrialTrace:
@@ -288,6 +289,7 @@ def test_export_text_refuses_unkeyed_holdout_digest_directly() -> None:
 def _http_server(
     *,
     redirect: bool = False,
+    headers: list[dict[str, str]] | None = None,
 ) -> Iterator[tuple[str, list[tuple[str, str | None, bytes]]]]:
     received: list[tuple[str, str | None, bytes]] = []
 
@@ -296,6 +298,8 @@ def _http_server(
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length)
             received.append((self.path, self.headers.get("Authorization"), body))
+            if headers is not None:
+                headers.append({name.lower(): value for name, value in self.headers.items()})
             if redirect and self.path == "/source":
                 self.send_response(307)
                 self.send_header("Location", "/target")
@@ -348,3 +352,101 @@ def test_redirect_is_not_followed_and_bearer_is_not_forwarded() -> None:
         ("/source", "Bearer test-bearer-canary")
     ]
     assert "test-bearer-canary" not in str(result.error)
+
+
+# --- R2-F08: `send_otlp(extra_headers=...)` cross-lane signature ---
+
+_HEADER_CANARY = "hdr-value-canary-7731"
+
+
+def test_send_otlp_forwards_validated_extra_headers_beside_its_own() -> None:
+    seen: list[dict[str, str]] = []
+    with _http_server(headers=seen) as (base, received):
+        result = send_otlp(
+            base + "/v1/traces",
+            b"{}",
+            "application/json",
+            allow_remote_export=False,
+            bearer_token="test-bearer-canary",  # noqa: S106 - public test fixture
+            extra_headers={"X-Scope-OrgID": _HEADER_CANARY, "x-trace-lane": "fable"},
+        )
+
+    assert result.is_ok()
+    assert len(received) == 1
+    assert seen[0]["x-scope-orgid"] == _HEADER_CANARY
+    assert seen[0]["x-trace-lane"] == "fable"
+    assert seen[0]["content-type"] == "application/json"
+    assert seen[0]["authorization"] == "Bearer test-bearer-canary"
+
+
+@pytest.mark.parametrize("extra_headers", [None, {}])
+def test_send_otlp_without_extra_headers_keeps_the_old_behavior(
+    extra_headers: dict[str, str] | None,
+) -> None:
+    with _http_server() as (base, received):
+        result = send_otlp(
+            base + "/v1/traces",
+            b"{}",
+            "application/json",
+            allow_remote_export=False,
+            bearer_token=None,
+            extra_headers=extra_headers,
+        )
+
+    assert result.is_ok()
+    assert [(path, authorization) for path, authorization, _ in received] == [("/v1/traces", None)]
+
+
+@pytest.mark.parametrize(
+    "extra_headers",
+    [
+        {"Authorization": _HEADER_CANARY},
+        {"authorization": _HEADER_CANARY},
+        {"Proxy-Authorization": _HEADER_CANARY},
+        {"Content-Type": _HEADER_CANARY},
+        {"content-length": _HEADER_CANARY},
+        {"Host": _HEADER_CANARY},
+        {"Transfer-Encoding": _HEADER_CANARY},
+        {"X-Dup": _HEADER_CANARY, "x-dup": _HEADER_CANARY},
+        {"": _HEADER_CANARY},
+        {"Bad Name": _HEADER_CANARY},
+        {"X-Colon:": _HEADER_CANARY},
+        {"X-Inject": _HEADER_CANARY + "\r\nX-Evil: 1"},
+        {"X-Nul": _HEADER_CANARY + "\x00"},
+        {"X-Wide": _HEADER_CANARY + chr(0xE9)},
+    ],
+    ids=[
+        "authorization",
+        "authorization-lower",
+        "proxy-authorization",
+        "content-type",
+        "content-length",
+        "host",
+        "transfer-encoding",
+        "duplicate-by-case",
+        "empty-name",
+        "space-in-name",
+        "colon-in-name",
+        "crlf-in-value",
+        "nul-in-value",
+        "non-ascii-value",
+    ],
+)
+def test_send_otlp_rejects_a_reserved_duplicate_or_malformed_header_before_any_io(
+    extra_headers: dict[str, str],
+) -> None:
+    with _http_server() as (base, received):
+        result = send_otlp(
+            base + "/v1/traces",
+            b"{}",
+            "application/json",
+            allow_remote_export=False,
+            bearer_token=None,
+            extra_headers=extra_headers,
+        )
+
+    assert result.is_error()
+    assert result.error.reason_code == "otlp_header_rejected"
+    assert int(result.error.exit_code) == 5
+    assert received == []
+    assert _HEADER_CANARY not in str(result.error) + repr(result.error)

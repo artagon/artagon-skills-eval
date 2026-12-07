@@ -34,6 +34,7 @@ from artagon_eval_core.domain.stats import paired_sign_flip_pvalue
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.ports.effects import FilesystemPort, HmacCustodyPort
 from artagon_eval_core.shell.custody_fs import tamper
+from artagon_eval_skills.contracts._invariants import normalize_prompt_text
 from artagon_eval_skills.workflows.gate_receipt import GateRecord, record_gate
 from artagon_eval_skills.workflows.lanes_build import LanePlan
 from artagon_eval_skills.workflows.support import (
@@ -99,7 +100,9 @@ def _holdout(draft: DraftProtocol) -> EvalResult[tuple[TestEvalCase, ...]]:
         return invalid("missing_task_split", static_redacted_literal("Every task needs a split"))
     cases = tuple(
         TestEvalCase(
-            task_id=task.task_id, prompt=task.prompt, content_sha256=content_digest(task.prompt)
+            task_id=task.task_id,
+            prompt=task.prompt,
+            content_sha256=content_digest(normalize_prompt_text(task.prompt)),
         )
         for task in draft.tasks
         if task.split.default_value(None) == "test"

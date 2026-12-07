@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Reserved for post-`0.2.0` changes and consumer cutover follow-ups tracked in [openspec/project.md](openspec/project.md).
 
+### Round 2 hardening
+
+- Tighten optional SDK version and SKILL.md validation, campaign cancellation, optimizer split checks, provenance parsing, isolated SkillOpt imports, EvoSkill sandbox reporting, observability error handling, CI matrices, and archive audits.
+- Keep brokered hosted inference for sandboxed EvoSkill candidates deferred until after `v0.2.0`.
+
 ## [0.2.0] - 2026-12-02
 
 Introduces the standalone evaluation workspace, optional adapters, portable skill packaging, and GitHub verification and release pipelines. [OpenSpec proposal](openspec/changes/implement-eval-workspace-phases-1-5/proposal.md)

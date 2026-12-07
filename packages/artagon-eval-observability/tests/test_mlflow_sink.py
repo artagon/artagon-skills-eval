@@ -125,13 +125,33 @@ def test_missing_sdk_is_typed_and_lazy(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_sender_strips_experiment_selector(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[tuple[str, str, bytes]] = []
+    calls: list[tuple[str, bytes, str, bool, str | None, dict[str, str]]] = []
 
-    def post(target: str, experiment: str, body: bytes) -> None:
-        calls.append((target, experiment, body))
+    def send(
+        target: str,
+        body: bytes,
+        content_type: str,
+        *,
+        allow_remote_export: bool,
+        bearer_token: str | None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> EvalResult[None]:
+        calls.append(
+            (target, body, content_type, allow_remote_export, bearer_token, extra_headers or {})
+        )
+        return Ok(None)
 
     monkeypatch.setattr(mlflow_sink.importlib, "import_module", lambda _: ModuleType("mlflow"))
-    monkeypatch.setattr(mlflow_sink, "_post", post)
+    monkeypatch.setattr(mlflow_sink, "send_otlp", send)
     result = mlflow_sink._send("http://localhost:5000?mlflow_experiment_id=12", b"{}", False)
     assert isinstance(result, Ok)
-    assert calls == [("http://127.0.0.1:5000/v1/traces", "12", b"{}")]
+    assert calls == [
+        (
+            "http://127.0.0.1:5000/v1/traces",
+            b"{}",
+            "application/json",
+            False,
+            None,
+            {"x-mlflow-experiment-id": "12"},
+        )
+    ]

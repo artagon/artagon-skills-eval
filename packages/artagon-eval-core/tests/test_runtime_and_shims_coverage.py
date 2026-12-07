@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import jsonschema
 import pytest
 from expression import Error, Ok
 from pydantic import ValidationError
@@ -188,7 +189,7 @@ def test_stdlib_scrubber_and_secret_vault_branches() -> None:
     nested_sec = nested["secret_nested"]
     assert isinstance(nested_sec, HashTrieMap)
     assert nested_sec["inner"] == REDACTED_PLACEHOLDER
-    assert nested_sec["num"] == 5
+    assert nested_sec["num"] == REDACTED_PLACEHOLDER
 
     ex1 = vault.scrub_excerpt(stdout_text=b"out registered-secret-value", stderr_text=None)
     assert "registered-secret-value" not in ex1
@@ -295,3 +296,36 @@ def test_load_adapter_missing_and_cli_proxies(tmp_path: Path) -> None:
     ok_nix = runner.invoke(nix_check_app, ["--repo-root", str(tmp_path)])
     assert ok_nix.exit_code == 0
     assert isinstance(Ok(ok_nix.exit_code), Ok)
+
+
+def test_hook_event_schema_allows_optional_truncation_reason() -> None:
+    schema_path = (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "artagon_eval_core"
+        / "data"
+        / "schemas"
+        / "hook-event.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    frame: dict[str, object] = {
+        "schema_version": "harness-eval-hook-event/v1",
+        "trial_id": "t-1",
+        "harness": "claude",
+        "event_name": "Stop",
+        "recv_wall_ns": 100,
+        "recv_mono_ns": 50,
+        "pid": 123,
+        "ppid": 1,
+        "transport": "hmac_append",
+        "truncated": True,
+        "reason": "payload_too_deep",
+        "hmac_sha256": "a" * 64,
+        "tool_name": None,
+        "tool_use_id": None,
+        "turn_id": None,
+        "payload": {},
+    }
+    jsonschema.validate(frame, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**frame, "unexpected_key": True}, schema)

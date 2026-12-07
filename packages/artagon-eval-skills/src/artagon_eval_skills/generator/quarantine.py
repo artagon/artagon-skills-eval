@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .models import Sources
-from .sources import SourceError
+from .sources import HoldoutContaminationSourceError, SourceError
 
 
 class SplitIndex:
@@ -39,4 +39,4 @@ class SplitIndex:
 def _record[K](index: dict[K, str], key: K, split: str) -> None:
     if index.setdefault(key, split) != split:
         msg = "Cross-split contamination"
-        raise SourceError(msg)
+        raise HoldoutContaminationSourceError(msg)

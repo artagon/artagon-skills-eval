@@ -18,6 +18,7 @@ from artagon_eval_core.ports.fakes import FakeSubprocessPort
 from artagon_eval_skillopt import isolated_main
 from artagon_eval_skillopt.cli import run_sleep
 from artagon_eval_skillopt.pin import load_packaged_pin
+from artagon_eval_skillopt.pin_tree import SleepTreeReceipt
 from artagon_eval_skillopt.sleep_policy import authorize_sleep_tokens
 
 
@@ -123,11 +124,52 @@ def test_child_supplies_empty_reviewed_tasks_and_mock_backend(
         isolated_main.importlib, "import_module", lambda _: SimpleNamespace(main=upstream)
     )
     try:
-        assert isolated_main._invoke(("dry-run", "--json")) == 0
+        receipt = SleepTreeReceipt(
+            version="0.2.0",
+            sha256="a" * 64,
+            files=2,
+            root=Path("/verified/skillopt_sleep"),
+            sources=(("__init__.py", b""), ("__main__.py", b"")),
+        )
+        assert isolated_main._invoke(("dry-run", "--json"), receipt) == 0
     finally:
         os.chdir(original)
     assert seen[:3] == ["dry-run", "--backend", "mock"]
     assert seen[-1] == "--json"
+
+
+@pytest.mark.parametrize("suffix", ["pyc", "so", "pyd", "pth"])
+def test_installed_tree_rejects_compiled_or_import_hook_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str
+) -> None:
+    (tmp_path / "module.py").write_text("value = 1\n", encoding="utf-8")
+    (tmp_path / f"tampered.{suffix}").write_bytes(b"tampered")
+    monkeypatch.setattr("artagon_eval_skillopt.pin_tree._package_root", lambda: tmp_path)
+    from artagon_eval_skillopt.pin_tree import locate_installed_sleep_tree
+
+    assert isinstance(locate_installed_sleep_tree(), Error)
+
+
+def test_installed_tree_permits_pycache_bytecode_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "module.py").write_text("value = 1\n", encoding="utf-8")
+    pycache = tmp_path / "__pycache__"
+    pycache.mkdir()
+    (pycache / "module.cpython-312.pyc").write_bytes(b"bytecode")
+    monkeypatch.setattr("artagon_eval_skillopt.pin_tree._package_root", lambda: tmp_path)
+    from artagon_eval_skillopt.pin_tree import locate_installed_sleep_tree
+
+    located = locate_installed_sleep_tree()
+    assert isinstance(located, Ok)
+    assert located.ok.files == ("module.py",)
+
+
+def test_nix_python_wrapper_no_user_site_is_permitted_only_when_truthy() -> None:
+    assert not isolated_main._has_unsafe_python_env({"PYTHONNOUSERSITE": "true"})
+    assert not isolated_main._has_unsafe_python_env({"PYTHONNOUSERSITE": "1"})
+    assert isolated_main._has_unsafe_python_env({"PYTHONNOUSERSITE": "0"})
+    assert isolated_main._has_unsafe_python_env({"PYTHONPATH": "test-fixture"})
 
 
 @pytest.mark.parametrize("key", ["PYTHONPATH", "PYTHONSTARTUP", "PYTHONINSPECT", "PYTHONUSERBASE"])

@@ -47,6 +47,11 @@ class FakeOptimizer:
 class FakeEntryPoint:
     name = "skillopt"
 
+    class Distribution:
+        name = "artagon-eval-skillopt"
+
+    dist = Distribution()
+
     def __init__(self, factory: Callable[[], object]) -> None:
         self.factory = factory
 

@@ -9,11 +9,10 @@ import signal
 import socket
 import sys
 import time
-from collections.abc import Sequence
-from types import FrameType
 
 from artagon_eval_core.shims._hot_io import (
     append,
+    clean_text,
     cleaner_for,
     is_object,
     load_descriptor,
@@ -21,6 +20,13 @@ from artagon_eval_core.shims._hot_io import (
     scrub_node,
 )
 from artagon_eval_core.shims.wire import HotPathShimDescriptor, encode_json_bytes
+
+TYPE_CHECKING = False  # ADR-0012: keep `typing` off the cold-import path
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from types import FrameType
+
+    from artagon_eval_core.shims.scrub import StdlibSecretScrubber
 
 _MAX_INPUT = 4 * 1024 * 1024
 
@@ -70,21 +76,29 @@ def _identifier(payload: dict[str, object], keys: tuple[str, ...]) -> str | None
     return None
 
 
-def _record(desc: HotPathShimDescriptor, event: str) -> dict[str, object]:
-    raw, truncated = _input()
-    cleaner = cleaner_for(desc, {**os.environ, **desc.injected_env})
-    obj = scrub_node(raw, cleaner)
-    if not is_object(obj):
-        raise TypeError
+def _identity(desc: HotPathShimDescriptor, event_name: str) -> dict[str, object]:
+    # Descriptor identity is control-plane data. It never goes through the secret scrubber,
+    # so an ambient or declared secret cannot rewrite the trial that a frame belongs to.
     return dict(
         schema_version="harness-eval-hook-event/v1",
-        trial_id=cleaner.scrub_text(desc.trial_id),
-        harness=cleaner.scrub_text(desc.harness),
-        event_name=cleaner.scrub_text(event),
+        trial_id=clean_text(desc.trial_id),
+        harness=clean_text(desc.harness),
+        event_name=event_name,
         recv_wall_ns=time.time_ns(),
         recv_mono_ns=time.monotonic_ns(),
         pid=os.getpid(),
         ppid=os.getppid(),
+    )
+
+
+def _record(
+    base: dict[str, object], raw: dict[str, object], truncated: bool, cleaner: StdlibSecretScrubber
+) -> dict[str, object]:
+    obj = scrub_node(raw, cleaner)
+    if not is_object(obj):
+        raise TypeError
+    return dict(
+        base,
         payload=obj,
         truncated=truncated,
         tool_name=_identifier(obj, ("tool_name", "toolName", "tool")),
@@ -93,12 +107,38 @@ def _record(desc: HotPathShimDescriptor, event: str) -> dict[str, object]:
     )
 
 
+def _reason(exc: Exception) -> str:
+    if isinstance(exc, RecursionError):
+        return "payload_too_deep"
+    return "payload_not_encodable" if isinstance(exc, UnicodeError) else "payload_invalid"
+
+
+def _fallback(base: dict[str, object], exc: Exception) -> dict[str, object]:
+    """Keep the event visible when its payload cannot be scrubbed or serialized."""
+    return dict(
+        base,
+        payload={},
+        truncated=True,
+        reason=_reason(exc),
+        tool_name=None,
+        tool_use_id=None,
+        turn_id=None,
+    )
+
+
 def _deliver(desc: HotPathShimDescriptor, event: str) -> None:
     key = bytes.fromhex(desc.hook_hmac_key_hex)
     if len(key) != 32:
         raise ValueError
-    record = _record(desc, event)
-    frame = _frame(record, key, "unix_socket")
+    raw, truncated = _input()
+    cleaner = cleaner_for(desc, {**os.environ, **desc.injected_env})
+    base = _identity(desc, cleaner.scrub_text(clean_text(event)))
+    try:
+        record = _record(base, raw, truncated, cleaner)
+        frame = _frame(record, key, "unix_socket")
+    except (ValueError, TypeError, RecursionError, UnicodeError) as exc:
+        record = _fallback(base, exc)
+        frame = _frame(record, key, "unix_socket")
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
             client.settimeout(0.20)

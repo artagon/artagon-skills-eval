@@ -30,8 +30,14 @@ FIXTURE_SHA256 = {
 }
 
 
+class _DspyStub(ModuleType):
+    def configure_cache(self, *, enable_disk_cache: bool, enable_memory_cache: bool) -> None:
+        assert not enable_disk_cache
+        assert not enable_memory_cache
+
+
 def _stub_import(name: str) -> ModuleType:
-    return ModuleType(name)
+    return _DspyStub(name) if name == "dspy" else ModuleType(name)
 
 
 def _stub_version(name: str) -> str:
@@ -212,7 +218,7 @@ def test_patch_outside_skills_tree_is_refused(kit: SimpleNamespace) -> None:
         kit.make_deps(kit.ScriptedSubprocess(), fs),
     )
     assert isinstance(result, Error)
-    assert result.error.exit_code == NormativeExitCode.ISOLATION_TAMPER
+    assert result.error.exit_code == NormativeExitCode.SCHEMA_USAGE
     assert RUN / PATCH_FILENAME not in fs.files
 
 

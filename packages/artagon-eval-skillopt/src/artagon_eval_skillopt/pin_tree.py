@@ -41,6 +41,8 @@ class SleepTreeReceipt(FrozenModel):
     version: str
     sha256: Sha256Hex
     files: PositiveInt
+    root: Path
+    sources: tuple[tuple[str, bytes], ...]
 
 
 type SleepTreeLocator = Callable[[], EvalResult[SleepTree]]
@@ -83,6 +85,15 @@ def _package_root() -> Path | None:
     return None if first is None else Path(first)
 
 
+def _is_unsafe_tree_entry(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    suffix = path.suffix.casefold()
+    if suffix in {".so", ".pyd", ".pth"}:
+        return True
+    return suffix == ".pyc" and path.parent.name != "__pycache__"
+
+
 def locate_installed_sleep_tree() -> EvalResult[SleepTree]:
     """Find `skillopt_sleep` through `find_spec` without importing or executing it."""
     alias = _package_root()
@@ -91,7 +102,16 @@ def locate_installed_sleep_tree() -> EvalResult[SleepTree]:
     try:
         # Nix environments link installed package roots to their store outputs.
         root = alias.resolve(strict=True)
-        files = tuple(sorted(path.relative_to(root).as_posix() for path in root.rglob("*.py")))
+        paths = tuple(root.rglob("*"))
+        if any(_is_unsafe_tree_entry(path) for path in paths):
+            return _tree_mismatch("skillopt_tree_unsafe_file")
+        files = tuple(
+            sorted(
+                path.relative_to(root).as_posix()
+                for path in paths
+                if path.is_file() and path.suffix == ".py"
+            )
+        )
     except (OSError, ValueError):
         return _missing_dependency()
     return Ok(SleepTree(root=root, files=files))
@@ -123,7 +143,15 @@ def verify_sleep_tree(
         expected = pin.reviewed_component.sha256
         if not hmac.compare_digest(observed.encode("ascii"), expected.encode("ascii")):
             return _tree_mismatch("skillopt_tree_sha256_mismatch")
-        return Ok(SleepTreeReceipt(version=pin.version, sha256=observed, files=len(entries)))
+        return Ok(
+            SleepTreeReceipt(
+                version=pin.version,
+                sha256=observed,
+                files=len(entries),
+                root=tree.root,
+                sources=entries,
+            )
+        )
 
     if not _is_reviewable(tree, pin):
         return _tree_mismatch("skillopt_tree_file_set_mismatch")

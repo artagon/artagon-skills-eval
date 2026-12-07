@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from expression import Error
+from expression import Error, Ok
 from google.protobuf.json_format import ParseError
 
 from artagon_eval_core.domain.errors import EvalResult, SchemaUsageError
@@ -32,6 +32,21 @@ from artagon_eval_observability._phoenix_dataset import (
 )
 
 type Dispatch = Callable[[str, bytes, bool], EvalResult[None]]
+
+
+def _validate_endpoint(endpoint: str) -> EvalResult[None]:
+    try:
+        url = urlsplit(endpoint)
+    except ValueError:
+        url = None
+    if url is None or url.path not in ("", "/", "/v1/traces") or url.query:
+        return Error(
+            SchemaUsageError(
+                reason_code="phoenix_endpoint_invalid",
+                message=static_redacted_literal("Phoenix endpoint path or query is not allowed"),
+            )
+        )
+    return Ok(None)
 
 
 def _send(prepared: PreparedTraces, endpoint: str, allow_remote: bool) -> EvalResult[None]:
@@ -77,15 +92,22 @@ def export_traces(
     """Export summaries, using the core no-proxy, no-redirect transport by default."""
     if request.sink_name != "phoenix":
         return Error(invalid_sink())
-    return prepare_traces(request, deps).bind(
-        lambda prepared: complete_export(
-            request,
-            deps,
-            prepared,
-            encode_summaries(prepared, "application/json", openinference=True),
-            _dispatch(prepared, transport),
+    policy = request.endpoint.default_value(None)
+    if policy is not None:
+        valid = _validate_endpoint(policy.endpoint_url)
+        if isinstance(valid, Error):
+            return Error(valid.error)
+    needs_json = request.out_path.is_some() or callable(transport)
+
+    def export(prepared: PreparedTraces) -> EvalResult[TelemetryExportReceipt]:
+        body = (
+            encode_summaries(prepared, "application/json", openinference=True)
+            if needs_json
+            else b""
         )
-    )
+        return complete_export(request, deps, prepared, body, _dispatch(prepared, transport))
+
+    return prepare_traces(request, deps).bind(export)
 
 
 def _dispatch(prepared: PreparedTraces, transport: Dispatch | Literal["sdk"] | None) -> Dispatch:

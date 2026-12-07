@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 
 from expression import Error, Ok
 
@@ -21,9 +22,10 @@ from artagon_eval_core.ports.effects import SecretScrubberPort
 from artagon_eval_core.shell.transcript.common import (
     DecodedTranscript,
     DecodedUsage,
+    FaultLog,
     build_model,
     first_some,
-    sequence_results,
+    keep_valid,
     sum_usage,
 )
 from artagon_eval_core.shell.transcript.fusion_hooks import (
@@ -46,6 +48,7 @@ class _Layers:
     mcp_calls: tuple[McpCallRecord, ...]
     file_diffs: tuple[FileDiffRecord, ...]
     supervisor_observed: bool
+    log: FaultLog | None = None
 
 
 def _layers_present(layers: _Layers) -> tuple[TraceLayer, ...]:
@@ -134,9 +137,10 @@ def _spans(
     ident = layers.identity
     known = frozenset(span.span_id for span in layers.otel.spans)
     root = root_span(ident, scrubber, otel_present=layers.otel_present)
-    otel = sequence_results(otel_span(ident, span, known) for span in layers.otel.spans)
+    build = partial(otel_span, ident, known=known)
+    otel = keep_valid(build, layers.otel.spans, "otel_span", layers.log)
     derived = derived_spans(ident, layers.hooks, calls, scrubber)
-    return _join(root.map(lambda span: (span,)), otel, derived)
+    return _join(root.map(lambda span: (span,)), Ok(otel), derived)
 
 
 def _join(*parts: EvalResult[tuple[SpanRecord, ...]]) -> EvalResult[tuple[SpanRecord, ...]]:
@@ -196,15 +200,18 @@ def fuse_trial_trace(
     mcp_calls: tuple[McpCallRecord, ...] = (),
     file_diffs: tuple[FileDiffRecord, ...] = (),
     supervisor_observed: bool = False,
+    log: FaultLog | None = None,
 ) -> EvalResult[FourLayerTrialTrace]:
     """Fuse all four layers; every string reaching a record is scrubbed beforehand.
 
     Raw hook payloads and OTel attributes pass through `scrubber` before any frozen record
-    is built, transcripts arrive already redacted, and any validation failure (including a
-    row owned by another trial) returns `Error(SchemaUsageError)` instead of raising.
+    is built, and transcripts arrive already redacted. Subject-controlled hook and OTel
+    records degrade per record: a malformed one is dropped and tallied in `log`. A
+    supervisor row that fails validation (including a row owned by another trial) still
+    returns `Error(SchemaUsageError)`.
     """
-    hooks = normalize_hook_events(identity, hook_events, scrubber)
-    otel = reduce_otel(otel_records, scrubber)
+    hooks = normalize_hook_events(identity, hook_events, scrubber, log)
+    otel = reduce_otel(otel_records, scrubber, log)
     return hooks.bind(
         lambda h: otel.bind(
             lambda o: _assemble(
@@ -217,6 +224,7 @@ def fuse_trial_trace(
                     mcp_calls,
                     file_diffs,
                     supervisor_observed,
+                    log,
                 ),
                 scrubber,
             )

@@ -8,7 +8,7 @@ from typing import Final, Protocol
 import yaml
 
 from .models import V2, Case, Rubric, Sources, Trigger
-from .rubrics import EXECUTION_RUBRIC, PLAN_RUBRIC
+from .rubrics import execution_rubric, plan_rubric
 
 _VERDICT: Final = (
     "Call set_waza_grade_pass when the response meets the expectation. Otherwise call "
@@ -28,7 +28,7 @@ def _yaml(document: dict[str, object], writer: _YamlWriter = yaml) -> str:
 
 
 def _rubric(case: Case) -> Rubric:
-    return PLAN_RUBRIC if case.tier == "plan" else EXECUTION_RUBRIC
+    return plan_rubric() if case.tier == "plan" else execution_rubric()
 
 
 def _rubric_text(rubric: Rubric) -> str:
@@ -75,6 +75,13 @@ def _task(skill: str, case: Case) -> dict[str, object]:
             if item.content is None
             else {"path": item.path, "content": item.content}
             for item in case.files
+        ]
+    if case.verifier_cmd is not None:
+        inputs["verifier_cmd"] = case.verifier_cmd
+    if case.trace_assertions:
+        inputs["trace_assertions"] = [
+            assertion.model_dump(mode="json", by_alias=True, exclude_none=True)
+            for assertion in case.trace_assertions
         ]
     tags = _tags(skill, case)
     if case.critical:
@@ -190,18 +197,15 @@ def render_suite(skill: str, inputs: Sources) -> dict[str, str]:
 def _case_suites(skill: str, cases: tuple[Case, ...]) -> dict[str, str]:
     dev = tuple(case for case in cases if case.split != "test")
     holdout = tuple(case for case in cases if case.split == "test")
-    files = {"evals/eval.yaml": _suite(skill, dev, holdout=False)}
+    files = {} if not dev else {"evals/eval.yaml": _suite(skill, dev, holdout=False)}
     if holdout:
         files["evals/eval.holdout.yaml"] = _suite(skill, holdout, holdout=True)
     return files
 
 
 def _trigger_suites(skill: str, rows: tuple[Trigger, ...]) -> dict[str, str]:
-    files = {
-        "evals/trigger_tests.yaml": _trigger_suite(
-            skill, tuple(row for row in rows if row.split != "test")
-        )
-    }
+    dev = tuple(row for row in rows if row.split != "test")
+    files = {} if not dev else {"evals/trigger_tests.yaml": _trigger_suite(skill, dev)}
     holdout = tuple(row for row in rows if row.split == "test")
     if holdout:
         files["evals/trigger_tests.holdout.yaml"] = _trigger_suite(skill, holdout)

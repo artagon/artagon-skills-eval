@@ -26,6 +26,13 @@ CLIENT_READ_TIMEOUT: Final = 5.0
 type Reply = tuple[int, bytes]
 
 
+class _QuietThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request: object, client_address: object) -> None:
+        del request, client_address
+
+
 def _json(payload: dict[str, object]) -> bytes:
     return json.dumps(payload, sort_keys=True).encode("utf-8")
 
@@ -129,7 +136,7 @@ def _handler_for(session: GatewaySession) -> type[BaseHTTPRequestHandler]:
 class LoopbackGateway:
     """Running gateway handle. `close()` is idempotent and releases the socket."""
 
-    def __init__(self, server: ThreadingHTTPServer) -> None:
+    def __init__(self, server: _QuietThreadingHTTPServer) -> None:
         self._server = server
         self._thread = threading.Thread(target=server.serve_forever, daemon=True)
         self._closed = False
@@ -157,7 +164,7 @@ def start_loopback_gateway(
 ) -> EvalResult[LoopbackGateway]:
     """Bind `127.0.0.1` only. `GatewayBind` makes any other host unrepresentable."""
     try:
-        server = ThreadingHTTPServer((bind.host, bind.port), _handler_for(session))
+        server = _QuietThreadingHTTPServer((bind.host, bind.port), _handler_for(session))
     except OSError:
         return Error(
             tamper(

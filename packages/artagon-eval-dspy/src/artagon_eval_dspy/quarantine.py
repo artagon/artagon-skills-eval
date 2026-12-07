@@ -186,28 +186,6 @@ class _Partition(FrozenModel):
     holdout: tuple[TestEvalCase, ...] = ()
 
 
-def _admit_row(part: _Partition, row: _SkilloptRow) -> EvalResult[_Partition]:
-    digest = task_content_sha256(row.prompt)
-
-    def place(split: str) -> _Partition:
-        if split == "test":
-            case = TestEvalCase(
-                task_id=TaskId(row.task_id), prompt=row.prompt, content_sha256=digest
-            )
-            return _Partition(visible=part.visible, holdout=(*part.holdout, case))
-        item = QuarantinedTaskItem(
-            task_id=row.task_id,
-            split="train" if split == "train" else "val",
-            prompt=row.prompt,
-            expected_output=row.expected_output,
-            expectations=row.expectations,
-            content_sha256=digest,
-        )
-        return _Partition(visible=(*part.visible, item), holdout=part.holdout)
-
-    return normalize_task_split(row.split).map(place)
-
-
 def _holdout_disjoint(part: _Partition) -> EvalResult[_Partition]:
     visible_ids = frozenset(t.task_id for t in part.visible)
     visible_digests = frozenset(t.content_sha256 for t in part.visible)
@@ -233,13 +211,29 @@ def _corpus(skill_id: str, part: _Partition) -> EvalResult[QuarantinedOptimizerC
 
 
 def _partition(rows: tuple[_SkilloptRow, ...]) -> EvalResult[_Partition]:
-    part = _Partition()
+    visible: list[QuarantinedTaskItem] = []
+    holdout: list[TestEvalCase] = []
     for row in rows:
-        admitted = _admit_row(part, row)
-        if isinstance(admitted, Error):
-            return Error(admitted.error)
-        part = admitted.ok
-    return Ok(part)
+        split = normalize_task_split(row.split)
+        if isinstance(split, Error):
+            return Error(split.error)
+        digest = task_content_sha256(row.prompt)
+        if split.ok == "test":
+            holdout.append(
+                TestEvalCase(task_id=TaskId(row.task_id), prompt=row.prompt, content_sha256=digest)
+            )
+        else:
+            visible.append(
+                QuarantinedTaskItem(
+                    task_id=row.task_id,
+                    split="train" if split.ok == "train" else "val",
+                    prompt=row.prompt,
+                    expected_output=row.expected_output,
+                    expectations=row.expectations,
+                    content_sha256=digest,
+                )
+            )
+    return Ok(_Partition(visible=tuple(visible), holdout=tuple(holdout)))
 
 
 def quarantine_skillopt_tasks(raw: bytes) -> EvalResult[QuarantinedOptimizerCorpus]:

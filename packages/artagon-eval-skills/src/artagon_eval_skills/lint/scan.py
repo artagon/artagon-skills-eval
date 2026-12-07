@@ -110,40 +110,113 @@ def read_text_nofollow(path: Path, *, max_bytes: int = MAX_SCAN_BYTES) -> tuple[
         return ("binary", "")
 
 
-def _list_dir(directory: Path) -> tuple[Path, ...] | None:
+def _read_open_file(fd: int, *, max_bytes: int = MAX_SCAN_BYTES) -> tuple[FileState, str]:
     try:
-        return tuple(sorted(directory.iterdir()))
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return ("unreadable", "")
+            if info.st_size > max_bytes:
+                return ("oversize", "")
+            data = handle.read(max_bytes + 1)
     except OSError:
-        return None
+        return ("unreadable", "")
+    if len(data) > max_bytes:
+        return ("oversize", "")
+    try:
+        return ("text", data.decode("utf-8"))
+    except UnicodeDecodeError:
+        return ("binary", "")
 
 
-def _scan_entry(skill_dir: Path, entry: Path, pending: list[Path]) -> ScannedFile | None:
-    rel = rel_posix(skill_dir, entry) or entry.name
-    if entry.is_symlink():
-        return ScannedFile(rel=rel, state="symlink")
-    if entry.is_dir():
-        pending.append(entry)
-        return None
-    state, text = read_text_nofollow(entry)
-    return ScannedFile(rel=rel, state=state, text=text)
+def _open_child(directory_fd: int, name: str) -> tuple[int | None, bool]:
+    try:
+        return (
+            os.open(
+                name,
+                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0),
+                dir_fd=directory_fd,
+            ),
+            False,
+        )
+    except OSError as exc:
+        return (None, exc.errno in _SYMLINK_ERRNOS)
+
+
+def _scan_child(directory_fd: int, rel: str, pending: list[tuple[int, str]]) -> ScannedFile | None:
+    child_fd, symlink = _open_child(directory_fd, rel.rsplit("/", 1)[-1])
+    if child_fd is None:
+        return ScannedFile(rel=rel, state="symlink" if symlink else "unreadable")
+    try:
+        info = os.fstat(child_fd)
+        if stat.S_ISDIR(info.st_mode):
+            pending.append((child_fd, rel))
+            child_fd = -1
+            return None
+        state, text = _read_open_file(child_fd)
+        child_fd = -1
+        return ScannedFile(rel=rel, state=state, text=text)
+    except OSError:
+        return ScannedFile(rel=rel, state="unreadable")
+    finally:
+        if child_fd >= 0:
+            os.close(child_fd)
+
+
+def _scan_directory(
+    directory_fd: int, rel_dir: str, pending: list[tuple[int, str]], max_items: int
+) -> list[ScannedFile]:
+    try:
+        names = sorted(os.listdir(directory_fd))
+    except OSError:
+        return [ScannedFile(rel=rel_dir or ".", state="unreadable")]
+    found: list[ScannedFile] = []
+    for name in names:
+        if name in _SKIP_NAMES or (not rel_dir and name == "SKILL.md"):
+            continue
+        if len(found) >= max_items:
+            break
+        rel = f"{rel_dir}/{name}" if rel_dir else name
+        scanned = _scan_child(directory_fd, rel, pending)
+        if scanned is not None:
+            found.append(scanned)
+    return found
 
 
 def scan_skill_tree(skill_dir: Path) -> tuple[ScannedFile, ...]:
     """Walk a skill tree without following symlinks; symlinked paths are recorded, not read."""
     out: list[ScannedFile] = []
-    pending: list[Path] = [skill_dir]
+    pending: list[tuple[int, str]] = []
+    try:
+        parent_fd = os.open(
+            os.path.realpath(skill_dir.parent), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        )
+    except OSError:
+        return (ScannedFile(rel=".", state="unreadable"),)
+    try:
+        root_fd, symlink = _open_child(parent_fd, skill_dir.name)
+    finally:
+        os.close(parent_fd)
+    if root_fd is None:
+        return (ScannedFile(rel=".", state="symlink" if symlink else "unreadable"),)
+    if not stat.S_ISDIR(os.fstat(root_fd).st_mode):
+        os.close(root_fd)
+        return (ScannedFile(rel=".", state="unreadable"),)
+    # The SKILL.md snapshot is always captured before the bounded directory walk.
+    skill_fd, skill_symlink = _open_child(root_fd, "SKILL.md")
+    if skill_fd is None:
+        if os.path.lexists(skill_dir / "SKILL.md"):
+            out.append(
+                ScannedFile(rel="SKILL.md", state="symlink" if skill_symlink else "unreadable")
+            )
+    else:
+        state, text = _read_open_file(skill_fd)
+        out.append(ScannedFile(rel="SKILL.md", state=state, text=text))
+    pending.append((root_fd, ""))
     while pending and len(out) < MAX_SCAN_FILES:
-        current = pending.pop()
-        entries = _list_dir(current)
-        if entries is None:
-            out.append(ScannedFile(rel=rel_posix(skill_dir, current) or ".", state="unreadable"))
-            continue
-        for entry in entries:
-            if entry.name in _SKIP_NAMES or len(out) >= MAX_SCAN_FILES:
-                continue
-            scanned = _scan_entry(skill_dir, entry, pending)
-            if scanned is not None:
-                out.append(scanned)
+        current_fd, current_rel = pending.pop()
+        out.extend(_scan_directory(current_fd, current_rel, pending, MAX_SCAN_FILES - len(out)))
+        os.close(current_fd)
     return tuple(sorted(out, key=lambda item: item.rel))
 
 

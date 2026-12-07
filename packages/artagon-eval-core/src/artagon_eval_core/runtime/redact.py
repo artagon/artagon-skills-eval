@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import threading
-from collections.abc import Callable, Iterable, Iterator, Mapping
-from functools import lru_cache, wraps
+from collections.abc import Iterable, Mapping
+from functools import lru_cache
 from typing import Final
 
 from detect_secrets.core.plugins.initialize import from_plugin_classname
-from detect_secrets.core.scan import scan_line
 from detect_secrets.plugins.base import BasePlugin
-from detect_secrets.settings import transient_settings
 from rpds import HashTrieMap
 
 from artagon_eval_core.domain.primitives import (
@@ -23,7 +22,6 @@ from artagon_eval_core.domain.primitives import (
 from artagon_eval_core.domain.types import JsonValue
 from artagon_eval_core.shims.scrub import (
     ALL_REDACTION_PLACEHOLDERS,
-    REDACTED_PII_PLACEHOLDER,
     REDACTED_PLACEHOLDER,
     StdlibSecretScrubber,
     field_placeholder,
@@ -61,66 +59,36 @@ def _detect_secrets_plugins() -> tuple[BasePlugin, ...]:
         return _load_detect_secrets_plugins()
 
 
-def _prefilter_candidates(text: str) -> tuple[str, ...]:
+def _detect_secret_hits(text: str) -> tuple[str, ...]:
+    """Return detect-secrets regex hits, longest first, so no hit is split by a shorter one.
+
+    The plugins' `analyze_string` is the same regex pass `scan_line` wraps; reusing its hits
+    directly avoids a second per-line scan and the global `transient_settings` lock. Dropping
+    detect-secrets' heuristic false-positive filters only widens redaction (fail-closed).
+    """
     hits = {
         match
         for plugin in _detect_secrets_plugins()
         for match in plugin.analyze_string(text)
         if len(match) >= 12 and match not in ALL_REDACTION_PLACEHOLDERS
     }
-    return tuple(hits)
+    return tuple(sorted(hits, key=lambda hit: (-len(hit), hit)))
 
 
-def _lines_with_candidates(text: str, candidates: tuple[str, ...]) -> tuple[str, ...]:
-    needles = tuple(
-        part
-        for candidate in candidates
-        for part in (candidate.splitlines()[:1] or [candidate])
-        if part
-    )
-    return tuple(
-        line
-        for line in text.splitlines()
-        if len(line) >= 12 and any(needle in line for needle in needles)
-    )
-
-
-def _extract_scan_hits(line: str) -> Iterator[str]:
-    for candidate in scan_line(line):
-        secret_val = candidate.secret_value
-        if (
-            isinstance(secret_val, str)
-            and len(secret_val) >= 12
-            and secret_val not in ALL_REDACTION_PLACEHOLDERS
-        ):
-            yield secret_val
-
-
-def _serialize_scans(
-    scan: Callable[[tuple[str, ...]], list[str]],
-) -> Callable[[tuple[str, ...]], list[str]]:
-    lock = threading.Lock()
-
-    @wraps(scan)
-    def locked(lines: tuple[str, ...]) -> list[str]:
-        with lock:
-            return scan(lines)
-
-    return locked
-
-
-@_serialize_scans
-def _detect_secrets_in_lines(lines: tuple[str, ...]) -> list[str]:
-    if not lines:
-        return []
-    config: dict[str, object] = {
-        "plugins_used": [{"name": plugin_name} for plugin_name in _DETECT_SECRETS_PLUGINS]
-    }
-    found: set[str] = set()
-    with transient_settings(config):
-        for line in lines:
-            found.update(_extract_scan_hits(line))
-    return sorted(found, key=len, reverse=True)
+_PEM_BEGIN: Final[str] = r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
+_PEM_END: Final[str] = r"-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
+# Real or JSON-escaped line breaks.
+_PEM_SEP: Final[str] = r"(?:\r?\n|\\r\\n|\\n)"
+_PEM_EOL: Final[str] = r"(?=\r?\n|\\r\\n|\\n|$)"
+# One unterminated-body line: empty, pure base64, or an RFC 1421 encapsulated header.
+_PEM_LINE: Final[str] = (
+    rf"[ \t]*(?:[A-Za-z0-9+/=]+|(?:Proc-Type|DEK-Info):[^\r\n\\]*)?[ \t]*{_PEM_EOL}"
+)
+_PEM_PRIVATE_KEY_RE: Final[re.Pattern[str]] = re.compile(
+    rf"{_PEM_BEGIN}(?:.*?{_PEM_END}"
+    rf"|(?:[ \t]+[A-Za-z0-9+/=]{{16,}}{_PEM_EOL})?(?:{_PEM_SEP}{_PEM_LINE}){{0,256}})",
+    re.DOTALL,
+)
 
 
 def _decode_stream_text(raw: str | bytes | None) -> str:
@@ -153,14 +121,19 @@ class SecretVault(StdlibSecretScrubber):
             self.register_secret(secret)
 
     def scrub_text(self, text: str) -> str:
-        out = super().scrub_text(text)
+        out = super().scrub_text(self._scrub_pem_private_keys(text))
         if not out or len(out) < 12 or not self._enable_detect_secrets:
             return out
-        candidates = _prefilter_candidates(out)
-        if not candidates:
-            return out
-        for candidate in _detect_secrets_in_lines(_lines_with_candidates(out, candidates)):
+        for candidate in _detect_secret_hits(out):
             out = self._replace_outside_placeholders(out, candidate)
+        return out
+
+    def _scrub_pem_private_keys(self, text: str) -> str:
+        """Replace whole PEM private-key blocks (header, base64 body, footer) before other passes."""
+        if "PRIVATE KEY" not in text:
+            return text
+        out, hits = _PEM_PRIVATE_KEY_RE.subn(REDACTED_PLACEHOLDER, text)
+        self._bump_count(hits)
         return out
 
     def scrub(self, raw: str) -> RedactedStr:
@@ -198,7 +171,8 @@ class SecretVault(StdlibSecretScrubber):
             return tuple(self._scrub_forced(item, placeholder) for item in value)
         if isinstance(value, Mapping):
             return self._scrub_persistent_map(value, placeholder)
-        if placeholder == REDACTED_PII_PLACEHOLDER and type(value) in (int, float):
+        if isinstance(value, (bool, int, float)):
+            # Every non-null scalar under a forced secret or PII key is redacted.
             self._bump_count(1)
             return mint_redacted_str(placeholder)
         return value

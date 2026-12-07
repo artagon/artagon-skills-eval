@@ -46,7 +46,7 @@ def test_all_47_files_match_canonical_sha256_manifest() -> None:
         for p in files
     )
     assert hashlib.sha256(manifest.encode()).hexdigest() == (
-        "bf77385a3d622f1a1ddbd865a067422e52d5a931429da9f6f40c7754b537ceb3"
+        "0fbc6247605c1bbeeab65569d9b9963995f05970d34e1717d407b74c7e6291e8"
     )
 
 
@@ -107,7 +107,11 @@ def _build_source(root: Path, sample: str, splits: tuple[str, str, str]) -> Path
     source = {"skill_name": "demo", "contract_version": "artagon/skill-evals/v2", "evals": cases}
     (folder / "evals.json").write_text(json.dumps(source), encoding="utf-8")
     triggers = [
-        {"query": f"trigger-{index} {sample}", "should_trigger": index != 2, "split": split}
+        {
+            "query": f"trigger-{index} {sample}",
+            "should_trigger": index != 2,
+            "split": split,
+        }
         for index, split in enumerate(splits, 1)
     ]
     (folder / "trigger-evals.json").write_text(json.dumps(triggers), encoding="utf-8")

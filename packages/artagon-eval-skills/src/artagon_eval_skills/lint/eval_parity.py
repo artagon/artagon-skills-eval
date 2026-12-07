@@ -15,7 +15,7 @@ from artagon_eval_core.domain.primitives import (
     static_redacted_literal,
 )
 from artagon_eval_skills.lint.models import LintFinding, LintSeverity
-from artagon_eval_skills.lint.portability import EVALS_PREFIX
+from artagon_eval_skills.lint.portability import EVALS_PREFIX, local_path_hits
 from artagon_eval_skills.lint.scan import (
     ScannedFile,
     SkillContext,
@@ -23,7 +23,7 @@ from artagon_eval_skills.lint.scan import (
     is_sequence,
     parse_structured,
 )
-from artagon_eval_skills.lint.security import secret_hit_lines
+from artagon_eval_skills.lint.security import secret_hit_lines, unicode_findings
 
 type Issue = tuple[LintSeverity, str, RedactedStr]
 type _Doc = Mapping[object, object]
@@ -230,8 +230,6 @@ def _file_findings(ctx: SkillContext, item: ScannedFile) -> Iterator[LintFinding
     if item.state != "text":
         yield ctx.finding("tier2", "error", "eval-suite-unreadable", _M_UNREADABLE, item.rel)
         return
-    for line_no in secret_hit_lines(item.text, ctx.scrubber):
-        yield ctx.finding("tier2", "error", "eval-raw-secret", _M_HIT, item.rel, line_no)
     match parse_structured(item.rel, item.text):
         case Some(doc):
             name = item.rel.removeprefix(EVALS_PREFIX)
@@ -243,9 +241,33 @@ def _file_findings(ctx: SkillContext, item: ScannedFile) -> Iterator[LintFinding
             yield ctx.finding("tier2", "error", "eval-suite-unparseable", _M_PARSE, item.rel)
 
 
+def _eval_content_findings(ctx: SkillContext, item: ScannedFile) -> Iterator[LintFinding]:
+    if item.state != "text":
+        return
+    for line_no in secret_hit_lines(item.text, ctx.scrubber):
+        yield ctx.finding("tier2", "error", "eval-raw-secret", _M_HIT, item.rel, line_no)
+    for finding in unicode_findings(ctx, item):
+        yield ctx.finding(
+            "tier2",
+            finding.severity,
+            finding.rule_id,
+            finding.message,
+            item.rel,
+            finding.line.default_value(None),
+        )
+    for line_no, rule_id, message in local_path_hits(item.text):
+        yield ctx.finding("tier2", "error", rule_id, message, item.rel, line_no)
+
+
 def check_eval_suites(ctx: SkillContext) -> tuple[LintFinding, ...]:
-    """Validate every known suite file present under the skill's `evals/` directory."""
+    """Scan every text file under `evals/`, then validate known contract suite documents."""
     wanted = frozenset(f"{EVALS_PREFIX}{name}" for name in SUITE_FILES)
     return tuple(
-        finding for item in ctx.files if item.rel in wanted for finding in _file_findings(ctx, item)
+        finding
+        for item in ctx.files
+        if item.rel.startswith(EVALS_PREFIX)
+        for finding in (
+            *_eval_content_findings(ctx, item),
+            *(_file_findings(ctx, item) if item.rel in wanted else ()),
+        )
     )

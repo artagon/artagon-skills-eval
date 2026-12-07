@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Literal
 
-from expression import NOTHING, Error, Some
+from expression import NOTHING, Error, Ok, Some
 from pydantic import Field
 
-from artagon_eval_core.domain.errors import EvalResult, parse_model
+from artagon_eval_core.domain.errors import EvalResult, SplitDataError, parse_model
 from artagon_eval_core.domain.fp import NullableOption
 from artagon_eval_core.domain.primitives import (
     ArmId,
@@ -22,6 +23,7 @@ from artagon_eval_core.domain.primitives import (
     TrialId,
     UnitFloat,
     parse_task_split,
+    static_redacted_literal,
 )
 from artagon_eval_core.domain.types import FrozenModel, JsonValue
 from artagon_eval_core.ports.effects import SecretScrubberPort, TrialTraceSummary
@@ -45,6 +47,23 @@ __all__ = [
 ]
 
 WazaOutcomeStatus = Literal["passed", "failed", "error", "skipped"]
+
+
+def _invalid_split() -> SplitDataError:
+    return SplitDataError(
+        reason_code="invalid_waza_split",
+        message=static_redacted_literal("Waza outcome contains an invalid split"),
+    )
+
+
+def _trial_id(task_id: str, run_number: int) -> TrialId:
+    suffix = f"-r{run_number:02d}"
+    candidate = f"{task_id}{suffix}"
+    if len(candidate) > 128:
+        digest = hashlib.sha256(task_id.encode("utf-8")).hexdigest()[:12]
+        prefix = task_id[: 128 - len(suffix) - len(digest) - 1]
+        candidate = f"{prefix}-{digest}{suffix}"
+    return TrialId(sanitize_task_id(candidate))
 
 
 class WazaOutcomeRun(FrozenModel):
@@ -88,19 +107,19 @@ def _run_payload(raw: JsonValue) -> EvalResult[object]:
             "run_number": body.get("run_number"),
             "status": body.get("status"),
             "duration_ms": _num(body.get("duration_ms", 0)),
-            "final_output": body.get("final_output") or "",
+            "final_output": "" if body.get("final_output") is None else body.get("final_output"),
         }
 
     return require_object(raw, "invalid_waza_outcome").map(build)
 
 
 def _task_payload(raw: JsonValue) -> EvalResult[object]:
-    def build(body: JsonObject, runs: tuple[object, ...]) -> object:
-        split: TaskSplit | None = parse_task_split(body.get("split")).default_value(None)
+    def build(body: JsonObject, runs: tuple[object, ...], split: TaskSplit | None) -> object:
         test_id = body.get("test_id")
+        display_name = body.get("display_name")
         payload: dict[str, object] = {
             "test_id": test_id,
-            "display_name": body.get("display_name") or test_id,
+            "display_name": test_id if display_name is None else display_name,
             "status": body.get("status"),
             "split": split,
             "runs": runs,
@@ -108,8 +127,20 @@ def _task_payload(raw: JsonValue) -> EvalResult[object]:
         return payload
 
     def with_body(body: JsonObject) -> EvalResult[object]:
-        return opt_list(body, "runs").bind(
-            lambda raw_runs: collect(raw_runs, _run_payload).map(lambda runs: build(body, runs))
+        def with_runs(runs: tuple[object, ...]) -> EvalResult[object]:
+            raw_split = body.get("split")
+            if raw_split is None:
+                return Ok(build(body, runs, None))
+            return (
+                parse_task_split(raw_split)
+                .map(lambda split: build(body, runs, split))
+                .map_error(lambda _err: _invalid_split())
+            )
+
+        return (
+            opt_list(body, "runs")
+            .bind(lambda raw_runs: collect(raw_runs, _run_payload))
+            .bind(with_runs)
         )
 
     return require_object(raw, "invalid_waza_outcome").bind(with_body)
@@ -169,7 +200,7 @@ def outcome_to_traces(
             output = run.final_output
             traces.append(
                 TrialTraceSummary(
-                    trial_id=TrialId(sanitize_task_id(f"{task_id}-r{run.run_number:02d}")),
+                    trial_id=_trial_id(task_id, run.run_number),
                     campaign_id=campaign_id,
                     arm_id=arm_id,
                     task_id=TaskId(task_id),

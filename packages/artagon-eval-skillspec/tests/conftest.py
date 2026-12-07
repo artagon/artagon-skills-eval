@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
 
@@ -28,8 +28,12 @@ from artagon_eval_core.plugins.contracts import (
     QuarantinedTaskItem,
     SkillSpecBenchmarkParams,
 )
-from artagon_eval_core.ports.effects import SubprocessResult
-from artagon_eval_core.ports.fakes import FakePortsBundle, make_fake_runtime_deps
+from artagon_eval_core.ports.effects import SubprocessRequest, SubprocessResult
+from artagon_eval_core.ports.fakes import (
+    FakePortsBundle,
+    FakeSubprocessPort,
+    make_fake_runtime_deps,
+)
 from artagon_eval_skillspec.phase1_models import RepeatScore, RepeatScoreRequest
 
 REPO_ROOT: Final = Path("/repo")
@@ -67,6 +71,23 @@ CANONICAL_PIN: Final[Mapping[str, object]] = {
         "darwin-arm64": "a71057952c335e690ae01ff934a63566cbd6768a66aa29c8ea3648c9bb01582a"
     },
 }
+
+
+class _StagedBinarySubprocessPort(FakeSubprocessPort):
+    """Map staged executable paths to scripted fake results while recording real argv."""
+
+    def run(self, request: SubprocessRequest) -> EvalResult[SubprocessResult]:
+        if request.argv and Path(request.argv[0]).name in self.executables:
+            original = self.executables[Path(request.argv[0]).name]
+            return super().run(
+                SubprocessRequest(
+                    argv=(str(original), *request.argv[1:]),
+                    cwd=request.cwd,
+                    env=request.env,
+                    timeout_seconds=request.timeout_seconds,
+                )
+            )
+        return super().run(request)
 
 
 @dataclass(slots=True)
@@ -112,7 +133,7 @@ class Support:
     test_digest: str = TEST_DIGEST
 
     def ports(self) -> tuple[FakePortsBundle, AdapterRuntimeDeps]:
-        bundle = make_fake_runtime_deps()
+        bundle = replace(make_fake_runtime_deps(), subprocess=_StagedBinarySubprocessPort())
         deps = AdapterRuntimeDeps(
             subprocess=bundle.subprocess,
             fs=bundle.fs,

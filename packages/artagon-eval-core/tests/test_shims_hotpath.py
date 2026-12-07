@@ -345,6 +345,146 @@ def test_hook_rejects_symlink_fallback(tmp_path: Path) -> None:
     assert target.read_text(encoding="utf-8") == "original"
 
 
+@pytest.mark.parametrize("token_name", ["CLAUDE_EVAL_OAUTH_TOKEN", "COPILOT_EVAL_GITHUB_TOKEN"])
+def test_api_key_mode_strips_dedicated_eval_oauth_tokens(tmp_path: Path, token_name: str) -> None:
+    secret_file = tmp_path / "credential"
+    secret_file.write_text(SECRET, encoding="utf-8")
+    secret_file.chmod(0o600)
+    descriptor = _descriptor(
+        tmp_path,
+        auth_mode="api_key",
+        api_key_env_name="TEST_API_KEY",
+        secret_api_key_path=str(secret_file),
+    )
+    child = (
+        "import os,sys;"
+        f"sys.exit(0 if os.environ.get('TEST_API_KEY') and {token_name!r} not in os.environ else 9)"
+    )
+    result = _run_module(
+        TRAMPOLINE,
+        str(descriptor),
+        "--",
+        "-c",
+        child,
+        env={token_name: "synthetic-subscription-token"},
+    )
+    assert result.returncode == 0, result.stderr.decode(errors="replace")
+
+
+def _fallback_frames(tmp_path: Path) -> list[dict[str, object]]:
+    frames: list[dict[str, object]] = []
+    for line in (tmp_path / "hook.jsonl").read_bytes().splitlines():
+        record: dict[str, object] = json.loads(line)
+        _verify_hmac(record)
+        frames.append(record)
+    return frames
+
+
+def test_identity_fields_survive_ambient_secrets_and_short_values_do_not_redact(
+    tmp_path: Path,
+) -> None:
+    trial_id = "trial-identity-1"
+    descriptor = _descriptor(tmp_path, trial_id=trial_id)
+    env = {"SHORT_TOKEN": "1", "IDENT_TOKEN": trial_id}
+    hook = _run_module(
+        HOOK_SINK,
+        str(descriptor),
+        "Stop",
+        stdin=json.dumps({"note": f"{trial_id} step 1"}).encode(),
+        env=env,
+    )
+    assert hook.returncode == 0
+    (frame,) = _fallback_frames(tmp_path)
+    assert frame["trial_id"] == trial_id
+    assert frame["harness"] == "claude"
+    assert frame["payload"] == {"note": "[REDACTED_SECRET] step 1"}
+
+    launch = _run_module(TRAMPOLINE, str(descriptor), "--", "-c", "pass", env=env)
+    assert launch.returncode == 0, launch.stderr.decode(errors="replace")
+    assert json.loads((tmp_path / "receipt.json").read_bytes())["trial_id"] == trial_id
+    probe = _run_module(TRAMPOLINE, str(descriptor), "--", "--version", env=env)
+    assert probe.returncode == 0
+    assert json.loads((tmp_path / "child-execs.jsonl").read_bytes())["trial_id"] == trial_id
+
+
+def test_hook_still_redacts_a_short_declared_secret(tmp_path: Path) -> None:
+    declared = "zq7"
+    descriptor = _descriptor(tmp_path, otlp_bearer_token=declared)
+    result = _run_module(HOOK_SINK, str(descriptor), "Stop", stdin=b'{"m": "xzq7y", "n": 17}')
+    assert result.returncode == 0
+    (frame,) = _fallback_frames(tmp_path)
+    assert frame["payload"] == {"m": "x[REDACTED_SECRET]y", "n": 17}
+    assert b"zq7" not in (tmp_path / "hook.jsonl").read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("stdin", "event", "expected"),
+    [
+        (
+            b'{"v": 1e999, "w": [-1e999, 2.5]}',
+            "Stop",
+            {"payload": {"v": None, "w": [None, 2.5]}, "truncated": False},
+        ),
+        (
+            b"[" * 1100 + b"]" * 1100,
+            "Stop",
+            {"payload": {}, "truncated": True, "reason": "payload_too_deep"},
+        ),
+        (
+            b'{"k\\ud800": "v\\udfff"}',
+            "Stop",
+            {"payload": {"k\\ud800": "v\\udfff"}, "truncated": False},
+        ),
+        (b"{}", "Stop\udcff", {"event_name": "Stop\\udcff", "truncated": False}),
+        (b"not json", "Stop", {"payload": {}, "truncated": True}),
+    ],
+    ids=["non-finite-float", "deep-nesting", "lone-surrogate", "undecodable-event", "bad-json"],
+)
+def test_hook_always_delivers_one_authenticated_frame_for_hostile_input(
+    tmp_path: Path, stdin: bytes, event: str, expected: dict[str, object]
+) -> None:
+    descriptor = _descriptor(tmp_path)
+    result = _run_module(HOOK_SINK, str(descriptor), event, stdin=stdin)
+    assert result.returncode == 0
+    assert result.stderr == b""
+    (frame,) = _fallback_frames(tmp_path)
+    assert frame["trial_id"] == "trial-1"
+    assert frame["schema_version"] == "harness-eval-hook-event/v1"
+    assert {key: frame[key] for key in expected} == expected
+    assert ("reason" in frame) is ("reason" in expected)
+
+
+def test_hot_path_modules_do_not_load_typing_dataclasses_tempfile_or_msgspec(
+    tmp_path: Path,
+) -> None:
+    probe = (
+        "import json, sys\n"
+        "before = set(sys.modules)\n"
+        "from artagon_eval_core.shims import _hot_io, hook_sink, trampoline, wire\n"
+        "data = wire.encode_json_bytes({'a': 1}, force_stdlib=True)\n"
+        "_hot_io.primary_receipt(sys.argv[1], data)\n"
+        "try:\n"
+        "    _hot_io.primary_receipt(sys.argv[1], b'second')\n"
+        "except FileExistsError:\n"
+        "    print(json.dumps(sorted(set(sys.modules) - before)))\n"
+    )
+    receipt = tmp_path / "receipts" / "receipt.json"
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONSAFEPATH"}}
+    result = subprocess.run(
+        [sys.executable, "-P", "-s", "-c", probe, str(receipt)],
+        capture_output=True,
+        check=True,
+        env=env,
+        timeout=10,
+    )
+    loaded = set(json.loads(result.stdout))
+    banned = {"dataclasses", "typing", "tempfile", "importlib.util", "inspect", "msgspec", "shutil"}
+    assert loaded.isdisjoint(banned), sorted(loaded & banned)
+    assert receipt.read_bytes() == b'{"a":1}\n'
+    assert receipt.stat().st_mode & 0o777 == 0o600
+    assert [path.name for path in receipt.parent.iterdir()] == ["receipt.json"]
+
+
 def _accept_frames(
     server: socket.socket, stop_event: threading.Event, received: list[bytes]
 ) -> None:

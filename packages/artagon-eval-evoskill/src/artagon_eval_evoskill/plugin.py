@@ -45,6 +45,12 @@ class EvoSkillOptimizerAdapter:
         from artagon_eval_evoskill.loader import scoped_evoskill_loader
         from artagon_eval_evoskill.solver import CliSolver
 
+        confined = deps.fs.confine_scratch_dir(
+            request.run_dir.path.parents[2], request.run_dir.path, create=True
+        )
+        if isinstance(confined, Error):
+            return Error(confined.error)
+
         ambient = HashTrieMap(dict(os.environ))
         checked = enforce_subscription_no_metered_env(ambient)
         if isinstance(checked, Error):

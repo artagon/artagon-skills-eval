@@ -37,7 +37,7 @@ def _arm(ctx: WazaRunContext, plan: WazaBenchmarkPlan, harness: HarnessName) -> 
         {
             "arm_id": f"{harness}-sub",
             "harness": harness,
-            "auth_mode": "subscription",
+            "auth": _obj({"auth_mode": "subscription"}),
             "model": plan.model.default_value(None),
             "effort": ctx.request.effort.default_value(None),
         }
@@ -53,9 +53,10 @@ def build_harness_protocol(
         _obj(
             {
                 "task_id": task.task_id,
+                "prompt": "[See fixture_path]",
+                "fixture_path": task.source_rel,
+                "fixture_sha256": task.content_sha256,
                 "split": task.split.default_value(None),
-                "source_rel": task.source_rel,
-                "content_sha256": task.content_sha256,
             }
         )
         for task in plan.executable_tasks
@@ -71,14 +72,11 @@ def build_harness_protocol(
             "schema_version": "harness-eval-protocol/v1",
             "surface": ctx.request.surface,
             "campaign_id": ctx.request.campaign_id,
-            "skill": suite.skill.default_value(suite.name),
+            "seed": 0,
             "repetitions": suite.config.trials_per_task,
             "budget": budget,
             "arms": tuple(_arm(ctx, plan, harness) for harness in harnesses),
             "tasks": tasks,
-            "source": _obj(
-                {"eval_yaml_rel": suite.eval_yaml_rel, "eval_sha256": suite.eval_sha256}
-            ),
         }
     )
 

@@ -148,6 +148,20 @@ def harvest_rows(
     deps: AdapterRuntimeDeps, key_id: HmacKeyId, rows: tuple[TrajectoryRow, ...]
 ) -> EvalResult[HarvestBatch]:
     """Harvest every row or nothing: one holdout or malformed row rejects the whole batch."""
+    for row in rows:
+        split = _accepted_split(row.split)
+        task_id = _accepted_task_id(row.task_id)
+        if isinstance(split, Error):
+            return Error(split.error)
+        if isinstance(task_id, Error):
+            return Error(task_id.error)
+    if has_duplicate_ids(tuple(row.task_id for row in rows)):
+        return Error(
+            split_error(
+                "invalid_trajectory_batch",
+                static_redacted_literal("Trajectory batch repeats a task identifier"),
+            )
+        )
     return traverse(rows, lambda row: harvest_row(deps, key_id, row)).bind(_batch)
 
 
@@ -167,17 +181,39 @@ def corpus_rows(corpus: QuarantinedOptimizerCorpus) -> tuple[TrajectoryRow, ...]
     )
 
 
+def _corpus_labels_match(corpus: QuarantinedOptimizerCorpus) -> bool:
+    return all(task.split == "train" for task in corpus.train_tasks) and all(
+        task.split == "val" for task in corpus.val_tasks
+    )
+
+
+def _cross_split_overlap(corpus: QuarantinedOptimizerCorpus) -> bool:
+    train_prompts = frozenset(" ".join(task.prompt.split()) for task in corpus.train_tasks)
+    val_prompts = frozenset(" ".join(task.prompt.split()) for task in corpus.val_tasks)
+    train_content = frozenset(task.content_sha256 for task in corpus.train_tasks)
+    val_content = frozenset(task.content_sha256 for task in corpus.val_tasks)
+    all_ids = tuple(task.task_id for task in (*corpus.train_tasks, *corpus.val_tasks))
+    return bool(
+        train_prompts & val_prompts or train_content & val_content or has_duplicate_ids(all_ids)
+    )
+
+
 def harvest_corpus(
     deps: AdapterRuntimeDeps, key_id: HmacKeyId, corpus: QuarantinedOptimizerCorpus
 ) -> EvalResult[HarvestBatch]:
     """Harvest signed trajectories for every train and val task of the corpus."""
-    if any(task.split != "train" for task in corpus.train_tasks) or any(
-        task.split != "val" for task in corpus.val_tasks
-    ):
+    if not _corpus_labels_match(corpus):
         return Error(
             split_error(
                 "trajectory_split_mismatch",
                 static_redacted_literal("Trajectory split does not match its corpus partition"),
+            )
+        )
+    if _cross_split_overlap(corpus):
+        return Error(
+            split_error(
+                "cross_split_overlap",
+                static_redacted_literal("Train and validation tasks overlap"),
             )
         )
     return harvest_rows(deps, key_id, corpus_rows(corpus))

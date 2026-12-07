@@ -104,6 +104,22 @@ def root_span(
     return _from_spec(identity, spec, scrubber, name, extra)
 
 
+def degraded_span(
+    identity: TrialIdentity, scrubber: SecretScrubberPort, faults: tuple[str, ...]
+) -> EvalResult[SpanRecord]:
+    """Supervisor span that flags dropped telemetry; `faults` are static names, never content."""
+    spec = _SpanSpec(
+        f"degraded-{identity.trial_id}",
+        "supervisor",
+        "supervisor",
+        identity.ended_wall_ns,
+        identity.ended_wall_ns,
+        "error",
+        Some(root_span_id(identity)),
+    )
+    return _from_spec(identity, spec, scrubber, "telemetry_degraded " + " ".join(faults))
+
+
 def otel_span(
     identity: TrialIdentity, span: ReducedSpan, known: frozenset[str]
 ) -> EvalResult[SpanRecord]:

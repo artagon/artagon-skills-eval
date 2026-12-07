@@ -67,7 +67,7 @@ def test_dist_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
         assert (result.error.exit_code, result.error.install_extra) == (69, "evoskill")
 
 
-@pytest.mark.parametrize("fault", ["version", "unlisted", "symlink", "bad_import"])
+@pytest.mark.parametrize("fault", ["version", "unlisted", "symlink", "bad_import", "digest"])
 def test_distribution_drift_fails_closed(fault: str, wheel: Path) -> None:
     api = wheel / "src/orchestrator/plugin_api.py"
     info = wheel / "evoskill-2.0.0.dist-info"
@@ -78,8 +78,10 @@ def test_distribution_drift_fails_closed(fault: str, wheel: Path) -> None:
     elif fault == "symlink":
         moved = api.rename(wheel / "moved.py")
         api.symlink_to(moved)
-    else:
+    elif fault == "bad_import":
         api.write_text("raise ValueError('unprintable')\n")
+    else:
+        api.write_text(api.read_text(encoding="utf-8") + "# modified after review\n")
     with scoped_evoskill_loader() as result:
         assert isinstance(result, Error)
         assert result.error.exit_code == 5

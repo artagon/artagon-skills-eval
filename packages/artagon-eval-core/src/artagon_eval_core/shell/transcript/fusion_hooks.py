@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Self
 
-from expression import NOTHING
+from expression import NOTHING, Ok
 from pydantic import model_validator
 from rpds import HashTrieMap
 
@@ -37,14 +38,15 @@ from artagon_eval_core.domain.trace_models import (
 from artagon_eval_core.domain.types import FrozenModel
 from artagon_eval_core.ports.effects import SecretScrubberPort
 from artagon_eval_core.shell.transcript.common import (
+    FaultLog,
     JsonObject,
+    attempt,
     build_model,
     get_int,
     get_obj,
     get_str,
     is_object,
     opt,
-    sequence_results,
     to_json_value,
 )
 
@@ -150,26 +152,39 @@ def _sort_key(item: tuple[int, JsonObject]) -> tuple[int, int, int]:
     return (get_int(event, "recv_mono_ns") or 0, get_int(event, "recv_wall_ns") or 0, index)
 
 
+def _hook_record(
+    identity: TrialIdentity, scrubber: SecretScrubberPort, event: JsonObject, position: int
+) -> EvalResult[HookEventRecord]:
+    return build_model(
+        HookEventRecord,
+        {
+            **_event_fields(identity, event, position),
+            "payload": scrubber.scrub_json(to_json_value(event.get("payload"))),
+        },
+    )
+
+
 def normalize_hook_events(
-    identity: TrialIdentity, raw_events: tuple[object, ...], scrubber: SecretScrubberPort
+    identity: TrialIdentity,
+    raw_events: tuple[object, ...],
+    scrubber: SecretScrubberPort,
+    log: FaultLog | None = None,
 ) -> EvalResult[tuple[HookEventRecord, ...]]:
-    """Order, attribute, and pre-redact hook deliveries; foreign-trial events are dropped."""
+    """Order, attribute, and pre-redact hook deliveries; foreign-trial events are dropped.
+
+    Degrades per record: an event that raises or fails validation is dropped and tallied in
+    `log`, and the surviving events keep a contiguous `event_index`.
+    """
     owned = [
         (index, event)
         for index, event in enumerate(raw_events)
         if is_object(event) and get_str(event, "trial_id") in (None, identity.trial_id)
     ]
-    ordered = sorted(owned, key=_sort_key)
-    return sequence_results(
-        build_model(
-            HookEventRecord,
-            {
-                **_event_fields(identity, event, position),
-                "payload": scrubber.scrub_json(to_json_value(event.get("payload"))),
-            },
-        )
-        for position, (_, event) in enumerate(ordered)
-    )
+    kept: list[HookEventRecord] = []
+    for _, event in sorted(owned, key=_sort_key):
+        build = partial(_hook_record, identity, scrubber, event, len(kept))
+        kept.extend(attempt(build, "hook", log).to_list())
+    return Ok(tuple(kept))
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,6 +8,8 @@ from types import MappingProxyType
 
 from artagon_eval_core.domain.trace_models import SpanKind, SpanStatus
 from artagon_eval_core.shell.transcript.common import (
+    RECORD_FAULTS,
+    FaultLog,
     JsonObject,
     get_float,
     get_int,
@@ -111,9 +113,11 @@ def classify_span(name: str, attrs: JsonObject, explicit: str | None) -> SpanKin
 
 
 def _status(raw: object) -> SpanStatus:
-    if is_object(raw):
-        return _STATUS_CODES.get(raw.get("code"), "unset")
-    return _STATUS_CODES.get(raw, "unset")
+    """Only a `str` or `int` code is a mapping key; a list or object code is `unset`."""
+    code = raw.get("code") if is_object(raw) else raw
+    if isinstance(code, bool) or not isinstance(code, (str, int)):
+        return "unset"
+    return _STATUS_CODES.get(code, "unset")
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,17 +172,23 @@ def _otlp_spans(payload: JsonObject) -> Iterator[JsonObject]:
                     yield span
 
 
-def iter_raw_spans(records: tuple[object, ...]) -> Iterator[RawSpan]:
+def _span_or_none(record: JsonObject, raw_otlp: bool, log: FaultLog | None) -> RawSpan | None:
+    """Normalize one span; a span that raises is dropped and tallied, never propagated."""
+    try:
+        return _from_record(record, raw_otlp=raw_otlp)
+    except RECORD_FAULTS as exc:
+        if log is not None:
+            log.note("otel_span", type(exc).__name__)
+        return None
+
+
+def iter_raw_spans(records: tuple[object, ...], log: FaultLog | None = None) -> Iterator[RawSpan]:
     """Yield classified spans from normalized `signal=traces` records or raw OTLP payloads."""
     for record in records:
         if not is_object(record):
             continue
-        if get_str(record, "signal") == "traces":
-            normalized = _from_record(record, raw_otlp=False)
-            if normalized is not None:
-                yield normalized
-            continue
-        for span in _otlp_spans(record):
-            raw = _from_record(span, raw_otlp=True)
+        normalized = get_str(record, "signal") == "traces"
+        for span in (record,) if normalized else _otlp_spans(record):
+            raw = _span_or_none(span, not normalized, log)
             if raw is not None:
                 yield raw

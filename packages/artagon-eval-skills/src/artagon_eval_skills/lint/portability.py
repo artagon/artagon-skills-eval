@@ -104,7 +104,13 @@ def classify_link_target(raw: str) -> tuple[LinkKind, str]:
     if _SCHEME_RE.match(target) is not None:
         return ("skip", target)
     path = unquote(target.split("#", 1)[0].split("?", 1)[0])
+    if _is_absolute_path(path):
+        return ("absolute", path)
     return ("relative", path) if path else ("skip", target)
+
+
+def _is_absolute_path(path: str) -> bool:
+    return _DRIVE_RE.match(path) is not None or path.startswith(("/", "~")) or "\\" in path
 
 
 def is_relative_only(raw: str) -> bool:
@@ -141,14 +147,12 @@ def _state_verdict(item: ScannedFile) -> _Verdict | None:
 
 
 def _state_findings(ctx: SkillContext) -> Iterator[LintFinding]:
-    if ctx.skill_dir != ctx.root and ctx.skill_dir.is_symlink():
-        yield ctx.finding("tier1", "error", "symlinked-path", _M_SYMLINK, ".")
     for item in ctx.files:
         verdict = _state_verdict(item)
         if verdict is not None:
             yield ctx.finding("tier1", verdict[0], verdict[1], verdict[2], item.rel)
     if ctx.truncated:
-        yield ctx.finding("tier1", "warning", "skill-tree-truncated", _M_TRUNCATED)
+        yield ctx.finding("tier1", "error", "skill-tree-truncated", _M_TRUNCATED)
 
 
 def _budget_findings(ctx: SkillContext, budget: PortabilityBudget) -> Iterator[LintFinding]:
@@ -169,15 +173,39 @@ def _budget_findings(ctx: SkillContext, budget: PortabilityBudget) -> Iterator[L
             )
 
 
+def _outside_root(ctx: SkillContext, resolved: Path, target: str) -> _Verdict | None:
+    root_real = Path(os.path.realpath(ctx.root))
+    resolved_real = Path(os.path.realpath(resolved))
+    if not resolved_real.is_relative_to(root_real):
+        text = ctx.scrubber.scrub(f"Relative link leaves the lint root: {target}")
+        return ("error", "link-escapes-root", text)
+    try:
+        _ = resolved.relative_to(ctx.root)
+    except ValueError:
+        text = ctx.scrubber.scrub(f"Relative link leaves the lint root: {target}")
+        return ("error", "link-escapes-root", text)
+    return None
+
+
+def _has_symlink_component(root: Path, resolved: Path) -> bool:
+    current = root
+    for part in resolved.relative_to(root).parts:
+        current = current / part
+        if os.path.islink(current):
+            return True
+    return False
+
+
 def _judge_link(ctx: SkillContext, base: Path, kind: LinkKind, target: str) -> _Verdict | None:
     if kind == "skip":
         return None
     if kind == "absolute":
         return ("error", "link-not-relative", _M_ABSOLUTE)
     resolved = Path(os.path.normpath(base / target))
-    if not resolved.is_relative_to(ctx.root):
-        text = ctx.scrubber.scrub(f"Relative link leaves the lint root: {target}")
-        return ("error", "link-escapes-root", text)
+    if (verdict := _outside_root(ctx, resolved, target)) is not None:
+        return verdict
+    if _has_symlink_component(ctx.root, resolved):
+        return ("error", "symlinked-path", _M_SYMLINK)
     if not resolved.exists():
         text = ctx.scrubber.scrub(f"Relative link target does not exist: {target}")
         return ("error", "link-target-missing", text)

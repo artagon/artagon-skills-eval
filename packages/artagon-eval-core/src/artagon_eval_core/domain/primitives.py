@@ -53,6 +53,8 @@ def _validate_relative_repo_path(raw: str) -> str:
 
 
 RelativeRepoPath = Annotated[str, AfterValidator(_validate_relative_repo_path)]
+# Public `RelativeRepoPath` check: returns `raw` or raises `ValueError`.
+validate_relative_repo_path: Final[Callable[[str], str]] = _validate_relative_repo_path
 
 MODEL_SENTINELS: Final[frozenset[str]] = frozenset({"", "default", "auto"})
 

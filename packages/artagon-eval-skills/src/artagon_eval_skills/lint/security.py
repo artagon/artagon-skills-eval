@@ -82,7 +82,7 @@ def secret_hit_lines(text: str, scrubber: SecretScrubberPort) -> tuple[int | Non
     return changed or (None,)
 
 
-def _unicode_findings(ctx: SkillContext, item: ScannedFile) -> Iterator[LintFinding]:
+def unicode_findings(ctx: SkillContext, item: ScannedFile) -> Iterator[LintFinding]:
     seen: set[tuple[int, HiddenKind]] = set()
     for hit in find_hidden_code_points(item.text):
         if (hit.line, hit.kind) in seen:
@@ -107,5 +107,5 @@ def check_security(ctx: SkillContext) -> tuple[LintFinding, ...]:
         finding
         for item in ctx.files
         if item.state == "text" and not item.rel.startswith(EVALS_PREFIX)
-        for finding in (*_unicode_findings(ctx, item), *_secret_findings(ctx, item))
+        for finding in (*unicode_findings(ctx, item), *_secret_findings(ctx, item))
     )

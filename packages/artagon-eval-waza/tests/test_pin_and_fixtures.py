@@ -151,7 +151,8 @@ def test_verify_binary_accepts_pinned_digest_and_version(empty_env: WazaEnv) -> 
         platform_key=empty_env.PLATFORM,
     )
     assert isinstance(result, Ok)
-    assert result.ok.binary == empty_env.BINARY
+    assert result.ok.binary != empty_env.BINARY
+    assert result.ok.binary.name == empty_env.BINARY.name
     probe = empty_env.ports.subprocess.requests[0]
     assert probe.argv == (str(empty_env.BINARY), "--version")
     assert dict(probe.env.items())["PATH"] == "/usr/bin:/bin"

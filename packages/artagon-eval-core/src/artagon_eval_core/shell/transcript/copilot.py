@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from artagon_eval_core.domain.errors import EvalResult
 from artagon_eval_core.domain.trace_models import ToolCallStatus
 from artagon_eval_core.ports.effects import SecretScrubberPort
@@ -73,8 +75,8 @@ def decode_copilot(
     events, skipped = iter_json_objects(text)
     acc = TranscriptAccumulator("copilot", "copilot_events", skipped_lines=skipped)
     for event in events:
-        acc.event_count += 1
-        _event(acc, get_str(event, "type") or "", get_obj(event, "data"))
+        kind, data = get_str(event, "type") or "", get_obj(event, "data")
+        acc.absorb(partial(_event, acc, kind, data), None)
     if usage_file_text is not None:
         file_usage = decode_copilot_usage_file(usage_file_text)
         if file_usage != DecodedUsage():

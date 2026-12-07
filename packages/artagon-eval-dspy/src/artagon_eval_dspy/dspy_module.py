@@ -7,9 +7,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import import_module, metadata
 from types import MappingProxyType, ModuleType
-from typing import Final, Literal, Protocol
+from typing import Final, Literal, Protocol, runtime_checkable
 
-from expression import NOTHING, Error, Ok, Option, Some
+from expression import Error, Ok
+from packaging.specifiers import SpecifierSet
+from packaging.version import InvalidVersion, Version
 from pydantic import Field
 
 from artagon_eval_core.domain.errors import (
@@ -27,6 +29,7 @@ from artagon_eval_core.domain.primitives import (
 )
 from artagon_eval_core.domain.types import FrozenModel, PersistentMap
 from artagon_eval_core.plugins.contracts import QuarantinedTaskItem
+from artagon_eval_dspy.frontmatter import parse_frontmatter_mapping
 from artagon_eval_dspy.quarantine import QuarantinedDatasetView
 
 __all__ = [
@@ -46,21 +49,23 @@ __all__ = [
 ]
 
 type SdkName = Literal["dspy", "gepa"]
-type _Version = tuple[int, int, int]
 
 INSTALL_EXTRA: Final[str] = "dspy"
 MAX_CANDIDATE_BYTES: Final[int] = 64 * 1024
 SDK_SPECIFIERS: Final[Mapping[SdkName, str]] = MappingProxyType(
     {"dspy": ">=3.5.0,<3.6", "gepa": ">=0.1.4,<0.2"}
 )
-_SDK_BOUNDS: Final[Mapping[SdkName, tuple[_Version, _Version]]] = MappingProxyType(
-    {"dspy": ((3, 5, 0), (3, 6, 0)), "gepa": ((0, 1, 4), (0, 2, 0))}
+_SDK_BOUNDS: Final[Mapping[SdkName, SpecifierSet]] = MappingProxyType(
+    {name: SpecifierSet(spec) for name, spec in SDK_SPECIFIERS.items()}
 )
-_VERSION_RE: Final[re.Pattern[str]] = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?")
 _FRONTMATTER_RE: Final[re.Pattern[str]] = re.compile(
     r"\A---\n(?P<front>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL
 )
-_KEY_RE: Final[re.Pattern[str]] = re.compile(r"^([A-Za-z0-9_-]+):(.*)$", re.MULTILINE)
+
+
+@runtime_checkable
+class _CacheConfigurable(Protocol):
+    def configure_cache(self, *, enable_disk_cache: bool, enable_memory_cache: bool) -> None: ...
 
 
 def _unavailable(adapter_name: str, reason_code: str) -> EvalError:
@@ -74,17 +79,12 @@ def _unavailable(adapter_name: str, reason_code: str) -> EvalError:
     )
 
 
-def _parse_version(raw: str) -> Option[_Version]:
-    match = _VERSION_RE.match(raw.strip())
-    if match is None:
-        return NOTHING
-    major, minor, patch = match.group(1), match.group(2), match.group(3) or "0"
-    return Some((int(major), int(minor), int(patch)))
-
-
-def _in_range(raw: str, bounds: tuple[_Version, _Version]) -> bool:
-    low, high = bounds
-    return _parse_version(raw).map(lambda version: low <= version < high).default_value(False)
+def _in_range(raw: str, bounds: SpecifierSet) -> bool:
+    try:
+        version = Version(raw)
+    except InvalidVersion:
+        return False
+    return bounds.contains(version, prereleases=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,17 +107,23 @@ def require_sdks(
     for name in names:
         try:
             module = importer(name)
+            sdk_module: ModuleType = module
             version = version_of(name)
         except (ImportError, metadata.PackageNotFoundError):
             return Error(_unavailable(adapter_name, "optional_sdk_missing"))
+        except (RuntimeError, OSError):
+            return Error(_unavailable(adapter_name, "optional_sdk_initialization_failed"))
+        if name == "dspy":
+            if not isinstance(module, _CacheConfigurable):
+                return Error(_unavailable(adapter_name, "optional_sdk_cache_api_unsupported"))
+            try:
+                module.configure_cache(enable_disk_cache=False, enable_memory_cache=False)
+            except (RuntimeError, OSError):
+                return Error(_unavailable(adapter_name, "optional_sdk_initialization_failed"))
         if not _in_range(version, _SDK_BOUNDS[name]):
             return Error(_unavailable(adapter_name, "optional_sdk_version_unsupported"))
-        modules = (*modules, module)
+        modules = (*modules, sdk_module)
     return Ok(SdkHandles(names=names, modules=modules))
-
-
-def _frontmatter_fields(front: str) -> tuple[tuple[str, str], ...]:
-    return tuple((m.group(1), m.group(2).strip()) for m in _KEY_RE.finditer(front))
 
 
 class SkillDocument(FrozenModel):
@@ -130,10 +136,13 @@ class SkillDocument(FrozenModel):
         return f"---\n{self.frontmatter}\n---\n{self.body}"
 
     def field_names(self) -> frozenset[str]:
-        return frozenset(key for key, _ in _frontmatter_fields(self.frontmatter))
+        mapping = parse_frontmatter_mapping(self.frontmatter)
+        return frozenset(mapping) if mapping is not None else frozenset()
 
     def name(self) -> str:
-        return next((v for k, v in _frontmatter_fields(self.frontmatter) if k == "name"), "")
+        mapping = parse_frontmatter_mapping(self.frontmatter)
+        value = mapping.get("name") if mapping is not None else None
+        return value if isinstance(value, str) else ""
 
 
 def _schema_error(reason_code: str) -> EvalError:
@@ -158,7 +167,7 @@ def parse_skill_md(text: str, *, max_bytes: int = MAX_CANDIDATE_BYTES) -> EvalRe
     if match is None:
         return Error(_schema_error("skill_frontmatter_missing"))
     doc = SkillDocument(frontmatter=match.group("front"), body=match.group("body"))
-    if not doc.name() or not doc.body.strip():
+    if not doc.field_names() or not doc.name() or not doc.body.strip():
         return Error(_schema_error("skill_frontmatter_incomplete"))
     return Ok(doc)
 

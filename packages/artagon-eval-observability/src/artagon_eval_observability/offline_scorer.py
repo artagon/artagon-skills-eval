@@ -88,7 +88,10 @@ def _score_values(
         scorer = _BUILTINS.get(scorer_id) or extensions.get(scorer_id)
         if scorer is None:
             return Error(_error("unknown_scorer"))
-        values = tuple(scorer(trace) for trace in request.traces)
+        try:
+            values = tuple(scorer(trace) for trace in request.traces)
+        except (RuntimeError, ValueError, TypeError):
+            return Error(_error("scorer_failed"))
         if not _valid_values(values):
             return Error(_error("invalid_scorer_value"))
         rows.append(values)
