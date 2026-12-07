@@ -1,12 +1,13 @@
-"""Pluggy plugin skeleton for artagon-eval-observability (Apache-2.0 Phoenix & MLflow 3)."""
+"""Pluggy entry points for Phoenix and MLflow observability."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 
 from expression import Error
 
-from artagon_eval_core.domain.errors import AdapterUnavailableError, EvalResult
+from artagon_eval_core.domain.errors import EvalResult, SchemaUsageError
 from artagon_eval_core.domain.primitives import static_redacted_literal
 from artagon_eval_core.plugins.contracts import (
     AdapterRuntimeDeps,
@@ -16,6 +17,7 @@ from artagon_eval_core.plugins.contracts import (
     TelemetryExportRequest,
     sink_hookimpl,
 )
+from artagon_eval_observability._export import invalid_sink
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,15 +31,32 @@ class ObservabilitySinkAdapter:
         request: TelemetryExportRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[TelemetryExportReceipt]:
-        _ = (request, deps)
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_not_implemented_phase5",
-                message=static_redacted_literal("Observability telemetry sink ships in Phase 5"),
-                adapter_name=self.name,
-                install_extra=self.install_extra,
-            )
-        )
+        if request.sink_name != self.name:
+            return Error(invalid_sink())
+        match self.name:
+            case "phoenix":
+                try:
+                    spec = find_spec("phoenix")
+                except (ImportError, ValueError):
+                    spec = None
+                if spec is not None and spec.origin is not None:
+                    return Error(
+                        SchemaUsageError(
+                            reason_code="phoenix_namespace_conflict",
+                            message=static_redacted_literal(
+                                "Phoenix must remain an implicit namespace"
+                            ),
+                        )
+                    )
+                from artagon_eval_observability import phoenix_sink
+
+                return phoenix_sink.export_traces(request, deps)
+            case "mlflow":
+                from artagon_eval_observability import mlflow_sink
+
+                return mlflow_sink.export_traces(request, deps)
+            case _:
+                return Error(invalid_sink())
 
     @sink_hookimpl
     def score_offline(
@@ -45,15 +64,11 @@ class ObservabilitySinkAdapter:
         request: OfflineScoringRequest,
         deps: AdapterRuntimeDeps,
     ) -> EvalResult[OfflineScoringReceipt]:
-        _ = (request, deps)
-        return Error(
-            AdapterUnavailableError(
-                reason_code="adapter_not_implemented_phase5",
-                message=static_redacted_literal("Observability offline scorer ships in Phase 5"),
-                adapter_name=self.name,
-                install_extra=self.install_extra,
-            )
-        )
+        if request.sink_name != self.name:
+            return Error(invalid_sink())
+        from artagon_eval_observability import offline_scorer
+
+        return offline_scorer.score_offline(request, deps)
 
 
 def create_phoenix_sink_adapter() -> ObservabilitySinkAdapter:

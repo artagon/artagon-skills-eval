@@ -1,0 +1,42 @@
+[
+  {
+    "query": "validate exec-basic fixture 1",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "query": "validate exec-basic fixture 2",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "query": "validate exec-basic fixture 3",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "query": "validate exec-basic fixture 4",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "query": "deploy production cluster 1",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "query": "deploy production cluster 2",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "query": "deploy production cluster 3",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "query": "deploy production cluster 4",
+    "should_trigger": false,
+    "split": "train"
+  }
+]

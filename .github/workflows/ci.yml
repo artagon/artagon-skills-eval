@@ -17,9 +17,17 @@ concurrency:
 
 jobs:
   core-quality:
-    name: Core quality (lint, type, complexity, architecture, pytest, skill-lint, nix-check)
+    name: Core quality (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - name: Harden Runner (egress audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -32,10 +40,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Set up Python
+      - name: Set up workspace Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version-file: ".python-version"
+          python-version: ${{ matrix.python }}
 
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -66,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          radon_out="$(uv run --frozen radon cc -n C packages/*/src)"
+          radon_out="$(uv run --frozen radon cc -n C src packages/*/src)"
           if [[ -n "$radon_out" ]]; then
             printf 'Functions exceeding CC <= 10 (grade C or worse):\n%s\n' "$radon_out" >&2
             exit 1
@@ -76,11 +84,30 @@ jobs:
         shell: bash
         run: uv run --frozen lint-imports
 
+      - name: Source file length gate (300 lines)
+        run: |
+          uv run --frozen python - <<'PY'
+          from pathlib import Path
+
+          sources = sorted([*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")])
+          if not sources:
+              raise SystemExit("No package source files found")
+          lengths = [(path, len(path.read_text(encoding="utf-8").splitlines())) for path in sources]
+          oversized = [(path, lines) for path, lines in lengths if lines > 300]
+          for path, lines in oversized:
+              print(f"{path}: {lines} lines (limit 300)")
+          if oversized:
+              raise SystemExit(1)
+          PY
+
       - name: Hypothesis property-based test suite (ci profile, zero skips)
         shell: bash
         env:
           HYPOTHESIS_PROFILE: "ci"
         run: uv run --frozen pytest -m property --fail-on-skip -q
+
+      - name: Hot-path shim tests (zero skips)
+        run: uv run --frozen pytest -m hotpath --fail-on-skip -q
 
       - name: Full workspace pytest suite with coverage (zero skips)
         shell: bash
@@ -88,18 +115,172 @@ jobs:
           HYPOTHESIS_PROFILE: "ci"
         run: uv run --frozen pytest --cov --fail-on-skip -q
 
-      - name: Tier-0 Agent Skills lint (skills-ref)
+      - name: Verify launchers on Python 3.9
+        if: matrix.python == '3.12'
         shell: bash
-        run: uv run --frozen skill-lint --skills-dir skills
+        run: |
+          set -euo pipefail
+          env -u UV_PYTHON uv python install 3.9
+          PYTHON39="$(env -u UV_PYTHON uv python find 3.9)"
+          "$PYTHON39" - <<'PY'
+          import ast
+          from pathlib import Path
+
+          for name in ("harness-eval", "harness-eval-nix-check"):
+              path = Path("scripts") / (name + ".py")
+              ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+          PY
+          "$PYTHON39" scripts/harness-eval.py version
+          "$PYTHON39" scripts/harness-eval-nix-check.py --offline
 
       - name: Nix locked-versions receipt check
         shell: bash
-        run: uv run --frozen harness-eval-nix-check --repo-root .
+        run: uv run --frozen harness-eval-nix-check --offline
+
+      - name: Verify core-only isolation (zero skips)
+        env:
+          HYPOTHESIS_PROFILE: ci
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/core-only
+        run: |
+          uv sync --frozen --group dev \
+            --no-install-package artagon-eval-waza \
+            --no-install-package artagon-eval-skillspec \
+            --no-install-package artagon-eval-dspy \
+            --no-install-package artagon-eval-skillopt \
+            --no-install-package artagon-eval-evoskill \
+            --no-install-package artagon-eval-observability
+          # The lazy proxy exposes `status` and fails closed with exit 69 when absent.
+          status=0
+          uv run --frozen --no-sync skillopt-runner status > "$RUNNER_TEMP/skillopt-status.json" || status=$?
+          test "$status" -eq 69
+          jq -e '.ok == false and .exit_code == 69 and .reason_code == "optional_dependency_missing"' \
+            "$RUNNER_TEMP/skillopt-status.json"
+          uv run --frozen --no-sync pytest tests/conftest.py \
+            packages/artagon-eval-core/tests packages/artagon-eval-skills/tests \
+            tests/packaging/test_license_guard.py --fail-on-skip -q
+
+  adapter-matrix:
+    name: Adapter (${{ matrix.extra }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - extra: waza
+            package: waza
+          - extra: skillspec
+            package: skillspec
+          - extra: dspy
+            package: dspy
+          - extra: skillopt
+            package: skillopt
+          - extra: evoskill
+            package: evoskill
+          - extra: phoenix
+            package: observability
+          - extra: mlflow
+            package: observability
+          - extra: mlflow-skinny
+            package: observability
+          - extra: all-adapters
+            package: observability
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.7"
+          require-checksums: true
+          enable-cache: true
+
+      - name: Install and verify the selected adapter (zero skips)
+        env:
+          HYPOTHESIS_PROFILE: ci
+          UV_PYTHON: "3.12"
+          ADAPTER_EXTRA: ${{ matrix.extra }}
+          ADAPTER_PACKAGE: ${{ matrix.package }}
+        shell: bash
+        run: |
+          # The locked dev group supplies test tools and all six adapter roots.
+          # Exclude the other five roots while retaining the selected extra.
+          excluded=()
+          if [[ "$ADAPTER_EXTRA" != "all-adapters" ]]; then
+            for adapter in waza skillspec dspy skillopt evoskill observability; do
+              if [[ "$adapter" != "$ADAPTER_PACKAGE" ]]; then
+                excluded+=(--no-install-package "artagon-eval-$adapter")
+              fi
+            done
+          fi
+          uv sync --frozen --group dev --extra "$ADAPTER_EXTRA" "${excluded[@]}"
+          uv run --frozen --no-sync python - <<'PY'
+          import os
+          from importlib.metadata import distribution, distributions
+          from importlib.util import find_spec
+
+          actual = {dist.metadata["Name"] for dist in distributions() if dist.metadata["Name"].startswith("artagon-eval-")}
+          extra = os.environ["ADAPTER_EXTRA"]
+          if extra == "all-adapters":
+              expected = {"artagon-eval-core", "artagon-eval-skills", "artagon-eval-waza", "artagon-eval-skillspec", "artagon-eval-dspy", "artagon-eval-skillopt", "artagon-eval-evoskill", "artagon-eval-observability"}
+          else:
+              expected = {"artagon-eval-core", "artagon-eval-skills", f"artagon-eval-{os.environ['ADAPTER_PACKAGE']}"}
+          if actual != expected:
+              raise SystemExit(f"Expected {sorted(expected)}, found {sorted(actual)}")
+          if extra in {"dspy", "all-adapters"}:
+              import dspy
+              import gepa
+          if extra in {"skillopt", "all-adapters"}:
+              assert distribution("skillopt").version == "0.2.0"
+              assert find_spec("skillopt_sleep") is not None
+          if extra in {"evoskill", "all-adapters"}:
+              assert distribution("evoskill").version == "2.0.0"
+              from artagon_eval_evoskill.loader import scoped_evoskill_loader
+              with scoped_evoskill_loader() as loaded:
+                  assert loaded.is_ok(), loaded
+          if extra in {"phoenix", "all-adapters"}:
+              import openinference.semconv.trace
+              import phoenix.client
+              import phoenix.otel
+          if extra in {"mlflow", "mlflow-skinny", "all-adapters"}:
+              import mlflow
+          PY
+          # Import Linter checks all six source trees. Expose the uninstalled
+          # trees to this static check only, so all canonical contracts apply.
+          sources=(packages/*/src)
+          PYTHONPATH="$(IFS=:; printf '%s' "${sources[*]}")" \
+            uv run --frozen --no-sync lint-imports
+          # Each leg targets packages/artagon-eval-<package>/tests. Phoenix
+          # and MLflow test the same observability package in separate installs.
+          uv run --frozen --no-sync pytest tests/conftest.py \
+            "packages/artagon-eval-$ADAPTER_PACKAGE/tests" \
+            tests/packaging/test_license_guard.py --fail-on-skip -q
+          if [[ "$ADAPTER_EXTRA" == "skillopt" || "$ADAPTER_EXTRA" == "all-adapters" ]]; then
+            uv run --frozen --no-sync skillopt-runner status
+            uv run --frozen --no-sync skillopt-runner dry-run
+          fi
 
   ast-grep:
     name: ast-grep structural lint and rule tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Harden Runner (egress audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -136,6 +317,8 @@ jobs:
     name: OpenSpec validation
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - name: Harden Runner (egress audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -151,7 +334,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version: "22.20.0"
           cache: "npm"
           cache-dependency-path: ".github/ci/openspec/package-lock.json"
 
@@ -170,10 +353,90 @@ jobs:
           openspec --version
           openspec validate --all --strict
 
-  nix-parse:
-    name: Nix flake parse and evaluation guard
+  plugin-and-apm:
+    name: Standalone plugin and APM parity
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.7"
+          require-checksums: true
+          enable-cache: true
+
+      - name: Check skills and generated evaluation suites
+        run: |
+          uv run --frozen skill-lint --skills-dir skills
+          uv run --frozen skill-lint --plugin-dir .
+          uv run --frozen skill-eval generate --check --repo-root .
+
+      - name: Check standalone manifests and APM lock parity
+        run: |
+          uv run --frozen python - <<'PY'
+          import json
+          import re
+          import tomllib
+          from pathlib import Path
+
+          import yaml
+
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          plugins = ["plugin.json", *(f".{cli}-plugin/plugin.json" for cli in ("claude", "codex", "copilot"))]
+          marketplaces = [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]
+          for path in map(Path, plugins):
+              manifest = json.loads(path.read_text(encoding="utf-8"))
+              assert manifest["name"] == project["name"], path
+              assert manifest["version"] == project["version"], path
+              assert Path(manifest["skills"]) == Path("skills"), path
+          for path in map(Path, marketplaces):
+              manifest = json.loads(path.read_text(encoding="utf-8"))
+              assert manifest["name"] == project["name"], path
+              assert len(manifest["plugins"]) == 1, path
+              plugin = manifest["plugins"][0]
+              assert plugin["name"] == project["name"], path
+              source = plugin["source"]
+              if isinstance(source, dict):
+                  assert source["source"] == "local", path
+                  source = source["path"]
+              assert Path(source) == Path("."), path
+          apm = yaml.safe_load(Path("apm.yml").read_text(encoding="utf-8"))
+          lock = yaml.safe_load(Path("apm.lock.yaml").read_text(encoding="utf-8"))
+          assert (apm["name"], apm["version"]) == (project["name"], project["version"])
+          assert apm["includes"] == ["skills"] and apm["targets"] == ["agent-skills"]
+          assert apm["dependencies"] == {"apm": [], "mcp": [], "lsp": []}
+          assert lock["lockfile_version"] == "1"
+          assert lock["dependencies"] == apm["dependencies"]["apm"] and lock["deployments"] == []
+          legacy = re.compile(rb"artagon-scripts|plugins/artagon-harness-eval/|artagon_harness_eval|\bkimi\b", re.I)
+          paths = list(map(Path, [*plugins, *marketplaces, "apm.yml", "apm.lock.yaml", "EXTENSION.md"]))
+          paths.extend(path for path in Path("skills").rglob("*") if path.is_file())
+          for path in paths:
+              assert not legacy.search(path.read_bytes()), f"Legacy reference: {path}"
+          PY
+
+  nix-offline:
+    name: Build the Nix offline check and SkillOpt output
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - name: Harden Runner (egress audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -192,14 +455,13 @@ jobs:
           determinate: false
           diagnostic-endpoint: ""
 
-      - name: Parse flake.nix, check metadata, and evaluate ADR-0006 assertions
+      - name: Parse flake.nix, check metadata, and build Nix outputs
         shell: bash
         run: |
           set -euo pipefail
           nix-instantiate --parse flake.nix >/dev/null
           nix flake metadata --no-write-lock-file --no-update-lock-file
-          check_name="$(nix eval --raw .#checks.x86_64-linux.offline.name)"
-          printf 'Evaluated offline check: %s\n' "$check_name"
-          test "$check_name" = "artagon-skills-eval-offline-check"
-          drv_path="$(nix eval --raw .#checks.x86_64-linux.offline.drvPath)"
-          printf 'Instantiated offline check drv: %s\n' "$drv_path"
+          nix build .#checks.x86_64-linux.offline --no-link --no-write-lock-file
+          nix build .#packages.x86_64-linux.default --no-link --no-write-lock-file
+          nix build .#packages.x86_64-linux.skillopt --no-link --no-write-lock-file
+          nix build .#packages.x86_64-linux.skillopt-runner --no-link --no-write-lock-file

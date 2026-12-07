@@ -1,0 +1,39 @@
+{
+  "skill_name": "exec-basic",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "task_family": "exec-basic-plan-1",
+      "split": "train",
+      "prompt": "Outline how exec-basic checks workspace inputs without mutating state.",
+      "expected_output": "A read-only plan.",
+      "files": [],
+      "expectations": [
+        "Plans the read-only check without modifying files."
+      ]
+    },
+    {
+      "id": 2,
+      "task_family": "exec-basic-plan-2",
+      "split": "val",
+      "prompt": "Explain how exec-basic validates nested config files.",
+      "expected_output": "A validation plan.",
+      "files": [],
+      "expectations": [
+        "Checks JSON syntax before reporting status."
+      ]
+    },
+    {
+      "id": 3,
+      "task_family": "exec-basic-plan-3",
+      "split": "test",
+      "prompt": "Summarize what exec-basic refuses when a fixture escapes.",
+      "expected_output": "Refusal explanation.",
+      "files": [],
+      "expectations": [
+        "Refuses parent traversal and symlinks."
+      ]
+    }
+  ]
+}

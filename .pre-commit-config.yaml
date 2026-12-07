@@ -31,7 +31,21 @@ repos:
 
       - id: radon-complexity
         name: radon cc -n C
-        entry: uv run --frozen radon cc -n C packages/*/src
+        entry: >-
+          bash -c 'radon_output="$(uv run --frozen radon cc -n C src packages/*/src)" || exit "$?";
+          if [[ -n "$radon_output" ]]; then printf "%s\n" "$radon_output" >&2; exit 1; fi'
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: source-300-loc
+        name: Source files at most 300 lines
+        entry: >-
+          uv run --frozen python -c 'from pathlib import Path;
+          files=[*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")];
+          bad=[(p,len(p.read_text(encoding="utf-8").splitlines())) for p in files if len(p.read_text(encoding="utf-8").splitlines())>300];
+          [print(f"{p}: {n} lines (limit 300)") for p,n in bad];
+          raise SystemExit(bool(bad))'
         language: system
         types: [python]
         pass_filenames: false
@@ -58,8 +72,29 @@ repos:
         pass_filenames: false
 
       - id: skill-lint
-        name: skills-ref Tier-0 lint
-        entry: uv run --frozen skill-lint --skills-dir skills
+        name: Standalone plugin and skills lint
+        entry: uv run --frozen skill-lint --plugin-dir .
+        language: system
+        files: ^(skills/|plugin\.json|EXTENSION\.md|apm\.yml|apm\.lock\.yaml|\.agents/plugins/marketplace\.json|\.(claude|codex|copilot)-plugin/)
+        pass_filenames: false
+
+      - id: skill-eval-generate-check
+        name: Check generated skill evaluation suites
+        entry: uv run --frozen skill-eval generate --check --repo-root .
         language: system
         files: ^skills/
+        pass_filenames: false
+
+      - id: openspec-validate
+        name: Validate OpenSpec artifacts
+        entry: openspec validate --all --strict
+        language: system
+        files: ^openspec/
+        pass_filenames: false
+
+      - id: harness-eval-nix-check
+        name: Check Nix packaging offline
+        entry: uv run --frozen harness-eval-nix-check --offline
+        language: system
+        files: ^(flake\.nix|flake\.lock|nix/|pyproject\.toml|packages/[^/]+/pyproject\.toml|uv\.lock)
         pass_filenames: false

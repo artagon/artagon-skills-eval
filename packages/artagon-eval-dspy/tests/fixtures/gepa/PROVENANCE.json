@@ -1,0 +1,13 @@
+{
+  "schema": "artagon-upstream-fixture-provenance/v1",
+  "upstream_repo": "https://github.com/gepa-ai/gepa",
+  "tag": "v0.1.4",
+  "commit_sha": "8b0ce6cd99a234f6b74daf37558a2ac0ce18f975",
+  "companion_dspy_repo": "https://github.com/stanfordnlp/dspy",
+  "companion_dspy_tag": "3.4.1",
+  "companion_dspy_commit_sha": "099982b3c3eec9fc4ec4796d49915af42367a253",
+  "spdx_license": "MIT",
+  "files": [
+    "sample_tasks.skillopt.json"
+  ]
+}

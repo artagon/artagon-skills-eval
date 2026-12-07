@@ -1,0 +1,40 @@
+{
+  "schema_version": "harness-eval-protocol/v1",
+  "campaign_id": "paired-effort",
+  "seed": 42,
+  "pin_mode": "nix",
+  "budget": {
+    "max_wall_seconds": 120
+  },
+  "arms": [
+    {
+      "arm_id": "codex-medium",
+      "harness": "codex",
+      "effort": "medium",
+      "pin_mode": "nix",
+      "auth": {
+        "auth_mode": "subscription"
+      }
+    },
+    {
+      "arm_id": "codex-high",
+      "harness": "codex",
+      "effort": "high",
+      "pin_mode": "nix",
+      "auth": {
+        "auth_mode": "subscription"
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "write-result",
+      "prompt": "Create result.txt containing the single word ready.",
+      "verifier_cmd": [
+        "python3",
+        "-c",
+        "from pathlib import Path; raise SystemExit(Path('result.txt').read_text().strip() != 'ready')"
+      ]
+    }
+  ]
+}

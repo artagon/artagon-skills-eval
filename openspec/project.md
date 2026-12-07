@@ -53,5 +53,5 @@ Run `openspec list` for live change progress.
 
 | Tier | Change ID | Scope | Dependencies / Notes |
 | --- | --- | --- | --- |
-| Tier 1 (Active) | `implement-eval-workspace-phases-1-5` | Complete Phases 1–5 of the standalone workspace (`artagon-eval-core`, `artagon-eval-skills`, all 6 lazy adapters, plugin/APM manifests, and `v0.2.0` release packaging). | Builds on the already-bootstrapped Phase 0/1 workspace spine (`pyproject.toml`, `flake.nix`, core domain primitives, `spec_adapter.py`, and Hypothesis harness). |
-| External Follow-Up | Consumer cutover (Phases 6–7 in `artagon/artagon-scripts`) | Wire thin repo-scoped delegator launchers and retire legacy monorepo eval code after `v0.2.0` ships. | Tracked in `artagon/artagon-scripts` once `implement-eval-workspace-phases-1-5` completes and cuts `v0.2.0`. |
+| Tier 1 (Archived) | `2026-12-06-implement-eval-workspace-phases-1-5` | Completed Phases 1–5 and Round 2 hardening of the standalone workspace (`artagon-eval-core`, `artagon-eval-skills`, all 6 lazy adapters, plugin/APM manifests, and `v0.2.0` release packaging). | Archived under [`changes/archive/2026-12-06-implement-eval-workspace-phases-1-5/`](changes/archive/2026-12-06-implement-eval-workspace-phases-1-5/); all 4 capability specs promoted into [`specs/`](specs/). |
+| External Follow-Up | Consumer cutover (Phases 6–7 in `artagon/artagon-scripts`) | Wire thin repo-scoped delegator launchers and retire legacy monorepo eval code after `v0.2.0` ships. | Tracked in `artagon/artagon-scripts` once `v0.2.0` is merged and tagged. |

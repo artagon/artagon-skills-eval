@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import jsonschema
 import pytest
 from expression import Error, Ok
 from pydantic import ValidationError
@@ -37,6 +38,7 @@ from artagon_eval_core.plugins.contracts import (
     is_optimizer_adapter,
     load_adapter,
 )
+from artagon_eval_core.plugins.registry import PluginRegistry
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.shims.scrub import (
     REDACTED_PLACEHOLDER,
@@ -187,7 +189,7 @@ def test_stdlib_scrubber_and_secret_vault_branches() -> None:
     nested_sec = nested["secret_nested"]
     assert isinstance(nested_sec, HashTrieMap)
     assert nested_sec["inner"] == REDACTED_PLACEHOLDER
-    assert nested_sec["num"] == 5
+    assert nested_sec["num"] == REDACTED_PLACEHOLDER
 
     ex1 = vault.scrub_excerpt(stdout_text=b"out registered-secret-value", stderr_text=None)
     assert "registered-secret-value" not in ex1
@@ -257,8 +259,14 @@ def test_load_adapter_missing_and_cli_proxies(tmp_path: Path) -> None:
 
     runner = CliRunner()
     proxy_res = runner.invoke(skillopt_proxy_app, [])
-    assert proxy_res.exit_code == 0
-    assert json.loads(proxy_res.stdout)["data"]["available"] is True
+    if "skillopt" in PluginRegistry().list_optimizers():
+        assert proxy_res.exit_code == 0
+        assert json.loads(proxy_res.stdout)["data"]["available"] is True
+    else:
+        assert proxy_res.exit_code == int(NormativeExitCode.ADAPTER_UNAVAILABLE)
+        proxy_payload = json.loads(proxy_res.stdout)
+        assert proxy_payload["ok"] is False
+        assert proxy_payload["reason_code"] == "optional_dependency_missing"
 
     text_res = runner.invoke(harness_app, ["--output", "text", "version"])
     assert text_res.exit_code == 0
@@ -288,3 +296,36 @@ def test_load_adapter_missing_and_cli_proxies(tmp_path: Path) -> None:
     ok_nix = runner.invoke(nix_check_app, ["--repo-root", str(tmp_path)])
     assert ok_nix.exit_code == 0
     assert isinstance(Ok(ok_nix.exit_code), Ok)
+
+
+def test_hook_event_schema_allows_optional_truncation_reason() -> None:
+    schema_path = (
+        Path(__file__).resolve().parents[1]
+        / "src"
+        / "artagon_eval_core"
+        / "data"
+        / "schemas"
+        / "hook-event.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    frame: dict[str, object] = {
+        "schema_version": "harness-eval-hook-event/v1",
+        "trial_id": "t-1",
+        "harness": "claude",
+        "event_name": "Stop",
+        "recv_wall_ns": 100,
+        "recv_mono_ns": 50,
+        "pid": 123,
+        "ppid": 1,
+        "transport": "hmac_append",
+        "truncated": True,
+        "reason": "payload_too_deep",
+        "hmac_sha256": "a" * 64,
+        "tool_name": None,
+        "tool_use_id": None,
+        "turn_id": None,
+        "payload": {},
+    }
+    jsonschema.validate(frame, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**frame, "unexpected_key": True}, schema)

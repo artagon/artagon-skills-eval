@@ -1,0 +1,23 @@
+# Default repository ownership
+* @artagon
+
+# CI workflows, templates, and repository governance
+/.github/ @artagon
+
+# Hermetic Nix packaging and locked version receipts (ADR-0006)
+/flake.nix @artagon
+/flake.lock @artagon
+/nix/ @artagon
+
+# Workspace root packaging, static gates, and lockfile
+/pyproject.toml @artagon
+/uv.lock @artagon
+
+# Pure FCIS domain models, typestates, billing, splits, and redaction invariants
+/packages/artagon-eval-core/src/artagon_eval_core/domain/ @artagon
+
+# Structural ast-grep lint rules
+/rules/ @artagon
+
+# Security policy and vulnerability boundaries
+/SECURITY.md @artagon

@@ -64,7 +64,8 @@ declarative YAML edits rather than Python subclassing.
      under `<shim_python_executable> -P -s -m artagon_harness_eval.shims.<name>`
      (`>=3.12`, `PYTHONSAFEPATH=1`, immune to workspace `cwd` `sys.path[0]` shadowing),
      decode `HotPathShimDescriptor` via `shims/wire.py` (`msgspec.Struct(frozen=True)`
-     or `@dataclass(frozen=True)` without `slots=True`), enforce a namespace +
+     or an explicit immutable `__slots__` class; avoid `@dataclass` import and codegen
+     overhead on the CPython 3.12 hot path), enforce a namespace +
      `__file__` origin `sys.modules` predicate (zero `pydantic`, `detect_secrets`,
      `yaml`, `typer`, `pluggy`, `duckdb`, `pyarrow`, `google`, `opentelemetry` imports),
      and satisfy an accepted replacement two-part fresh-subprocess latency contract

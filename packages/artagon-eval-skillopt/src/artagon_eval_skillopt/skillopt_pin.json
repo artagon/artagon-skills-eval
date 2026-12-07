@@ -1,0 +1,39 @@
+{
+  "schema": "artagon/tool-pin/v1",
+  "tool": "skillopt",
+  "package": "skillopt",
+  "distribution": "skillopt",
+  "upstream_repo": "https://github.com/microsoft/SkillOpt",
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "commit": "e4ea6a6771e797ef820cdd8bfea64c57e0481065",
+  "license": "MIT",
+  "entrypoint": "artagon_eval_skillopt.isolated_main",
+  "sleep_entrypoint": "skillopt-sleep",
+  "allowed_sleep_subcommands": ["dry-run"],
+  "refused_sleep_tokens": ["run", "adopt", "schedule", "--auto-adopt"],
+  "artifact": {
+    "url": "https://files.pythonhosted.org/packages/source/s/skillopt/skillopt-0.2.0.tar.gz",
+    "sha256_sri": "sha256-2fBHM21NE5NvJliWd0Btt330OJf6I915c/ga/3kHxOQ=",
+    "source": "public PyPI sdist; Nix prefetch hash"
+  },
+  "reviewed_component": {
+    "name": "skillopt_sleep installed Python source tree",
+    "sha256": "9a0d3ef5d9000a4ca42eb826d18600db905909169cdcf2768d51bc7882b3886b",
+    "files": 32,
+    "algorithm": "SHA-256 over path-sorted *.py files; for each file hash UTF-8 relative POSIX path, NUL byte, then file bytes"
+  },
+  "runtime_dependencies": [
+    "openai>=1.30.0",
+    "pyyaml>=6.0",
+    "numpy>=1.24.0",
+    "openpyxl>=3.1.0",
+    "azure-identity>=1.15.0",
+    "azure-core>=1.30.0",
+    "httpx>=0.27.0"
+  ],
+  "extras_included": [],
+  "backend_invoked": false,
+  "provider_calls": false,
+  "private_transcripts_read": false
+}

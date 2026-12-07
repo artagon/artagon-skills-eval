@@ -1,0 +1,21 @@
+{
+  "schema": "artagon/tool-pin/v1",
+  "tool": "waza",
+  "upstream_repo": "https://github.com/microsoft/waza",
+  "tag": "v0.41.0",
+  "version": "0.41.0",
+  "commit": "d537bf00d4d442a1935ceba2fbc664b9ccb497b2",
+  "license": "MIT",
+  "outcome_schema_version": "1.0",
+  "version_flag": "--version",
+  "version_regex": "^waza version 0\\.41\\.0(?:\\s|$)",
+  "sha256_verification": "required_artifact_map",
+  "artifacts": {
+    "darwin-arm64": "8ea238f6d539c23a6116cd59710075f341ffb305c5674c34cb4e7998d3459abd",
+    "darwin-x86_64": "5f08f8488dce72576a652203d9cad2ed8e19b49c62b08c98e544690d2190f921",
+    "linux-arm64": "a6437f4687d70f3b3fd438639d4b3c754dc478e692767abd3a67baa8734f0487",
+    "linux-x86_64": "9c7397d8d28127d7c99ec6ad1fab730cbd438174a3960afbc82c3a60dacccb74",
+    "win32-arm64": "5a26c9da90a32cf9c0600dc6ad66859e3fd8f4f6420f26b35cd0edc5e19b2f99",
+    "win32-x86_64": "1c4e61f53e2db782f403f1ef566ab4f112282c71ddc3640d3ffe8cba503d02f4"
+  }
+}

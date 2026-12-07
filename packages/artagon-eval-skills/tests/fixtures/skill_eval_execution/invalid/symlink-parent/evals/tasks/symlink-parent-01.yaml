@@ -1,0 +1,15 @@
+id: "symlink-parent-01"
+name: "symlink-parent execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for symlink-parent."
+  files:
+    - path: "fixtures/escape-dir/SKILL.md"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "symlink-parent"
+      mode: "any_order"
+      allow_extra: true

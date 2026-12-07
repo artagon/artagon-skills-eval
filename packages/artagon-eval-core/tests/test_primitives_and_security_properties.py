@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import platform
 import string
 import sys
 import unicodedata
@@ -12,8 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from expression import Error, Ok
-from hypothesis import example, given
-from hypothesis import strategies as st
+from hypothesis import example, given, strategies as st
 from pydantic import TypeAdapter, ValidationError
 from rpds import HashTrieMap
 
@@ -31,6 +31,8 @@ from artagon_eval_core.domain.primitives import (
     parse_task_split,
 )
 from artagon_eval_core.domain.types import FrozenModel, JsonValue
+from artagon_eval_core.runtime.patch import is_valid_skill_patch_target
+from artagon_eval_core.runtime.pins import host_platform_key
 from artagon_eval_core.runtime.redact import SecretVault
 from artagon_eval_core.shims.scrub import REDACTED_PLACEHOLDER
 
@@ -466,3 +468,165 @@ def test_secret_vault_scrub_is_idempotent(secrets: list[str], text: str) -> None
     once = str(vault.scrub(text))
     twice = str(vault.scrub(once))
     assert twice == once
+
+
+# ---------------------------------------------------------------------------
+# PEM private-key blocks and forced scalar redaction
+# ---------------------------------------------------------------------------
+
+_B64 = string.ascii_letters + string.digits + "+/"
+_PEM_KINDS = ("", "RSA ", "EC ", "OPENSSH ", "DSA ", "ENCRYPTED ")
+
+
+def _pem_body_lines() -> st.SearchStrategy[list[str]]:
+    return st.lists(st.text(alphabet=_B64, min_size=16, max_size=64), min_size=1, max_size=6)
+
+
+@pytest.mark.property
+@given(
+    kind=st.sampled_from(_PEM_KINDS),
+    body=_pem_body_lines(),
+    newline=st.sampled_from(("\n", "\r\n", "\\n")),
+    detect=st.booleans(),
+    prefix=st.text(alphabet="xyz :=", max_size=12),
+    suffix=st.text(alphabet="xyz :=", max_size=12),
+)
+def test_secret_vault_scrubs_whole_terminated_pem_private_key_block(
+    kind: str,
+    body: list[str],
+    newline: str,
+    detect: bool,
+    prefix: str,
+    suffix: str,
+) -> None:
+    pem = newline.join(
+        (f"-----BEGIN {kind}PRIVATE KEY-----", *body, f"-----END {kind}PRIVATE KEY-----")
+    )
+    vault = SecretVault(enable_detect_secrets=detect)
+    scrubbed = str(vault.scrub(f"{prefix}{pem}{suffix}"))
+
+    for line in body:
+        assert line not in scrubbed
+    assert "PRIVATE KEY" not in scrubbed
+    assert scrubbed == f"{prefix}{REDACTED_PLACEHOLDER}{suffix}"
+    assert vault.redacted_count >= 1
+    assert str(vault.scrub(scrubbed)) == scrubbed
+
+
+@pytest.mark.property
+@given(
+    kind=st.sampled_from(_PEM_KINDS),
+    body=_pem_body_lines(),
+    newline=st.sampled_from(("\n", "\\n")),
+    trailer=st.sampled_from(("next step failed: exit 1", "Traceback (most recent call last):")),
+)
+def test_secret_vault_scrubs_unterminated_pem_body_but_keeps_trailing_prose(
+    kind: str,
+    body: list[str],
+    newline: str,
+    trailer: str,
+) -> None:
+    raw = newline.join((f"-----BEGIN {kind}PRIVATE KEY-----", *body, trailer))
+    vault = SecretVault(enable_detect_secrets=False)
+    scrubbed = str(vault.scrub(raw))
+
+    for line in body:
+        assert line not in scrubbed
+    assert "PRIVATE KEY" not in scrubbed
+    assert scrubbed.endswith(trailer)
+    assert str(vault.scrub(scrubbed)) == scrubbed
+
+
+def test_secret_vault_scrubs_pem_with_rfc1421_headers_and_blank_line() -> None:
+    raw = (
+        "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\n"
+        "DEK-Info: AES-128-CBC,0011\n\nMIIEowIBAAKCAQEAabcdefghijklmnop\nQRSTuvwxyz0123==\n"
+        "status: done"
+    )
+    scrubbed = str(SecretVault(enable_detect_secrets=False).scrub(raw))
+    assert scrubbed == f"{REDACTED_PLACEHOLDER}\nstatus: done"
+
+
+@pytest.mark.property
+@given(
+    scalar=st.one_of(
+        st.booleans(),
+        st.integers(),
+        st.floats(allow_nan=False, allow_infinity=False),
+    ),
+    key=st.sampled_from(("api_key", "password", "client_secret", "email", "user.id")),
+    nested=st.booleans(),
+)
+def test_secret_vault_redacts_every_non_null_scalar_under_forced_keys(
+    scalar: bool | int | float,
+    key: str,
+    nested: bool,
+) -> None:
+    vault = SecretVault(enable_detect_secrets=False)
+    value: JsonValue = (scalar, None) if nested else scalar
+    result = vault.scrub_json(HashTrieMap({key: value, "plain": scalar}))
+    assert isinstance(result, HashTrieMap)
+    leaf = result[key]
+    redacted = leaf[0] if isinstance(leaf, tuple) else leaf
+    assert isinstance(redacted, RedactedStr)
+    assert redacted in ("[REDACTED_SECRET]", "[REDACTED_PII]")
+    if isinstance(leaf, tuple):
+        assert leaf[1] is None
+    assert result["plain"] == scalar
+    assert vault.scrub_json(result) == result
+
+
+# ---------------------------------------------------------------------------
+# Platform pin keys and skill patch targets
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "expected"),
+    [
+        ("darwin", "arm64", "darwin-arm64"),
+        ("darwin", "x86_64", "darwin-x86_64"),
+        ("linux", "aarch64", "linux-arm64"),
+        ("linux", "x86_64", "linux-x86_64"),
+        ("win32", "AMD64", "win32-x86_64"),
+        ("win32", "ARM64", "win32-arm64"),
+    ],
+)
+def test_host_platform_key_normalizes_machine_aliases(
+    system: str, machine: str, expected: str
+) -> None:
+    assert host_platform_key(system, machine) == expected
+
+
+def test_host_platform_key_defaults_to_sys_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(platform, "machine", lambda: "AARCH64")
+    assert host_platform_key() == "linux-arm64"
+
+
+@pytest.mark.parametrize(
+    ("skill_rel_dir", "expected"),
+    [
+        ("skills/harness-eval", True),
+        ("plugins/p/skills/foo", True),
+        ("docs/sample-skill", False),
+        ("skills", False),
+        ("skills/.hidden", False),
+        ("skills/../etc", False),
+        ("skills//foo", False),
+        ("skills\\foo", False),
+        ("skills/foo/", False),
+        ("skills/foo\x00", False),
+        ("/skills/foo", False),
+        ("", False),
+        ("skills/.git", False),
+    ],
+)
+def test_is_valid_skill_patch_target(skill_rel_dir: str, *, expected: bool) -> None:
+    assert is_valid_skill_patch_target(skill_rel_dir) is expected
+
+
+@pytest.mark.property
+@given(bad=strat.invalid_relative_repo_paths())
+def test_is_valid_skill_patch_target_rejects_invalid_relative_paths(bad: str) -> None:
+    assert is_valid_skill_patch_target(bad) is False

@@ -53,6 +53,8 @@ def _validate_relative_repo_path(raw: str) -> str:
 
 
 RelativeRepoPath = Annotated[str, AfterValidator(_validate_relative_repo_path)]
+# Public `RelativeRepoPath` check: returns `raw` or raises `ValueError`.
+validate_relative_repo_path: Final[Callable[[str], str]] = _validate_relative_repo_path
 
 MODEL_SENTINELS: Final[frozenset[str]] = frozenset({"", "default", "auto"})
 
@@ -105,6 +107,7 @@ SPLIT_ALIASES: Final[Mapping[str, TaskSplit]] = MappingProxyType(
         "train": "train",
         "development": "train",
         "val": "val",
+        "validation": "val",
         "selection": "val",
         "test": "test",
         "holdout": "test",
@@ -121,7 +124,7 @@ def parse_task_split(raw: object) -> Result[TaskSplit, tuple[str, str]]:
         return Error(
             (
                 "invalid_task_split",
-                "Unknown task split; expected train|development|val|selection|test|holdout",
+                "Unknown task split; expected train|development|val|validation|selection|test|holdout",
             )
         )
     return Ok(norm)
@@ -273,9 +276,12 @@ class RedactedStr(str):
         )
 
 
-def _mint_redacted_str(scrubbed_text: str) -> RedactedStr:
+def mint_redacted_str(scrubbed_text: str) -> RedactedStr:
     """Package-internal minting primitive reserved for runtime.redact and test fakes."""
     return RedactedStr(scrubbed_text, _cap=_REDACTION_MINT_CAP)
+
+
+_mint_redacted_str: Final[Callable[[str], RedactedStr]] = mint_redacted_str
 
 
 def static_redacted_literal(literal_message: str) -> RedactedStr:

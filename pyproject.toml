@@ -17,19 +17,20 @@ dependencies = [
 
 [project.optional-dependencies]
 waza = ["artagon-eval-waza>=0.2.0,<0.3"]
-dspy = ["artagon-eval-dspy>=0.2.0,<0.3"]
-skillopt = ["artagon-eval-skillopt>=0.2.0,<0.3"]
-evoskill = ["artagon-eval-evoskill>=0.2.0,<0.3"]
+dspy = ["artagon-eval-dspy[dspy]>=0.2.0,<0.3"]
+skillopt = ["artagon-eval-skillopt[skillopt]>=0.2.0,<0.3"]
+evoskill = ["artagon-eval-evoskill[evoskill]>=0.2.0,<0.3"]
 skillspec = ["artagon-eval-skillspec>=0.2.0,<0.3"]
-phoenix = ["artagon-eval-observability>=0.2.0,<0.3"]
-mlflow = ["artagon-eval-observability>=0.2.0,<0.3"]
+phoenix = ["artagon-eval-observability[phoenix]>=0.2.0,<0.3"]
+mlflow = ["artagon-eval-observability[mlflow]>=0.2.0,<0.3"]
+mlflow-skinny = ["artagon-eval-observability[mlflow-skinny]>=0.2.0,<0.3"]
 all-adapters = [
   "artagon-eval-waza>=0.2.0,<0.3",
-  "artagon-eval-dspy>=0.2.0,<0.3",
-  "artagon-eval-skillopt>=0.2.0,<0.3",
-  "artagon-eval-evoskill>=0.2.0,<0.3",
+  "artagon-eval-dspy[dspy]>=0.2.0,<0.3",
+  "artagon-eval-skillopt[skillopt]>=0.2.0,<0.3",
+  "artagon-eval-evoskill[evoskill]>=0.2.0,<0.3",
   "artagon-eval-skillspec>=0.2.0,<0.3",
-  "artagon-eval-observability>=0.2.0,<0.3",
+  "artagon-eval-observability[phoenix,mlflow]>=0.2.0,<0.3",
 ]
 
 [project.scripts]
@@ -65,6 +66,9 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/artagon_skills_eval"]
 
+[tool.hatch.build.targets.sdist]
+only-include = ["src/artagon_skills_eval", "pyproject.toml", "README.md", "LICENSE", "NOTICE"]
+
 [tool.uv.workspace]
 members = ["packages/*"]
 
@@ -77,6 +81,7 @@ artagon-eval-skillopt = { workspace = true }
 artagon-eval-evoskill = { workspace = true }
 artagon-eval-skillspec = { workspace = true }
 artagon-eval-observability = { workspace = true }
+evoskill = { url = "https://github.com/sentient-agi/EvoSkill/archive/331ac10aac04d179942d1dfdd88732d4a52a869f.tar.gz" }
 
 # ---------------------------------------------------------------------------
 # Pytest
@@ -135,12 +140,25 @@ ignore = ["E501"]
 [tool.ruff.lint.mccabe]
 max-complexity = 8
 
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
 # ---------------------------------------------------------------------------
 # basedpyright (strict, zero-Any in domain/ports, unused Result errors)
 # ---------------------------------------------------------------------------
 [tool.basedpyright]
 pythonVersion = "3.12"
-include = ["src", "packages/*/src"]
+include = [
+  "src",
+  "packages/artagon-eval-core/src",
+  "packages/artagon-eval-skills/src",
+  "packages/artagon-eval-waza/src",
+  "packages/artagon-eval-dspy/src",
+  "packages/artagon-eval-skillopt/src",
+  "packages/artagon-eval-evoskill/src",
+  "packages/artagon-eval-skillspec/src",
+  "packages/artagon-eval-observability/src",
+]
 stubPath = "typings"
 typeCheckingMode = "strict"
 reportAny = "error"
@@ -228,6 +246,7 @@ type = "layers"
 layers = [
   "artagon_eval_core.cli",
   "artagon_eval_core.shell",
+  "artagon_eval_core.store",
   "artagon_eval_core.runtime",
   "artagon_eval_core.plugins",
   "artagon_eval_core.ports",

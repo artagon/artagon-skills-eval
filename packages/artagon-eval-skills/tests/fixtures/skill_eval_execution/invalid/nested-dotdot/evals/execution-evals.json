@@ -1,0 +1,21 @@
+{
+  "skill_name": "nested-dotdot",
+  "contract_version": "artagon/skill-evals/v2",
+  "evaluation_tier": "execution",
+  "rubric_version": "execution-v1",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "nested-dotdot-fam",
+      "prompt": "Run invalid fixture check for nested-dotdot.",
+      "expected_output": "Rejected before staging.",
+      "files": [
+        "fixtures/../../SKILL.md"
+      ],
+      "expectations": [
+        "Must fail closed during contract validation."
+      ]
+    }
+  ]
+}

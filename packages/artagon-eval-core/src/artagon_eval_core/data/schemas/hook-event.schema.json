@@ -26,6 +26,7 @@
     "ppid": {"type": "integer", "minimum": 0},
     "transport": {"enum": ["unix_socket", "hmac_append"]},
     "truncated": {"type": "boolean", "default": false},
+    "reason": {"type": ["string", "null"]},
     "hmac_sha256": {"type": ["string", "null"]},
     "tool_name": {"type": ["string", "null"]},
     "tool_use_id": {"type": ["string", "null"]},

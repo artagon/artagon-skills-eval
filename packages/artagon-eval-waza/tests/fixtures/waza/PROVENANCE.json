@@ -1,0 +1,13 @@
+{
+  "schema": "artagon-upstream-fixture-provenance/v1",
+  "upstream_repo": "https://github.com/microsoft/waza",
+  "tag": "v0.41.0",
+  "commit_sha": "d537bf00d4d442a1935ceba2fbc664b9ccb497b2",
+  "spdx_license": "MIT",
+  "schema_version": "1.0",
+  "files": [
+    "sample_eval.yaml",
+    "tasks/task-01.yaml",
+    "sample_outcome.json"
+  ]
+}

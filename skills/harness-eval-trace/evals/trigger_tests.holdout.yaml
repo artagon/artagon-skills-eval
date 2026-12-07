@@ -1,0 +1,4 @@
+skill: harness-eval-trace
+should_trigger_prompts:
+- prompt: inspect file_diffs for changes in trials that only recorded a shell tool invocation
+should_not_trigger_prompts: []

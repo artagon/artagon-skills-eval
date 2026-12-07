@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import MutableMapping
-from typing import TextIO
+from collections.abc import Callable, Mapping, MutableMapping
+from typing import TextIO, TypeGuard
 
 import structlog
 
@@ -12,14 +12,20 @@ from artagon_eval_core.domain.errors import EvalError, map_error_to_exit_code
 from artagon_eval_core.ports.effects import SecretScrubberPort
 
 
+def _is_obj_seq(value: object) -> TypeGuard[tuple[object, ...] | list[object]]:
+    return isinstance(value, (tuple, list))
+
+
+def _is_obj_mapping(value: object) -> TypeGuard[Mapping[object, object]]:
+    return isinstance(value, Mapping)
+
+
 def _scrub_event_value(scrubber: SecretScrubberPort, value: object) -> object:
     if isinstance(value, str):
         return str(scrubber.scrub(value))
-    if isinstance(value, tuple):
+    if _is_obj_seq(value):
         return [_scrub_event_value(scrubber, item) for item in value]
-    if isinstance(value, list):
-        return [_scrub_event_value(scrubber, item) for item in value]
-    if isinstance(value, dict):
+    if _is_obj_mapping(value):
         return {
             str(scrubber.scrub(str(k))): _scrub_event_value(scrubber, v) for k, v in value.items()
         }
@@ -48,7 +54,8 @@ def configure_stderr_logger(
 ) -> structlog.typing.FilteringBoundLogger:
     """Create a bound structlog logger writing redacted JSON records strictly to stderr."""
     target = sys.stderr if stream is None else stream
-    logger: structlog.typing.FilteringBoundLogger = structlog.wrap_logger(
+    wrap_logger: Callable[..., structlog.typing.FilteringBoundLogger] = structlog.wrap_logger
+    return wrap_logger(
         structlog.PrintLogger(file=target),
         processors=[
             structlog.processors.add_log_level,
@@ -57,7 +64,6 @@ def configure_stderr_logger(
             structlog.processors.JSONRenderer(sort_keys=True),
         ],
     )
-    return logger
 
 
 def log_eval_error(

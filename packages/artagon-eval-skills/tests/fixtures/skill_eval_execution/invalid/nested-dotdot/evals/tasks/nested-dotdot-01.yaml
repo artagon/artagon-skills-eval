@@ -1,0 +1,15 @@
+id: "nested-dotdot-01"
+name: "nested-dotdot execution case 1"
+description: "Checks confined fixture staging"
+inputs:
+  prompt: "Inspect staged workspace input for nested-dotdot."
+  files:
+    - path: "fixtures/../../SKILL.md"
+graders:
+  - name: "skill_invoked"
+    type: "skill_invocation"
+    config:
+      required_skills:
+        - "nested-dotdot"
+      mode: "any_order"
+      allow_extra: true

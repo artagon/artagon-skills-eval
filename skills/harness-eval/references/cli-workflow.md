@@ -1,36 +1,30 @@
-# CLI Workflow Reference (`harness-eval`)
+# Campaign commands and results
 
-## JSON Envelope (`harness-eval-envelope/v1`)
+The examples assume that `TARGET` contains a valid `protocol.json`. Replace `TARGET`, `FROZEN.json`, and `CAMPAIGN_DIR` with your paths. Resolve relative manifest paths from the target repository. Pass an absolute output path when saving a frozen file for use from another directory.
 
-Every `--output json` invocation prints a single JSON object to `stdout`:
+```sh
+harness-eval --output json --repo-root TARGET preflight --manifest protocol.json
+harness-eval --output json --repo-root TARGET run --manifest protocol.json --campaign CAMPAIGN_DIR --dry-run
+harness-eval --output json --repo-root TARGET freeze --manifest protocol.json --out FROZEN.json
+```
 
-- **Success (`ok: true`, `exit_code: 0`)**:
-  - `schema_version`: `"harness-eval-envelope/v1"`
-  - `ok`: `true` (strictly `exit_code == 0`)
-  - `command`: subcommand name (`auth`, `preflight`, `freeze`, `run`, `analyze`, `status`, `trace-query`, `trace-export`, `waza-export`, `waza-import`, `optimize-gepa`, `nix-check`, `probe`)
-  - `exit_code`: `0`
-  - `reason_code`: `null`
-  - `mutations`: `"none"` for read-only, `--dry-run`, and network `trace-export` calls; `"frozen_manifest"` for `freeze`; `"campaign_dir"` for live `run` and `analyze`; `"export_file"` or `"export_dir"` for file/directory-writing `trace-export` and `waza-export`; stringified path list (or `"protocol_file"` fallback, with path list in `data.mutations`) for `waza-import`; and `"candidate_bundle"` for `optimize-gepa`
-  - `data`: subcommand payload (`schedule`, `summary`, `checks`, `frozen_manifest_path`, or `rows`)
-- **Non-Zero Verdict (`ok: false`, completed command with non-zero `exit_code`)**:
-  - Emitted when `run`, `analyze`, or `probe` finishes without raising an exception while recommending a non-zero exit code (such as `exit_code: 7` with `reason_code: "inconclusive_quota_censored"`, `exit_code: 6` with `reason_code: "judge_evaluation_failed"`, or `exit_code: 2` with `reason_code: "probe_failed"`): carries `ok: false`, `mutations` (`"campaign_dir"` or `"none"`), and `data`.
-- **Error / Guard Failure (`ok: false`, raised `HarnessEvalError` or usage error)**:
-  - `exit_code`: normative non-zero code (`2`..`8`)
-  - `reason_code`: machine-readable reason (`cli_usage_error`, `schema_validation_failed`, `api_keys_not_allowed`, `metered_env_in_subscription_mode`, `inconclusive_quota_censored`, etc.)
-  - `mutations`: `"none"`
-  - `error`: diagnostic message
-  - `details`: structured context without secret values (present on `HarnessEvalError`)
+Read `ok`, `command`, and `exit_code` in the `harness-eval-envelope/v1` response. A successful command returns its result in `data`. On failure, inspect the redacted diagnostic and `reason_code`. Retain stderr when redirecting stdout. Interpret file writes from the command and its destination options.
 
-## Paired `ABBA` Execution Semantics
+## Analyze paired trials
 
-1. Each block pairs baseline arm `A` against treatment arm `B` (or round-robin `ABBA` pairs for multi-arm protocols) on identical task fixtures and seeds.
-2. Intention-To-Treat (`ITT`) scoring retains every scheduled trial in the denominator; crashes, timeouts, and verifier failures score `0.0` rather than being dropped.
-3. Sensitivity output separates `cassette_miss` infrastructure failures from model task failures.
-4. Any rate-limit or subscription quota exhaustion (`HTTP 429` / `quota_exhausted`) invalidates the **entire paired block** so time-of-day quota drift never biases one arm. When `> 20%` of blocks are quota-censored, the campaign exits `7` (`EXIT_INCONCLUSIVE_QUOTA`).
+1. Confirm that the frozen manifest and campaign refer to the same comparison. A paired ABBA schedule compares baseline and treatment on matched tasks.
+2. Use `harness-eval --output json status --campaign CAMPAIGN_DIR` for a read-only progress check.
+3. Use `harness-eval --output json analyze --campaign CAMPAIGN_DIR` when ready to write the summary. Intention-to-treat scoring accounts for scheduled failures and missing outcomes. Inspect paired lift and uncertainty, cassette-miss sensitivity, and whole-block quota censoring before interpreting the result.
+4. Exit 7 with reason `quota_censored` means the quota-censored block fraction exceeds the analysis limit (20% by default). Preserve the partial campaign. Wait for subscription quota to reset before retrying.
 
-## Execution Modes (`headless`, `ntm`, `herdr`, `cao`)
+| Exit | Operator action |
+| --- | --- |
+| 2 or 64 | Inspect the protocol validation or command usage diagnostic. |
+| 3 | Check the requested credential or unlock the isolated store. |
+| 4 | Inspect metered configuration and billing policy before retrying. |
+| 5 | Stop and inspect the isolation or integrity failure. |
+| 6 | Inspect verifier and cassette diagnostics. |
+| 8 | Check the configured multiplexer and its readiness. |
+| 69 | Identify the unavailable adapter or service in the diagnostic. |
 
-- `headless`: Direct subprocess execution through the single-exec trampoline (`shim-exec.json` `O_CREAT|O_EXCL`).
-- `ntm`: Standalone per-trial `tmux` server (`TMUX_TMPDIR=<trial>/tmux`, `-f <trial>/tmux.conf` with `rc-free-bash`) via `src/artagon_harness_eval/multiplexers/ntm.py`.
-- `herdr`: Isolated pane execution with `pane-home` (`ZDOTDIR` `unsetopt GLOBAL_RCS` and `--no-brief`) via `scripts/herdr-swarm.sh`.
-- `cao`: Ephemeral bearer-authenticated `cao-server` on `127.0.0.1:0` so any operator `cao-server` on `127.0.0.1:9889` remains untouched.
+Use `harness-eval-nix-check` for the workspace packaging self-check. Use `skill-eval generate --check --repo-root TARGET` to check generated skill suites in a consumer checkout without changing them.

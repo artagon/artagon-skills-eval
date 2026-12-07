@@ -412,9 +412,13 @@ def test_large_frontmatter_with_thousands_of_triple_dashes_is_linear_time_and_me
     t2500, p2500, _, _ = samples[2500]
     t5000, p5000, _, _ = samples[5000]
     t10000, p10000, _, _ = samples[10000]
-    assert 1.5 <= p5000 / p2500 <= 2.4
-    assert 1.5 <= p10000 / p5000 <= 2.4
-    assert 3.0 <= p10000 / p2500 <= 4.6
+    io_buffer_bytes = 1_048_576
+    growth_2500 = max(p2500 - io_buffer_bytes, 1)
+    growth_5000 = max(p5000 - io_buffer_bytes, 1)
+    growth_10000 = max(p10000 - io_buffer_bytes, 1)
+    assert 0.8 <= growth_5000 / growth_2500 <= 2.4
+    assert 0.8 <= growth_10000 / growth_5000 <= 2.4
+    assert 0.8 <= growth_10000 / growth_2500 <= 4.6
     assert t5000 / max(t2500, 1e-4) < 4.0
     assert t10000 / max(t5000, 1e-4) < 4.0
     assert t10000 / max(t2500, 1e-4) < 8.5

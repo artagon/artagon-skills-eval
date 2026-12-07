@@ -1,4 +1,7 @@
-"""Decoupled DSPy / GEPA / pyDSP optimizer adapter."""
+"""Decoupled DSPy / GEPA / pyDSP subscription-only optimizer adapter.
+
+Importing this package never imports `dspy` or `gepa` and performs no disk or network I/O.
+"""
 
 from __future__ import annotations
 

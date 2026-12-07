@@ -5,7 +5,6 @@ skillopt_supported: true
 
 auth:
   vendor_family: openai
-  default_model: gpt-5-codex
   harness_home_env: CODEX_HOME
   subscription_files:
     - auth.json
