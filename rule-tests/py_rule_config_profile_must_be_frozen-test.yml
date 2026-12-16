@@ -15,6 +15,12 @@ valid:
     class ServiceProfileBuilder:
         def build(self) -> object:
             return None
+  - |
+    class ClaudePluginConfig(_ClaudeCommonConfig):
+        enabled: bool = True
+  - |
+    class SkillComplianceProfile(StrEnum):
+        SPEC = "spec"
 invalid:
   - |
     class MutableServiceProfile:

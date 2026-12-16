@@ -1,0 +1,64 @@
+id: py_rule_no_arbitrary_types_or_urllib_request
+snapshots:
+  "from http import client\n":
+    labels:
+    - source: from http import client
+      style: primary
+      start: 0
+      end: 23
+    - source: http
+      style: secondary
+      start: 5
+      end: 9
+    - source: client
+      style: secondary
+      start: 17
+      end: 23
+  "from urllib import request\n":
+    labels:
+    - source: from urllib import request
+      style: primary
+      start: 0
+      end: 26
+    - source: urllib
+      style: secondary
+      start: 5
+      end: 11
+    - source: request
+      style: secondary
+      start: 19
+      end: 26
+  "import http.client\n":
+    labels:
+    - source: import http.client
+      style: primary
+      start: 0
+      end: 18
+    - source: http.client
+      style: secondary
+      start: 7
+      end: 18
+  "import urllib.request\n":
+    labels:
+    - source: import urllib.request
+      style: primary
+      start: 0
+      end: 21
+    - source: urllib.request
+      style: secondary
+      start: 7
+      end: 21
+  "model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)\n":
+    labels:
+    - source: arbitrary_types_allowed=True
+      style: primary
+      start: 39
+      end: 67
+    - source: arbitrary_types_allowed
+      style: secondary
+      start: 39
+      end: 62
+    - source: "True"
+      style: secondary
+      start: 63
+      end: 67

@@ -1,0 +1,78 @@
+id: py_rule_no_stdout_logging
+language: Python
+severity: error
+message: Route structured and stdlib loggers to `sys.stderr`, never stdout (`PrintLoggerFactory` or `WriteLoggerFactory(file=sys.stdout)`).
+note: >-
+  `--format json` owns `sys.stdout` exclusively for clean machine-readable JSON.
+  Use `structlog.WriteLoggerFactory(file=sys.stderr)` or `logging.StreamHandler(sys.stderr)`
+  so log output never corrupts JSON pipelines.
+files:
+  - packages/artagon-agent-gen/src/**/*.py
+rule:
+  any:
+    - pattern: PrintLoggerFactory($$$ARGS)
+    - pattern: $MOD.PrintLoggerFactory($$$ARGS)
+    - pattern: WriteLoggerFactory()
+    - pattern: $MOD.WriteLoggerFactory()
+    - pattern: WriteLoggerFactory(sys.stdout)
+    - pattern: $MOD.WriteLoggerFactory(sys.stdout)
+    - kind: call
+      all:
+        - has:
+            field: function
+            any:
+              - kind: identifier
+                regex: ^WriteLoggerFactory$
+              - kind: attribute
+                has:
+                  field: attribute
+                  regex: ^WriteLoggerFactory$
+                  stopBy: neighbor
+            stopBy: neighbor
+        - has:
+            field: arguments
+            kind: argument_list
+            has:
+              kind: keyword_argument
+              stopBy: neighbor
+              all:
+                - has:
+                    field: name
+                    regex: ^file$
+                    stopBy: neighbor
+                - has:
+                    field: value
+                    pattern: sys.stdout
+                    stopBy: neighbor
+            stopBy: neighbor
+    - pattern: StreamHandler(sys.stdout)
+    - pattern: $MOD.StreamHandler(sys.stdout)
+    - kind: call
+      all:
+        - has:
+            field: function
+            any:
+              - kind: identifier
+                regex: ^StreamHandler$
+              - kind: attribute
+                has:
+                  field: attribute
+                  regex: ^StreamHandler$
+                  stopBy: neighbor
+            stopBy: neighbor
+        - has:
+            field: arguments
+            kind: argument_list
+            has:
+              kind: keyword_argument
+              stopBy: neighbor
+              all:
+                - has:
+                    field: name
+                    regex: ^stream$
+                    stopBy: neighbor
+                - has:
+                    field: value
+                    pattern: sys.stdout
+                    stopBy: neighbor
+            stopBy: neighbor

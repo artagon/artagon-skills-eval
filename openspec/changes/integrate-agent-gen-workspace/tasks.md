@@ -8,9 +8,9 @@
   - Proof: `pytest tests/packaging/test_release_versions.py --fail-on-skip` passed (`6 passed`); `make check-fast REQUIRE_CODEX=1`, `mypy`, `basedpyright`, and `radon` passed with 0 issues.
   - Status: passed
 
-- [ ] 1.3 Port the 6 upstream Python `ast-grep` rules rebased to `packages/artagon-agent-gen/src/**`, refine `py_rule_config_profile_must_be_frozen`, and add rule tests/snapshots.
-  - Proof: `make ast`.
-  - Status: not run
+- [x] 1.3 Port the 6 upstream Python `ast-grep` rules rebased to `packages/artagon-agent-gen/src/**`, refine `py_rule_config_profile_must_be_frozen`, and add rule tests/snapshots.
+  - Proof: `make ast` (`19 passed; 0 failed` and 0 scan errors); `make rules-check REQUIRE_CODEX=1` (`0 issues`).
+  - Status: passed
 
 ## Phase 2: Atomic Polyglot Import & Launchers (Checkpoints B -> C)
 

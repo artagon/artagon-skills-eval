@@ -1,0 +1,18 @@
+id: py_rule_no_arbitrary_types_or_urllib_request
+valid:
+  - |
+    from urllib.parse import urlparse
+    x = urlparse("https://example.com")
+  - |
+    model_config = ConfigDict(frozen=True, extra="forbid")
+invalid:
+  - |
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
+  - |
+    import urllib.request
+  - |
+    from urllib import request
+  - |
+    import http.client
+  - |
+    from http import client

@@ -1,0 +1,16 @@
+id: py_rule_no_stdout_logging
+valid:
+  - |
+    import sys, structlog, logging
+    f1 = structlog.WriteLoggerFactory(file=sys.stderr)
+    h1 = logging.StreamHandler(sys.stderr)
+invalid:
+  - |
+    import structlog
+    f = structlog.PrintLoggerFactory()
+  - |
+    import sys, structlog
+    f = structlog.WriteLoggerFactory(file=sys.stdout)
+  - |
+    import sys, logging
+    h = logging.StreamHandler(sys.stdout)

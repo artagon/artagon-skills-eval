@@ -1,0 +1,56 @@
+id: py_rule_no_mutable_domain_collections
+language: Python
+severity: error
+message: Domain model fields must use immutable collections (`tuple`, `PersistentMap`, `Mapping`), not mutable `list`, `dict`, or `set`.
+note: >-
+  Mutable collection types on domain class-body fields break value immutability,
+  hashing, and `PYTHONHASHSEED` determinism. Use `tuple[T, ...]`, `PersistentMap[K, V]`,
+  or `Mapping[K, V]` on domain attributes.
+files:
+  - packages/artagon-agent-gen/src/artagon_agent_gen/domain/**/*.py
+rule:
+  kind: assignment
+  all:
+    - inside:
+        kind: expression_statement
+        stopBy: neighbor
+        inside:
+          kind: block
+          stopBy: neighbor
+          inside:
+            kind: class_definition
+            stopBy: neighbor
+    - has:
+        field: type
+        stopBy: neighbor
+        has:
+          stopBy: end
+          any:
+            - kind: generic_type
+              any:
+                - has:
+                    kind: identifier
+                    regex: ^(list|dict|set|List|Dict|Set|defaultdict|OrderedDict|MutableMapping|MutableSequence|MutableSet)$
+                    stopBy: neighbor
+                - has:
+                    kind: attribute
+                    stopBy: neighbor
+                    has:
+                      field: attribute
+                      regex: ^(list|dict|set|List|Dict|Set|defaultdict|OrderedDict|MutableMapping|MutableSequence|MutableSet)$
+                      stopBy: neighbor
+            - kind: identifier
+              regex: ^(list|dict|set|List|Dict|Set|defaultdict|OrderedDict|MutableMapping|MutableSequence|MutableSet)$
+              not:
+                inside:
+                  kind: call
+                  stopBy: end
+            - kind: attribute
+              has:
+                field: attribute
+                regex: ^(list|dict|set|List|Dict|Set|defaultdict|OrderedDict|MutableMapping|MutableSequence|MutableSet)$
+                stopBy: neighbor
+              not:
+                inside:
+                  kind: call
+                  stopBy: end

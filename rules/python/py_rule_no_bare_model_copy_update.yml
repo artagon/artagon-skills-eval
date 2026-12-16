@@ -1,0 +1,32 @@
+id: py_rule_no_bare_model_copy_update
+language: Python
+severity: error
+message: Use validated `.evolve(...)` instead of `.model_copy(update=...)`.
+note: >-
+  Pydantic v2 `model_copy(update=...)` skips all field and model validators.
+  Call the canonical `.evolve(...)` method on `FrozenBase` / `FrozenModel`
+  so invariants and `model_fields_set` remain enforced.
+files:
+  - packages/artagon-agent-gen/src/**/*.py
+rule:
+  kind: call
+  all:
+    - has:
+        field: function
+        kind: attribute
+        has:
+          field: attribute
+          regex: ^model_copy$
+          stopBy: neighbor
+        stopBy: neighbor
+    - has:
+        field: arguments
+        kind: argument_list
+        has:
+          kind: keyword_argument
+          stopBy: neighbor
+          has:
+            field: name
+            regex: ^update$
+            stopBy: neighbor
+        stopBy: neighbor

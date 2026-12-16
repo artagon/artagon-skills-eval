@@ -1,0 +1,16 @@
+id: py_rule_no_mutable_domain_collections
+valid:
+  - |
+    class Model(FrozenBase):
+        items: tuple[str, ...] = ()
+        meta: Mapping[str, str] = {}
+invalid:
+  - |
+    class BadModel(FrozenBase):
+        items: list[str] = []
+  - |
+    class BadMap(FrozenBase):
+        meta: dict[str, str] = {}
+  - |
+    class BadSet(FrozenBase):
+        tags: set[str] = set()

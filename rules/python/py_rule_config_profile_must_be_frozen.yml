@@ -15,7 +15,7 @@ rule:
     - not:
         has:
           field: superclasses
-          regex: "(FrozenModel|BaseSettings|FrozenBase)"
+          regex: "(FrozenModel|BaseSettings|FrozenBase|StrEnum|IntEnum|Enum|Config|Profile)"
     - not:
         inside:
           kind: decorated_definition
