@@ -4,9 +4,9 @@
   - Proof: `nix build .#checks.aarch64-darwin.offline --no-link` passed (single `markdown-it-py` asserted in both `evalPythonEnv` `4.0.0` and `skilloptPythonEnv` `3.0.0`); `pytest tests/packaging tests/test_run_cargo_deny.py --fail-on-skip` (`108 passed`); clean-export scratch spike passed `cargo +1.89.0 test --workspace --locked` (`46 passed`) and `scripts/run_cargo_deny.py` `--mode online`/`--mode offline` across all 4 graphs (after updating yanked `serde` `1.0.229 -> 1.0.230`).
   - Status: passed
 
-- [ ] 1.2 Add 3-version-group `scripts/check_release_versions.py` + `tests/packaging/test_release_versions.py` and wire into `.github/workflows/release.yml` at the 9-Python-artifact baseline.
-  - Proof: `pytest tests/packaging/test_release_versions.py --fail-on-skip`.
-  - Status: not run
+- [x] 1.2 Add 3-version-group `scripts/check_release_versions.py` + `tests/packaging/test_release_versions.py` and wire into `.github/workflows/release.yml` at the 9-Python-artifact baseline.
+  - Proof: `pytest tests/packaging/test_release_versions.py --fail-on-skip` passed (`6 passed`); `make check-fast REQUIRE_CODEX=1`, `mypy`, `basedpyright`, and `radon` passed with 0 issues.
+  - Status: passed
 
 - [ ] 1.3 Port the 6 upstream Python `ast-grep` rules rebased to `packages/artagon-agent-gen/src/**`, refine `py_rule_config_profile_must_be_frozen`, and add rule tests/snapshots.
   - Proof: `make ast`.

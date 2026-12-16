@@ -1,0 +1,273 @@
+"""Tests for scripts/check_release_versions.py (9-Python baseline + hygiene guards)."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import json
+import sys
+import tarfile
+import zipfile
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Protocol, cast
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+_EVAL_MEMBERS = (
+    "artagon-eval-core",
+    "artagon-eval-skills",
+    "artagon-eval-waza",
+    "artagon-eval-dspy",
+    "artagon-eval-skillopt",
+    "artagon-eval-evoskill",
+    "artagon-eval-skillspec",
+    "artagon-eval-observability",
+)
+
+
+class _CheckReleaseMod(Protocol):
+    def main(self, argv: Sequence[str] | None = None) -> int: ...
+
+
+def _load_mod() -> _CheckReleaseMod:
+    script = REPO_ROOT / "scripts/check_release_versions.py"
+    spec = importlib.util.spec_from_file_location("check_release_versions_mod", script)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return cast(_CheckReleaseMod, mod)
+
+
+def _seed_workspace(root: Path, version: str = "0.2.0") -> None:
+    (root / "pyproject.toml").write_text(
+        f'[project]\nname = "artagon-skills-eval"\nversion = "{version}"\n', encoding="utf-8"
+    )
+    for member in _EVAL_MEMBERS:
+        pkg_dir = root / "packages" / member
+        pkg_dir.mkdir(parents=True)
+        (pkg_dir / "pyproject.toml").write_text(
+            f'[project]\nname = "{member}"\nversion = "{version}"\n', encoding="utf-8"
+        )
+    for rel in (
+        "plugin.json",
+        ".claude-plugin/plugin.json",
+        ".codex-plugin/plugin.json",
+        ".copilot-plugin/plugin.json",
+    ):
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({"version": version}), encoding="utf-8")
+    (root / "apm.yml").write_text(f"name: demo\nversion: {version}\n", encoding="utf-8")
+    (root / "flake.nix").write_text(f'{{ version = "{version}"; }}\n', encoding="utf-8")
+
+
+def _write_clean_whl(path: Path, entries: dict[str, bytes]) -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+
+
+def _write_clean_tgz(path: Path, entries: dict[str, bytes]) -> None:
+    with tarfile.open(path, "w:gz") as tf:
+        for name, data in entries.items():
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+
+
+def _seed_dist(root: Path, version: str = "0.2.0") -> Path:
+    dist = root / "dist"
+    dist.mkdir()
+    all_pkgs = ("artagon-skills-eval", *_EVAL_MEMBERS)
+    for pkg in all_pkgs:
+        norm = pkg.replace("-", "_")
+        _write_clean_whl(dist / f"{norm}-{version}-py3-none-any.whl", {f"{norm}/__init__.py": b""})
+        _write_clean_tgz(dist / f"{norm}-{version}.tar.gz", {f"{norm}-{version}/README.md": b"ok"})
+    _write_clean_tgz(dist / f"schemas-v{version}.tar.gz", {"trace.schema.json": b"{}"})
+    _write_checksums(dist)
+    return dist
+
+
+def _write_checksums(dist: Path) -> None:
+    lines = []
+    for p in sorted(dist.iterdir()):
+        if p.is_file() and p.name != "SHA256SUMS":
+            digest = hashlib.sha256(p.read_bytes()).hexdigest()
+            lines.append(f"{digest}  {p.name}")
+    (dist / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_release_versions_9_python_baseline_passes(tmp_path: Path) -> None:
+    mod = _load_mod()
+    _seed_workspace(tmp_path)
+    dist = _seed_dist(tmp_path)
+    out = tmp_path / "gh_output.txt"
+    rc = mod.main(
+        [
+            "--mode",
+            "versions",
+            "--repo-root",
+            str(tmp_path),
+            "--expected-python-packages",
+            "9",
+            "--github-ref",
+            "refs/tags/v0.2.0",
+            "--github-output",
+            str(out),
+        ]
+    )
+    assert rc == 0
+    assert "version=0.2.0" in out.read_text(encoding="utf-8")
+
+    rc_dist = mod.main(
+        [
+            "--mode",
+            "dist",
+            "--repo-root",
+            str(tmp_path),
+            "--dist-dir",
+            str(dist),
+            "--expected-python-packages",
+            "9",
+            "--require-schemas",
+            "--require-checksums",
+        ]
+    )
+    assert rc_dist == 0
+
+    if (REPO_ROOT / "plugin.json").is_file() and not (
+        REPO_ROOT / "packages/artagon-agent-gen/pyproject.toml"
+    ).is_file():
+        assert (
+            mod.main(
+                [
+                    "--mode",
+                    "versions",
+                    "--repo-root",
+                    str(REPO_ROOT),
+                    "--expected-python-packages",
+                    "9",
+                ]
+            )
+            == 0
+        )
+
+
+def test_release_versions_rejects_tag_and_manifest_drift(tmp_path: Path) -> None:
+    mod = _load_mod()
+    _seed_workspace(tmp_path)
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "versions",
+                "--repo-root",
+                str(tmp_path),
+                "--expected-python-packages",
+                "9",
+                "--github-ref",
+                "refs/tags/v0.9.9",
+            ]
+        )
+        == 2
+    )
+    (tmp_path / "apm.yml").write_text("name: demo\nversion: 0.9.9\n", encoding="utf-8")
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "versions",
+                "--repo-root",
+                str(tmp_path),
+                "--expected-python-packages",
+                "9",
+            ]
+        )
+        == 2
+    )
+
+
+@pytest.mark.parametrize(
+    "bad_entry",
+    [
+        "artagon_eval_core-0.2.0/eval.holdout.yaml",
+        "artagon_eval_core-0.2.0/target/debug/bin",
+        "artagon_eval_core-0.2.0/.agents/skills/foo/SKILL.md",
+    ],
+)
+def test_release_dist_rejects_holdout_target_and_dev_skills(tmp_path: Path, bad_entry: str) -> None:
+    mod = _load_mod()
+    _seed_workspace(tmp_path)
+    dist = _seed_dist(tmp_path)
+    _write_clean_tgz(dist / "artagon_eval_core-0.2.0.tar.gz", {bad_entry: b"bad"})
+    _write_checksums(dist)
+    rc = mod.main(
+        [
+            "--mode",
+            "dist",
+            "--repo-root",
+            str(tmp_path),
+            "--dist-dir",
+            str(dist),
+            "--expected-python-packages",
+            "9",
+            "--require-schemas",
+            "--require-checksums",
+        ]
+    )
+    assert rc == 2
+
+
+def test_release_dist_rejects_symlink_in_tarball_and_tampered_checksum(tmp_path: Path) -> None:
+    mod = _load_mod()
+    _seed_workspace(tmp_path)
+    dist = _seed_dist(tmp_path)
+    sdist = dist / "artagon_eval_core-0.2.0.tar.gz"
+    with tarfile.open(sdist, "w:gz") as tf:
+        sym = tarfile.TarInfo(name="artagon_eval_core-0.2.0/escape")
+        sym.type = tarfile.SYMTYPE
+        sym.linkname = "/etc/passwd"
+        tf.addfile(sym)
+    _write_checksums(dist)
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "dist",
+                "--repo-root",
+                str(tmp_path),
+                "--dist-dir",
+                str(dist),
+                "--expected-python-packages",
+                "9",
+                "--require-schemas",
+                "--require-checksums",
+            ]
+        )
+        == 2
+    )
+
+    _write_clean_tgz(sdist, {"artagon_eval_core-0.2.0/README.md": b"clean"})
+    # Leave stale SHA256SUMS to prove checksum verification fails closed.
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "dist",
+                "--repo-root",
+                str(tmp_path),
+                "--dist-dir",
+                str(dist),
+                "--expected-python-packages",
+                "9",
+                "--require-schemas",
+                "--require-checksums",
+            ]
+        )
+        == 2
+    )
