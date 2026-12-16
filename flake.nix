@@ -76,6 +76,48 @@
           python = pkgs.python312;
           py = pkgs.python312Packages;
 
+          markdownItPy3Pkg = py.markdown-it-py.overridePythonAttrs (old: rec {
+            version = "3.0.0";
+            src = pkgs.fetchurl {
+              url = "https://files.pythonhosted.org/packages/source/m/markdown-it-py/markdown-it-py-${version}.tar.gz";
+              hash = "sha256-4/YKlPoGbcUux2Zh43yFHLIy2S+YhrFctWCqraLfj+s=";
+            };
+            doCheck = false;
+            pythonImportsCheck = [ "markdown_it" ];
+          });
+
+          richMd3Pkg = (py.rich.override {
+            markdown-it-py = markdownItPy3Pkg;
+          }).overridePythonAttrs (_: {
+            doCheck = false;
+          });
+
+          mkTyperPkg = richPkg: py.buildPythonPackage rec {
+            pname = "typer";
+            version = "0.29.2";
+            pyproject = true;
+            src = pkgs.fetchurl {
+              url = "https://files.pythonhosted.org/packages/source/t/typer/typer-${version}.tar.gz";
+              hash = "sha256-sZmNxfLD3tr6FRepUh+pRMxNwfrc6ghdgaOxDryusHU=";
+            };
+            build-system = [ py.pdm-backend ];
+            dependencies = [
+              py.annotated-doc
+              py.pydantic
+              richPkg
+              py.shellingham
+            ];
+            doCheck = false;
+            pythonImportsCheck = [ "typer" ];
+            meta = {
+              description = "Typer, build great CLIs based on Python type hints";
+              license = pkgs.lib.licenses.mit;
+            };
+          };
+
+          typerPkg = mkTyperPkg py.rich;
+          typerMd3Pkg = mkTyperPkg richMd3Pkg;
+
           # ADR-0006 Layer 2: explicit lib.fileset clean-source slices per derivation
           coreSrc = fs.toSource {
             root = ./packages/artagon-eval-core;
@@ -220,7 +262,7 @@
           # -----------------------------------------------------------------
           # 2. Core Locked Dependency Sets (nixos-26.05 + thin derivations)
           # -----------------------------------------------------------------
-          coreRuntimeDeps = (with py; [
+          baseCoreDeps = (with py; [
             click
             detect-secrets
             duckdb
@@ -240,11 +282,13 @@
             rpds-py
             structlog
             tomlkit
-            typer
             typing-extensions
           ]) ++ [
             expressionPkg
           ];
+
+          coreRuntimeDeps = baseCoreDeps ++ [ typerPkg ];
+          skilloptCoreRuntimeDeps = baseCoreDeps ++ [ typerMd3Pkg ];
 
           skillsRuntimeDeps = [
             py.strictyaml
@@ -252,18 +296,19 @@
           ];
 
           allCoreRuntimeDeps = coreRuntimeDeps ++ skillsRuntimeDeps;
+          skilloptAllCoreRuntimeDeps = skilloptCoreRuntimeDeps ++ skillsRuntimeDeps;
 
           # -----------------------------------------------------------------
           # 3. Workspace Member Builds (artagon-eval-core -> skills -> umbrella)
           # -----------------------------------------------------------------
-          evalCorePkg = py.buildPythonPackage {
+          mkEvalCorePkg = deps: py.buildPythonPackage {
             pname = "artagon-eval-core";
             version = "0.2.0";
             pyproject = true;
             src = coreSrc;
             build-system = [ py.hatchling ];
             pythonRelaxDeps = true;
-            dependencies = coreRuntimeDeps;
+            dependencies = deps;
             doCheck = false;
             pythonImportsCheck = [
               "artagon_eval_core"
@@ -278,14 +323,14 @@
             ];
           };
 
-          evalSkillsPkg = py.buildPythonPackage {
+          mkEvalSkillsPkg = corePkg: py.buildPythonPackage {
             pname = "artagon-eval-skills";
             version = "0.2.0";
             pyproject = true;
             src = skillsSrc;
             build-system = [ py.hatchling ];
             pythonRelaxDeps = true;
-            dependencies = [ evalCorePkg ] ++ skillsRuntimeDeps;
+            dependencies = [ corePkg ] ++ skillsRuntimeDeps;
             doCheck = false;
             pythonImportsCheck = [
               "artagon_eval_skills"
@@ -295,7 +340,7 @@
             ];
           };
 
-          umbrellaPkg = py.toPythonModule (py.buildPythonApplication {
+          mkUmbrellaPkg = corePkg: sPkg: py.toPythonModule (py.buildPythonApplication {
             pname = "artagon-skills-eval";
             version = "0.2.0";
             pyproject = true;
@@ -303,8 +348,8 @@
             build-system = [ py.hatchling ];
             pythonRelaxDeps = true;
             dependencies = [
-              evalCorePkg
-              evalSkillsPkg
+              corePkg
+              sPkg
             ];
             doCheck = false;
             pythonImportsCheck = [
@@ -314,6 +359,14 @@
             ];
           });
 
+          evalCorePkg = mkEvalCorePkg coreRuntimeDeps;
+          evalSkillsPkg = mkEvalSkillsPkg evalCorePkg;
+          umbrellaPkg = mkUmbrellaPkg evalCorePkg evalSkillsPkg;
+
+          skilloptEvalCorePkg = mkEvalCorePkg skilloptCoreRuntimeDeps;
+          skilloptEvalSkillsPkg = mkEvalSkillsPkg skilloptEvalCorePkg;
+          skilloptUmbrellaPkg = mkUmbrellaPkg skilloptEvalCorePkg skilloptEvalSkillsPkg;
+
           evalSkilloptPkg = py.buildPythonPackage {
             pname = "artagon-eval-skillopt";
             version = "0.2.0";
@@ -322,8 +375,8 @@
             build-system = [ py.hatchling ];
             pythonRelaxDeps = true;
             dependencies = [
-              evalCorePkg
-              py.markdown-it-py
+              skilloptEvalCorePkg
+              markdownItPy3Pkg
               skilloptUpstreamPkg
             ];
             doCheck = false;
@@ -356,13 +409,13 @@
             ps.types-pyyaml
           ]);
 
-          skilloptPythonEnv = python.withPackages (ps: allCoreRuntimeDeps ++ [
-            evalCorePkg
-            evalSkillsPkg
-            umbrellaPkg
+          skilloptPythonEnv = python.withPackages (ps: skilloptAllCoreRuntimeDeps ++ [
+            skilloptEvalCorePkg
+            skilloptEvalSkillsPkg
+            skilloptUmbrellaPkg
             evalSkilloptPkg
             skilloptUpstreamPkg
-            ps.markdown-it-py
+            markdownItPy3Pkg
             ps.setuptools
             ps.wheel
             ps.hypothesis
@@ -424,16 +477,34 @@
               strictyaml = py.strictyaml.version;
               structlog = py.structlog.version;
               tomlkit = py.tomlkit.version;
-              typer = py.typer.version;
+              typer = typerPkg.version;
               "typing-extensions" = py.typing-extensions.version;
             };
             tools = {
               "ast-grep" = pkgs.ast-grep.version;
               basedpyright = pkgs.basedpyright.version;
+              cargo = pkgs.cargo.version;
+              "cargo-deny" = pkgs.cargo-deny.version;
               mypy = pkgs.mypy.version;
               radon = py.radon.version;
               ruff = pkgs.ruff.version;
+              rustc = pkgs.rustc.version;
               uv = pkgs.uv.version;
+            };
+            closures = {
+              skillopt = {
+                "markdown-it-py" = markdownItPy3Pkg.version;
+                mdurl = py.mdurl.version;
+                rich = richMd3Pkg.version;
+                typer = typerMd3Pkg.version;
+              };
+              agent_gen = {
+                "markdown-it-py" = py.markdown-it-py.version;
+                mdurl = py.mdurl.version;
+                referencing = py.referencing.version;
+                rich = py.rich.version;
+                typer = typerPkg.version;
+              };
             };
           };
 
@@ -543,11 +614,20 @@
               test -d "${evalSkillsPkg}/${python.sitePackages}/artagon_eval_skills"
 
               python - "$actualVersionsJsonPath" nix/locked-versions.json <<'PY'
-              import json, sys
+              import importlib.metadata as meta, json, sys
               actual = json.load(open(sys.argv[1], encoding="utf-8"))
               committed = json.load(open(sys.argv[2], encoding="utf-8"))
-              for key in ("nixpkgs_rev", "nixpkgs_narHash", "python", "packages", "tools"):
+              for key in ("nixpkgs_rev", "nixpkgs_narHash", "python", "packages", "tools", "closures"):
                   assert committed[key] == actual[key], (key, committed[key], actual[key])
+              md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
+              assert md_dists == [committed["closures"]["agent_gen"]["markdown-it-py"]], md_dists
+              PY
+
+              env -u PYTHONPATH ${skilloptPythonEnv}/bin/python - nix/locked-versions.json <<'PY'
+              import importlib.metadata as meta, json, sys
+              committed = json.load(open(sys.argv[1], encoding="utf-8"))
+              md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
+              assert md_dists == [committed["closures"]["skillopt"]["markdown-it-py"]], md_dists
               PY
 
               python -m artagon_eval_core.packaging.boundary_check .

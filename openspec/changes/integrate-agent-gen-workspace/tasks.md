@@ -1,8 +1,8 @@
 ## Phase 1: Foundations (Nix, Release Gate, AST Rules)
 
-- [ ] 1.1 Update `flake.nix` (`typer 0.29.2`, `skilloptPython` w/ `markdown-it-py 3.0.0`), `nix/locked-versions.json` (dual closures + Rust tool pins), `tests/packaging/test_version_bounds.py`, and add version-aware 4-graph `scripts/run_cargo_deny.py` + `tests/test_run_cargo_deny.py` with clean-export pre-B Rust spike.
-  - Proof: `nix build .#checks.<system>.offline`; `pytest tests/packaging tests/test_run_cargo_deny.py --fail-on-skip`; clean-export scratch spike passing Rust MSRV `1.89` build + `scripts/run_cargo_deny.py --mode online` across all 4 feature graphs.
-  - Status: not run
+- [x] 1.1 Update `flake.nix` (`typer 0.29.2`, `skilloptPython` w/ `markdown-it-py 3.0.0`), `nix/locked-versions.json` (dual closures + Rust tool pins), `tests/packaging/test_version_bounds.py`, and add version-aware 4-graph `scripts/run_cargo_deny.py` + `tests/test_run_cargo_deny.py` with clean-export pre-B Rust spike.
+  - Proof: `nix build .#checks.aarch64-darwin.offline --no-link` passed (single `markdown-it-py` asserted in both `evalPythonEnv` `4.0.0` and `skilloptPythonEnv` `3.0.0`); `pytest tests/packaging tests/test_run_cargo_deny.py --fail-on-skip` (`108 passed`); clean-export scratch spike passed `cargo +1.89.0 test --workspace --locked` (`46 passed`) and `scripts/run_cargo_deny.py` `--mode online`/`--mode offline` across all 4 graphs (after updating yanked `serde` `1.0.229 -> 1.0.230`).
+  - Status: passed
 
 - [ ] 1.2 Add 3-version-group `scripts/check_release_versions.py` + `tests/packaging/test_release_versions.py` and wire into `.github/workflows/release.yml` at the 9-Python-artifact baseline.
   - Proof: `pytest tests/packaging/test_release_versions.py --fail-on-skip`.

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ast
+import importlib.metadata as importlib_metadata
 import json
 import tomllib
 from pathlib import Path
+from typing import cast
 
 import pytest
 from packaging.requirements import Requirement
@@ -15,6 +17,7 @@ from packaging.version import Version
 ROOT = Path(__file__).resolve().parents[2]
 DEV_ONLY_EXCLUSIONS = frozenset(
     {
+        "bandit",
         "import-linter",
         "pytest-cov",
         "pytest-xdist",
@@ -86,14 +89,31 @@ def _check_requirement(
         )
 
 
+def _closure_versions(
+    receipt: dict[str, object],
+    base: dict[str, str],
+    package_name: str,
+) -> dict[str, str]:
+    closures = cast(dict[str, dict[str, str]], receipt.get("closures", {}))
+    merged = dict(base)
+    if package_name == "artagon-eval-skillopt" and "skillopt" in closures:
+        merged.update({canonicalize_name(k): v for k, v in closures["skillopt"].items()})
+    elif package_name == "artagon-agent-gen" and "agent_gen" in closures:
+        merged.update({canonicalize_name(k): v for k, v in closures["agent_gen"].items()})
+    return merged
+
+
 def test_declared_dependencies_match_locked_versions() -> None:
     paths = (ROOT / "pyproject.toml", *sorted((ROOT / "packages").glob("*/pyproject.toml")))
     projects = [(path, tomllib.loads(path.read_text(encoding="utf-8"))) for path in paths]
-    receipt = json.loads((ROOT / "nix/locked-versions.json").read_text(encoding="utf-8"))
+    receipt = cast(
+        dict[str, object],
+        json.loads((ROOT / "nix/locked-versions.json").read_text(encoding="utf-8")),
+    )
     versions = {
         canonicalize_name(name): version
         for section in ("packages", "tools")
-        for name, version in receipt[section].items()
+        for name, version in cast(dict[str, str], receipt[section]).items()
     }
     versions.update(
         {
@@ -102,9 +122,12 @@ def test_declared_dependencies_match_locked_versions() -> None:
         }
     )
     for path, project in projects:
+        pkg_name = canonicalize_name(project["project"]["name"])
+        pkg_versions = _closure_versions(receipt, versions, pkg_name)
         is_adapter = path.parent.parent == ROOT / "packages" and path.parent.name not in (
             "artagon-eval-core",
             "artagon-eval-skills",
+            "artagon-agent-gen",
         )
         metadata = project["project"]
         for group in (
@@ -112,13 +135,43 @@ def test_declared_dependencies_match_locked_versions() -> None:
             metadata.get("dependencies", ()),
         ):
             for raw in group:
-                _check_requirement(raw, versions, development=False)
+                _check_requirement(raw, pkg_versions, development=False)
         for group in metadata.get("optional-dependencies", {}).values():
             for raw in group:
-                _check_requirement(raw, versions, development=False, adapter_optional=is_adapter)
+                _check_requirement(
+                    raw, pkg_versions, development=False, adapter_optional=is_adapter
+                )
         for group_name, group in project.get("dependency-groups", {}).items():
             for raw in group:
-                _check_requirement(raw, versions, development=group_name == "dev")
+                _check_requirement(raw, pkg_versions, development=group_name == "dev")
+
+
+def test_locked_closures_and_rust_tools_receipt() -> None:
+    receipt = cast(
+        dict[str, object],
+        json.loads((ROOT / "nix/locked-versions.json").read_text(encoding="utf-8")),
+    )
+    tools = cast(dict[str, str], receipt["tools"])
+    for tool in ("rustc", "cargo", "cargo-deny"):
+        assert tools.get(tool), f"Missing locked Rust tool pin: {tool}"
+    assert Version(tools["rustc"]) >= Version("1.89.0")
+    closures = cast(dict[str, dict[str, str]], receipt["closures"])
+    skillopt = closures["skillopt"]
+    agent_gen = closures["agent_gen"]
+    assert Version(skillopt["markdown-it-py"]) == Version("3.0.0")
+    assert Version(agent_gen["markdown-it-py"]) >= Version("4.0.0")
+    for dep in ("mdurl", "rich", "typer"):
+        assert dep in skillopt
+        assert dep in agent_gen
+    assert "referencing" in agent_gen
+    assert Version(agent_gen["typer"]) >= Version("0.26.0")
+    assert Version(agent_gen["typer"]) < Version("0.30.0")
+    md_dists = [
+        dist.version
+        for dist in importlib_metadata.distributions()
+        if (dist.metadata.get("Name") or "").lower() == "markdown-it-py"
+    ]
+    assert len(md_dists) <= 1, f"Duplicate markdown-it-py distributions in interpreter: {md_dists}"
 
 
 def _literal_tuple(path: Path, name: str) -> tuple[str, ...]:
