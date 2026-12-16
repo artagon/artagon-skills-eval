@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Nix](https://img.shields.io/badge/nix-nixos--26.05-blue)
-![OpenSpec](https://img.shields.io/badge/OpenSpec-2.1.0-blue)
+![OpenSpec](https://img.shields.io/badge/OpenSpec-2.4.0-blue)
 
 Evaluate Agent Skills and compare CLI harness campaigns across Claude, Codex, Copilot, and Antigravity. The workspace provides skill linting, evaluation workflows, campaign tooling, trace analysis, and optional adapters. See [ABOUT.md](ABOUT.md) for architecture and design guarantees.
 
@@ -120,26 +120,17 @@ EvoSkill reports `os_sandbox_active=True` only when candidates run inside the OS
 
 ## Verification
 
-From a checkout with the development dependencies installed, run:
+From a checkout with the development dependencies installed, use the root [Makefile](Makefile) (`make help` lists all targets):
 
 ```bash
-openspec validate --all --strict
-uv run --frozen pytest -q
-uv run --frozen pytest -m property --fail-on-skip -q
-uv run --frozen pytest -m hotpath --fail-on-skip -q
-uv run --frozen ruff check
-uv run --frozen ruff format --check
-uv run --frozen mypy
-uv run --frozen basedpyright
-uv run --frozen radon cc -n C packages/*/src
-uv run --frozen lint-imports
-ast-grep test --config sgconfig.yml
-ast-grep scan --config sgconfig.yml
-uv run --frozen skill-lint --plugin-dir .
-uv run --frozen skill-eval generate --check --repo-root .
+make check-fast   # ruff lint/format, exit-safe radon, 300-LOC, ast-grep, native agent rules
+make check-diff   # fast checks scoped to git-changed files
+make rules-check  # validate Claude/Agy/Codex native rules, links, and policy files
+make check        # full static, architecture, OpenSpec, skills, and Nix offline checks
+make gate         # full pre-PR parity gate (static + hotpath + full pytest --fail-on-skip)
 ```
 
-Use `harness-eval-nix-check check --offline` for the offline Nix selfcheck. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
+Use `make nix-check` (`harness-eval-nix-check --offline`) for the offline Nix selfcheck. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
 
 ## Project information
 

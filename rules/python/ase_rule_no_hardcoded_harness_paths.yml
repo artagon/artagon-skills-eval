@@ -1,0 +1,15 @@
+id: ase_rule_no_hardcoded_harness_paths
+language: Python
+severity: warning
+message: "Hardcoded harness path, dotfile, or telemetry artifact literal; externalize into HarnessProfile or TrialLayoutConfig."
+note: "Project rule (artagon-skills-eval): keep operator auth dirs, dotfiles, rollout globs, and trial artifact filenames in one frozen Profile/Config abstraction rather than scattering path strings across modules."
+files:
+  - "packages/*/src/**/*.py"
+ignores:
+  - "**/domain/harness_profile.py"
+  - "**/domain/trial_layout.py"
+  - "**/domain/billing.py"
+  - "**/shims/_hot_env.py"
+rule:
+  kind: string_content
+  regex: "^(\\.(claude|codex|copilot|gemini|agents|cursor|credentials\\.json|claude\\.json)|rollout-|shim-exec\\.json|descriptor\\.json|otel-(spans|metrics|logs)\\.jsonl|hook-(events|fallback)\\.jsonl|child-execs\\.jsonl|usage\\.json|models_cache\\.json|subject\\.(stdout|stderr)\\.log|/var/tmp/art-eval-|/nix/store/)"

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "art-swarm implementation lane report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "lane", "round", "nonce", "status", "files", "tests", "public_api_changes", "contract_requests", "open_issues", "notes"],
+  "properties": {
+    "schema": {"const": "art-swarm-impl-report/v1"},
+    "lane": {"type": "string"},
+    "round": {"type": "integer"},
+    "nonce": {"type": "string", "pattern": "^[0-9a-f]{16,64}$"},
+    "status": {"enum": ["ok", "partial", "failed"]},
+    "files": {"type": "array", "items": {"type": "string"}, "maxItems": 40},
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "passed", "failed", "skipped"],
+      "properties": {
+        "command": {"type": "string", "maxLength": 400},
+        "passed": {"type": "integer"},
+        "failed": {"type": "integer"},
+        "skipped": {"type": "integer"}
+      }
+    },
+    "public_api_changes": {"type": "array", "items": {"type": "string", "maxLength": 400}, "maxItems": 30},
+    "contract_requests": {"type": "array", "items": {"type": "string", "maxLength": 400}, "maxItems": 30},
+    "open_issues": {"type": "array", "items": {"type": "string", "maxLength": 600}, "maxItems": 30},
+    "provenance": {"$ref": "ntm-source-provenance.schema.json"},
+    "notes": {"type": "string", "maxLength": 4000}
+  }
+}

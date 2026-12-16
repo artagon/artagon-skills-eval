@@ -53,9 +53,9 @@ nix/                          Version receipt for the locked Nix closure
 
 ## Pipeline & Verification
 
-- **Core quality.** CI tests Python 3.12 and 3.13. It runs Ruff lint and format checks, mypy, basedpyright, Radon, a 300-line source limit, and import-linter. It runs property, hot-path, and coverage tests, checks Python 3.9 launchers, and verifies core-only dependency isolation.
+- **Core quality.** CI tests Python 3.12 and 3.13. It runs Ruff lint and format checks, mypy, basedpyright, exit-safe Radon, a 300-line source limit, native agent-rule and policy validation, and import-linter. It runs property, hot-path, and coverage tests, checks Python 3.9 launchers, and verifies core-only dependency isolation.
 - **Adapter matrix.** Isolated legs cover `waza`, `skillspec`, `dspy`, `skillopt`, `evoskill`, `phoenix`, `mlflow`, `mlflow-skinny`, and `all-adapters`. Each runs import checks, adapter tests, and the dependency license policy.
-- **Repository and packaging checks.** CI checks ast-grep rules and strictly validates OpenSpec. The `plugin-and-apm` job checks skill lint, generated suites, manifest parity, and the APM lock. The `nix-offline` job builds the Linux offline check and the SkillOpt package. Local hooks run selected checks at commit time. [CI](.github/workflows/ci.yml) · [Pre-commit](.pre-commit-config.yaml)
+- **Repository and packaging checks.** CI checks ast-grep rules and strictly validates OpenSpec. The `plugin-and-apm` job checks skill lint, generated suites, manifest parity, and the APM lock. The `nix-offline` job builds the Linux offline check and the SkillOpt package. Local developers and agents share the same checks through the root [Makefile](Makefile) and commit hooks. [CI](.github/workflows/ci.yml) · [Pre-commit](.pre-commit-config.yaml)
 - **Release.** Tagged builds produce wheels, source distributions, the canonical schema archive, and SHA-256 checksums. The publish job verifies checksums and attaches provenance attestations before creating the GitHub release. [Release workflow](.github/workflows/release.yml)
 - **Security.** CodeQL scans Python and GitHub Actions. Dependency review gates pull requests on vulnerability severity and the license allowlist. [CodeQL](.github/workflows/codeql.yml) · [Dependency review](.github/workflows/dependency-review.yml)
 

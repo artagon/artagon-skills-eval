@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon-ntm-protocol-handoff-request/v1",
+  "title": "NTM protocol handoff request",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "artagon-ntm-protocol-handoff-request/v1"
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "preparation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "base": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "head": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "owned_paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+      },
+      "maxItems": 100,
+      "minItems": 1
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "status": {
+            "enum": [
+              "reported_pass",
+              "reported_fail",
+              "unknown"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+          }
+        },
+        "required": [
+          "command",
+          "status"
+        ]
+      },
+      "maxItems": 100,
+      "minItems": 0
+    },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "verdict": {
+            "enum": [
+              "reported_pass",
+              "reported_fail",
+              "unknown"
+            ]
+          }
+        },
+        "required": [
+          "reference",
+          "verdict"
+        ]
+      },
+      "maxItems": 30,
+      "minItems": 0
+    },
+    "integration_target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+    },
+    "process_state": {
+      "enum": [
+        "unknown",
+        "reported_running",
+        "reported_stopped"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "operation_id",
+    "preparation",
+    "agent",
+    "base",
+    "head",
+    "owned_paths",
+    "checks",
+    "reviews",
+    "integration_target"
+  ]
+}

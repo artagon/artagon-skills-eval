@@ -15,7 +15,7 @@ See [`README.md`](../README.md) for quickstarts, [`ABOUT.md`](../ABOUT.md) for d
 - **Specifications & Plugins:** Official `agentskills.io` `skills-ref` (isolated in `artagon_eval_skills.spec_adapter`), `pluggy` + lazy `importlib.metadata` entry points.
 - **Telemetry & Storage:** `structlog` + `detect-secrets` (`SecretVault`), DuckDB, PyArrow Parquet, OTLP protobuf/JSON, RFC 8785 (`rfc8785`).
 - **Hermetic Packaging:** Root Nix flake ([`flake.nix`](../flake.nix), [`flake.lock`](../flake.lock), [`nix/locked-versions.json`](../nix/locked-versions.json)) pinned to `nixos-26.05` with ADR-0006 clean-source filtering and `O_NOFOLLOW` host staging.
-- **Verification & Governance:** `pytest`, Hypothesis (`dev`/`ci`/`thorough`), `ruff`, `mypy --strict`, `basedpyright --strict`, `radon`, `import-linter`, `ast-grep` ([`sgconfig.yml`](../sgconfig.yml)), and OpenSpec `2.1.0` (`spec-driven-evidence` schema).
+- **Verification & Governance:** `pytest`, Hypothesis (`dev`/`ci`/`thorough`), `ruff`, `mypy --strict`, `basedpyright --strict`, `radon`, `import-linter`, `ast-grep` ([`sgconfig.yml`](../sgconfig.yml)), and OpenSpec `2.4.0` (`spec-driven-evidence` schema).
 
 ## OpenSpec Layout
 

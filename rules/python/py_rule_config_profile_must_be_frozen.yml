@@ -1,0 +1,25 @@
+id: py_rule_config_profile_must_be_frozen
+language: Python
+severity: error
+message: "Every *Config or *Profile class must inherit FrozenModel/FrozenBase/BaseSettings or be decorated with @dataclass(frozen=True, slots=True)."
+note: "Config and Profile abstractions hold externalized runtime paths, flags, and limits and must be deeply immutable across layers; stage multi-step edits in a *Builder and validate in .build()."
+files:
+  - "src/**/*.py"
+  - "packages/*/src/**/*.py"
+rule:
+  kind: class_definition
+  all:
+    - has:
+        field: name
+        regex: "(Config|Profile)$"
+    - not:
+        has:
+          field: superclasses
+          regex: "(FrozenModel|BaseSettings|FrozenBase)"
+    - not:
+        inside:
+          kind: decorated_definition
+          has:
+            kind: decorator
+            regex: "frozen\\s*=\\s*True"
+            stopBy: end

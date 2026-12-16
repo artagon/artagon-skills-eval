@@ -33,7 +33,12 @@ from artagon_eval_core.shell.transcript.fusion_hooks import (
     normalize_hook_events,
     pair_hook_tool_calls,
 )
-from artagon_eval_core.shell.transcript.fusion_spans import derived_spans, otel_span, root_span
+from artagon_eval_core.shell.transcript.fusion_spans import (
+    derived_spans,
+    otel_span,
+    reasoning_spans,
+    root_span,
+)
 from artagon_eval_core.shell.transcript.fusion_tools import reconcile_tool_calls
 from artagon_eval_core.shell.transcript.otel_reducer import OtelSummary, reduce_otel
 
@@ -65,18 +70,17 @@ def _layers_present(layers: _Layers) -> tuple[TraceLayer, ...]:
 
 
 def _usage(layers: _Layers) -> tuple[DecodedUsage, bool]:
-    """OTel tokens win when reported; otherwise transcript tokens. Cost falls back likewise."""
+    """Resolve each token counter independently (OTel first, transcript fallback)."""
     otel, tx = layers.otel.usage, sum_usage(t.usage for t in layers.transcripts)
-    if otel.input_tokens.is_some() or otel.output_tokens.is_some():
-        tokens, complete = otel, layers.otel.usage_complete
-    else:
-        tokens = tx
-        complete = tx.input_tokens.is_some() and tx.output_tokens.is_some()
+    inp = otel.input_tokens.or_else(tx.input_tokens)
+    out = otel.output_tokens.or_else(tx.output_tokens)
+    both_otel = otel.input_tokens.is_some() and otel.output_tokens.is_some()
+    complete = layers.otel.usage_complete if both_otel else (inp.is_some() and out.is_some())
     usage = DecodedUsage(
-        input_tokens=tokens.input_tokens,
-        output_tokens=tokens.output_tokens,
-        cache_read_tokens=tokens.cache_read_tokens,
-        reasoning_tokens=tokens.reasoning_tokens,
+        input_tokens=inp,
+        output_tokens=out,
+        cache_read_tokens=otel.cache_read_tokens.or_else(tx.cache_read_tokens),
+        reasoning_tokens=otel.reasoning_tokens.or_else(tx.reasoning_tokens),
         cost_usd=otel.cost_usd.or_else(tx.cost_usd),
     )
     return usage, complete
@@ -99,7 +103,10 @@ def _trial(
             "split": ident.split,
             "model": ident.model,
             "observed_model": first_some(
-                (*(t.observed_model for t in layers.transcripts), layers.otel.observed_model)
+                (
+                    *(t.observed_model for t in reversed(layers.transcripts)),
+                    layers.otel.observed_model,
+                )
             ),
             "effort": ident.effort,
             "auth_mode": ident.auth_mode,
@@ -140,7 +147,10 @@ def _spans(
     build = partial(otel_span, ident, known=known)
     otel = keep_valid(build, layers.otel.spans, "otel_span", layers.log)
     derived = derived_spans(ident, layers.hooks, calls, scrubber)
-    return _join(root.map(lambda span: (span,)), Ok(otel), derived)
+    reasoning = reasoning_spans(
+        ident, tuple(item for t in layers.transcripts for item in t.reasoning_items), scrubber
+    )
+    return _join(root.map(lambda span: (span,)), Ok(otel), derived, reasoning)
 
 
 def _join(*parts: EvalResult[tuple[SpanRecord, ...]]) -> EvalResult[tuple[SpanRecord, ...]]:

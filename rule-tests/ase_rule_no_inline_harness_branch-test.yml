@@ -1,0 +1,21 @@
+id: ase_rule_no_inline_harness_branch
+valid:
+  - |
+    if profile.paths.rollout_prefix.is_some():
+        load_rollouts(profile)
+  - |
+    if kind == "summary":
+        handle_summary()
+  - |
+    if mode != "subscription":
+        stage_api_key()
+invalid:
+  - |
+    if harness == "codex":
+        load_rollouts()
+  - |
+    if spec.harness != "agy":
+        keep_effort()
+  - |
+    if auth_target == "copilot":
+        read_usage_file()

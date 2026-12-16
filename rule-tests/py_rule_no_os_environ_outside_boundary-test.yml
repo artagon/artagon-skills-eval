@@ -1,0 +1,21 @@
+id: py_rule_no_os_environ_outside_boundary
+valid:
+  - |
+    def resolve_token(env: Mapping[str, str], key: str) -> str | None:
+        return env.get(key)
+  - |
+    def build_env(cfg: RuntimeConfig) -> dict[str, str]:
+        return {"HOME": str(cfg.home_dir)}
+  - |
+    def run(deps: RuntimeDeps) -> None:
+        _ = deps.env.get("PATH")
+invalid:
+  - |
+    import os
+    home = os.environ.get("HOME")
+  - |
+    import os
+    val = os.getenv("APP_HOME")
+  - |
+    import os
+    snapshot = dict(os.environ)

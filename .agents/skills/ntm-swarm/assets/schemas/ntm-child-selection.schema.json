@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon/ntm-child-selection/v1",
+  "title": "Controller native selection assertions; not execution proof",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema","cli","type","model","catalog_version","models_source","recorded_on","native_selector","route","context_generation","available","selector_supported","runtime_verified","evidence"],
+  "properties": {
+    "schema":{"const":"artagon/ntm-child-selection/v1"},
+    "cli":{"enum":["claude-code","codex-cli","antigravity"]},
+    "type":{"enum":["haiku","luna","flash"]},
+    "model":{"type":"string","minLength":1},
+    "catalog_version":{"type":"string","minLength":1},
+    "models_source":{"type":"string","minLength":1},
+    "recorded_on":{"type":"string","minLength":1},
+    "native_selector":{"type":"string","minLength":1},
+    "route":{"enum":["ordinary-custom","standalone","custom"]},
+    "context_generation":{"type":"string","minLength":1},
+    "available":{"type":"boolean"},
+    "selector_supported":{"type":"boolean"},
+    "runtime_verified":{"type":"boolean"},
+    "evidence":{"type":"string","minLength":1}
+  }
+}

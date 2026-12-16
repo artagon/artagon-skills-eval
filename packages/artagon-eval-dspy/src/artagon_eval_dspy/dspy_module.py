@@ -7,12 +7,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import import_module, metadata
 from types import MappingProxyType, ModuleType
-from typing import Final, Literal, Protocol, runtime_checkable
+from typing import Final, Literal, Protocol, Self, runtime_checkable
 
 from expression import Error, Ok
 from packaging.specifiers import SpecifierSet
 from packaging.version import InvalidVersion, Version
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from artagon_eval_core.domain.errors import (
     AdapterUnavailableError,
@@ -132,6 +132,16 @@ class SkillDocument(FrozenModel):
     frontmatter: str
     body: str
 
+    @model_validator(mode="after")
+    def _require_utf8_encodable(self) -> Self:
+        try:
+            _ = self.frontmatter.encode("utf-8")
+            _ = self.body.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            msg = "SkillDocument fields must be valid UTF-8"
+            raise ValueError(msg) from exc
+        return self
+
     def render(self) -> str:
         return f"---\n{self.frontmatter}\n---\n{self.body}"
 
@@ -153,7 +163,7 @@ def _schema_error(reason_code: str) -> EvalError:
 
 
 def parse_skill_md(text: str, *, max_bytes: int = MAX_CANDIDATE_BYTES) -> EvalResult[SkillDocument]:
-    """Reject NUL bytes (isolation tamper), oversize text, and missing frontmatter or name."""
+    """Reject NUL bytes, invalid UTF-8 surrogates, oversize text, and missing frontmatter."""
     if "\0" in text:
         return Error(
             IsolationTamperError(
@@ -161,7 +171,11 @@ def parse_skill_md(text: str, *, max_bytes: int = MAX_CANDIDATE_BYTES) -> EvalRe
                 message=static_redacted_literal("Skill candidate contains a NUL byte"),
             )
         )
-    if len(text.encode("utf-8")) > max_bytes:
+    try:
+        encoded = text.encode("utf-8")
+    except UnicodeEncodeError:
+        return Error(_schema_error("candidate_invalid_utf8"))
+    if len(encoded) > max_bytes:
         return Error(_schema_error("candidate_oversize"))
     match = _FRONTMATTER_RE.match(text)
     if match is None:

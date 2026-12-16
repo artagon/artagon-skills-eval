@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          radon_out="$(uv run --frozen radon cc -n C src packages/*/src)"
+          radon_out="$(uv run --frozen radon cc -n C src packages/*/src scripts/check_*.py scripts/make_help.py)"
           if [[ -n "$radon_out" ]]; then
             printf 'Functions exceeding CC <= 10 (grade C or worse):\n%s\n' "$radon_out" >&2
             exit 1
@@ -84,21 +84,15 @@ jobs:
         shell: bash
         run: uv run --frozen lint-imports
 
-      - name: Source file length gate (300 lines)
+      - name: Native rules, policy inventories, and 300-line source gate
+        shell: bash
         run: |
-          uv run --frozen python - <<'PY'
-          from pathlib import Path
-
-          sources = sorted([*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")])
-          if not sources:
-              raise SystemExit("No package source files found")
-          lengths = [(path, len(path.read_text(encoding="utf-8").splitlines())) for path in sources]
-          oversized = [(path, lines) for path, lines in lengths if lines > 300]
-          for path, lines in oversized:
-              print(f"{path}: {lines} lines (limit 300)")
-          if oversized:
-              raise SystemExit(1)
-          PY
+          set -euo pipefail
+          uv run --frozen python scripts/check_repo_rules.py --check all
+          uv run --frozen python scripts/check_doc_links.py
+          uv run --frozen python scripts/check_ast_rules.py
+          uv run --frozen python scripts/check_make_catalog.py
+          uv run --frozen python scripts/check_codex_rules.py --codex-engine
 
       - name: Hypothesis property-based test suite (ci profile, zero skips)
         shell: bash
@@ -350,8 +344,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          openspec --version
-          openspec validate --all --strict
+          python3 -c 'import json, pathlib, subprocess, sys
+          pinned = json.loads(pathlib.Path(".github/ci/openspec/package.json").read_text(encoding="utf-8"))["dependencies"]["@fission-ai/openspec"]
+          actual = subprocess.check_output(["openspec", "--version"], text=True).strip()
+          if actual != pinned:
+              sys.exit(f"FAIL openspec: {actual!r} != pinned {pinned!r}")
+          proc = subprocess.run(["openspec", "validate", "--all", "--strict", "--json"], text=True, capture_output=True, check=False)
+          payload = json.loads(proc.stdout) if proc.stdout.strip() else {}
+          bad = [
+              str(it.get("id")) + ": " + str(iss.get("level")) + " " + str(iss.get("message"))
+              for it in payload.get("items", [])
+              for iss in it.get("issues", [])
+              if iss.get("level") in {"ERROR", "WARNING"} or "Archive would refuse" in str(iss.get("message", ""))
+          ]
+          totals = payload.get("summary", {}).get("totals", {})
+          if proc.returncode != 0 or totals.get("failed", 1) != 0 or bad:
+              sys.exit("FAIL openspec: " + ("; ".join(bad) or proc.stderr.strip() or proc.stdout.strip()))
+          print("OK openspec:", actual, totals)
+          '
 
   plugin-and-apm:
     name: Standalone plugin and APM parity

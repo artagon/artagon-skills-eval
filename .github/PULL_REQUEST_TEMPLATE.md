@@ -29,7 +29,7 @@
 - [ ] **Subscription-first billing and holdout quarantine:** Metered billing env guards, `skill_eval` subscription-only enforcement, and `QuarantinedOptimizerCorpus` (`test_executions == 0`) remain intact.
 - [ ] **Permissive SPDX and Apache-2.0-only Phoenix policy:** All dependencies satisfy the permissive SPDX allowlist; zero `Elastic-2.0` (`arize-phoenix` / `arize-phoenix-evals`) pulls.
 - [ ] **Hermetic Nix and architecture boundaries:** ADR-0006 clean-source guards, `lint-imports` (6 contracts), and `ast-grep` rules pass.
-- [ ] **Quality gates verified locally:** Ran `ruff check`, `ruff format --check`, `mypy`, `basedpyright`, `radon cc -n C packages/*/src`, `lint-imports`, `ast-grep test && ast-grep scan`, `HYPOTHESIS_PROFILE=ci uv run --frozen pytest -m property --fail-on-skip -q`, `uv run --frozen pytest --cov --fail-on-skip -q`, `skill-lint`, `harness-eval-nix-check`, and `openspec validate --all --strict`.
+- [ ] **Quality gates verified locally:** Ran `make gate` (covering `ruff`, `mypy`, `basedpyright`, exit-safe `radon cc -n C`, 300-LOC, `lint-imports`, `ast-grep`, native agent rules & policy checks, `openspec validate --all --strict`, `skill-lint`, `harness-eval-nix-check --offline`, hot-path tests, and full `pytest --cov --fail-on-skip` under `HYPOTHESIS_PROFILE=ci`).
 - [ ] **Docs and public hygiene:** Updated `README.md`, `ABOUT.md`, or `CHANGELOG.md` as needed; all markdown links are repository-relative with zero secrets, `.env` data, or machine-local paths.
 - [ ] **DCO sign-off:** Every commit carries a `Signed-off-by:` trailer (`git commit -s`).
 

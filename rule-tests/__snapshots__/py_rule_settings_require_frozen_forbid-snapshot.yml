@@ -1,0 +1,32 @@
+id: py_rule_settings_require_frozen_forbid
+snapshots:
+  "class BadSettings(BaseSettings):\n    model_config = SettingsConfigDict(extra=\"forbid\")\n":
+    labels:
+    - source: SettingsConfigDict(extra="forbid")
+      style: primary
+      start: 52
+      end: 86
+    - source: SettingsConfigDict
+      style: secondary
+      start: 52
+      end: 70
+  "class ExtraAllowSettings(BaseSettings):\n    model_config = SettingsConfigDict(frozen=True, extra=\"ignore\")\n":
+    labels:
+    - source: SettingsConfigDict(frozen=True, extra="ignore")
+      style: primary
+      start: 59
+      end: 106
+    - source: SettingsConfigDict
+      style: secondary
+      start: 59
+      end: 77
+  "class OpenSettings(BaseSettings):\n    model_config = SettingsConfigDict(frozen=True)\n":
+    labels:
+    - source: SettingsConfigDict(frozen=True)
+      style: primary
+      start: 53
+      end: 84
+    - source: SettingsConfigDict
+      style: secondary
+      start: 53
+      end: 71

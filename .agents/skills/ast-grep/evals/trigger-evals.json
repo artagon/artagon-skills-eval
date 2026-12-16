@@ -1,0 +1,18 @@
+[
+  {"query": "find every async function that awaits without a try/catch using ast-grep", "should_trigger": true},
+  {"query": "structural search: calls to fetch with exactly two arguments in src/", "should_trigger": true},
+  {"query": "write an ast-grep inline rule that finds console.log inside class methods", "should_trigger": true},
+  {"query": "sg run a pattern for every value record in the Java code", "should_trigger": true},
+  {"query": "rewrite every call of foo(x) to bar(x) with ast-grep and show me the diff first", "should_trigger": true},
+  {"query": "my ast-grep pattern returns zero matches but the code exists, why?", "should_trigger": true},
+  {"query": "use the ast-grep MCP find_code_by_rule tool to search for eval inside functions", "should_trigger": true},
+  {"query": "match this AST pattern and give me file:line results as JSON with jq", "should_trigger": true},
+  {"query": "add a new lint rule to rules/ that bans direct .env sourcing and write its rule test", "should_trigger": false},
+  {"query": "outline the classes and methods in src/models before I read it", "should_trigger": false},
+  {"query": "which ast-grep is on my PATH and is it the Valhalla build", "should_trigger": false},
+  {"query": "grep for the string TODO across the repo", "should_trigger": false},
+  {"query": "who calls dotenv::load and what breaks if I change it", "should_trigger": false},
+  {"query": "find the code that handles retrying a failed MCP start, I don't know the function names", "should_trigger": false},
+  {"query": "find the file named something like agent mail helper", "should_trigger": false},
+  {"query": "run several regex sweeps over the indexed repo with tgrep", "should_trigger": false}
+]

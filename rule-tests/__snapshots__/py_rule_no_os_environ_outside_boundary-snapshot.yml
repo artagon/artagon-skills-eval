@@ -1,0 +1,20 @@
+id: py_rule_no_os_environ_outside_boundary
+snapshots:
+  "import os\nhome = os.environ.get(\"HOME\")\n":
+    labels:
+    - source: os.environ
+      style: primary
+      start: 17
+      end: 27
+  "import os\nsnapshot = dict(os.environ)\n":
+    labels:
+    - source: os.environ
+      style: primary
+      start: 26
+      end: 36
+  "import os\nval = os.getenv(\"APP_HOME\")\n":
+    labels:
+    - source: os.getenv("APP_HOME")
+      style: primary
+      start: 16
+      end: 37

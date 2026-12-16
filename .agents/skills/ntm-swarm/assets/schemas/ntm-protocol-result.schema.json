@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon-ntm-protocol-result/v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-result/v1"
+        },
+        "family": {
+          "enum": [
+            "prepare",
+            "compose",
+            "handoff",
+            "validate"
+          ]
+        },
+        "proof": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schema": {
+              "enum": [
+                "pass",
+                "fail",
+                "unknown",
+                "not_checked"
+              ]
+            },
+            "identity": {
+              "enum": [
+                "pass",
+                "fail",
+                "unknown",
+                "not_checked"
+              ]
+            },
+            "source": {
+              "enum": [
+                "pass",
+                "fail",
+                "unknown",
+                "not_checked"
+              ]
+            },
+            "dispatch": {
+              "enum": [
+                "pass",
+                "fail",
+                "unknown",
+                "not_checked"
+              ]
+            }
+          },
+          "required": [
+            "schema",
+            "identity",
+            "source",
+            "dispatch"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+          },
+          "maxItems": 100,
+          "minItems": 0
+        },
+        "collision_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "collision_request_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "status": {
+          "enum": [
+            "generated",
+            "retained",
+            "validated"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+        },
+        "artifact": {
+          "type": "object"
+        },
+        "artifact_json": {
+          "type": "string",
+          "maxLength": 8388608
+        },
+        "artifact_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "schema",
+        "family",
+        "proof",
+        "files"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-result/v1"
+        },
+        "status": {
+          "const": "refused"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "class": {
+              "enum": [
+                "agent_not_prepared",
+                "ambiguous_sequence_state",
+                "assignment_base_mismatch",
+                "backend_contract",
+                "backend_failure",
+                "backend_limit",
+                "conflicting_commit_text",
+                "correction_budget_exhausted",
+                "correction_lineage_invalid",
+                "correction_lineage_required",
+                "dependency_invalid",
+                "dependency_missing",
+                "dependency_unavailable",
+                "duplicate_agent",
+                "duplicate_key",
+                "exact_slot_required",
+                "file_access",
+                "file_type",
+                "filesystem_unsupported",
+                "inconsistent_preparation",
+                "input_invalid",
+                "input_limit",
+                "internal_failure",
+                "invalid_json",
+                "invalid_request",
+                "operation_busy",
+                "operation_conflict",
+                "operation_incomplete",
+                "operation_integrity",
+                "owned_path_outside_task",
+                "path_scope",
+                "pending_sequence_conflict",
+                "preparation_required",
+                "protected_correction_fields",
+                "recorded_binding_invalid",
+                "recorded_identity_unavailable",
+                "resource_limit",
+                "resource_missing",
+                "schema_invalid",
+                "sequence_basis_mismatch",
+                "sequence_basis_stale",
+                "session_not_canonical",
+                "source_changed",
+                "source_commit_mismatch",
+                "source_unavailable",
+                "stale_recorded_identity",
+                "unknown_family",
+                "unknown_tool",
+                "unsupported_execution_root",
+                "unsupported_worker_execution_root",
+                "usage"
+              ]
+            },
+            "field": {
+              "enum": [
+                "request",
+                "project",
+                "output",
+                "operation_id",
+                "resources",
+                "artifact",
+                "backend",
+                "runtime"
+              ]
+            }
+          },
+          "required": [
+            "class",
+            "field"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "status",
+        "error"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+id: py_rule_settings_require_frozen_forbid
+valid:
+  - |
+    class AppSettings(BaseSettings):
+        model_config = SettingsConfigDict(frozen=True, extra="forbid", env_ignore_empty=True)
+  - |
+    class CliSettings(BaseSettings):
+        model_config = pydantic_settings.SettingsConfigDict(extra='forbid', frozen=True)
+  - |
+    class DomainRecord(FrozenModel):
+        model_config = ConfigDict(frozen=True, extra="forbid")
+invalid:
+  - |
+    class BadSettings(BaseSettings):
+        model_config = SettingsConfigDict(extra="forbid")
+  - |
+    class OpenSettings(BaseSettings):
+        model_config = SettingsConfigDict(frozen=True)
+  - |
+    class ExtraAllowSettings(BaseSettings):
+        model_config = SettingsConfigDict(frozen=True, extra="ignore")

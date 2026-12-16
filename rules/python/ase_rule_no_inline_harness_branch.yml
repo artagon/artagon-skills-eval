@@ -1,0 +1,19 @@
+id: ase_rule_no_inline_harness_branch
+language: Python
+severity: warning
+message: "Inline harness-name string comparison outside profile/transcript dispatch; drive behavior from HarnessProfile fields."
+note: "Project rule (artagon-skills-eval): branching on raw harness names duplicates harness knowledge across layers; encode behavior declaratively on HarnessProfile."
+files:
+  - "packages/*/src/**/*.py"
+ignores:
+  - "**/domain/harness_profile.py"
+  - "**/shell/transcript/__init__.py"
+  - "**/shell/catalog_loader.py"
+rule:
+  any:
+    - pattern: $X == $S
+    - pattern: $X != $S
+  has:
+    kind: string_content
+    regex: "^(claude|codex|agy|copilot|grok|kimi)$"
+    stopBy: end

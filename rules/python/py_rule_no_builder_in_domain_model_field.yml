@@ -1,0 +1,17 @@
+id: py_rule_no_builder_in_domain_model_field
+language: Python
+severity: error
+message: "Do not store *Builder instances as fields on FrozenModel/BaseModel records; call .build() and pass the frozen Config/Profile."
+note: "Builders are staging helpers only; only validated frozen Config/Profile products may cross layer boundaries or appear on domain models."
+files:
+  - "src/**/*.py"
+  - "packages/*/src/**/*.py"
+rule:
+  kind: type
+  regex: "Builder$"
+  inside:
+    kind: class_definition
+    has:
+      field: superclasses
+      regex: "(FrozenModel|BaseModel|FrozenBase)"
+    stopBy: end

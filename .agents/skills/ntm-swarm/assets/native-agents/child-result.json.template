@@ -1,0 +1,17 @@
+{
+  "schema":"artagon/ntm-child-result/v1",
+  "task_id":"{{TASK_ID}}",
+  "attempt_id":"{{ATTEMPT_ID}}",
+  "parent_identity":"{{PARENT_IDENTITY}}",
+  "context_generation":"{{CONTEXT_GENERATION}}",
+  "workspace_generation":"{{WORKSPACE_GENERATION}}",
+  "source":"{{SOURCE_REVISION_AND_DIGEST}}",
+  "native_handle":"{{OBSERVED_NATIVE_HANDLE}}",
+  "status":"unknown",
+  "commands":[],
+  "findings":[],
+  "artifacts":[],
+  "limitations":["Template only; no native execution or quiescence is established."],
+  "quiescent":false,
+  "parent_reconciled":false
+}

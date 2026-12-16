@@ -1,0 +1,15 @@
+id: py_rule_no_raw_reason_code_literal
+valid:
+  - |
+    err = DomainError(reason_code=ReasonCode.INVALID_INPUT, message=msg)
+  - |
+    err = ValidationFailedError(reason_code=code, message=msg)
+  - |
+    meta = {"reason_code": "kept_in_wire_dict"}
+invalid:
+  - |
+    err = DomainError(reason_code="invalid_input", message=msg)
+  - |
+    err = AuthError(reason_code="missing_token", message=msg)
+  - |
+    err = ValidationFailedError(reason_code="bad_payload", message=msg)

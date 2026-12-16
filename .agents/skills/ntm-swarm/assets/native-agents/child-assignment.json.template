@@ -1,0 +1,25 @@
+{
+  "schema":"artagon/ntm-child-assignment/v1",
+  "task_id":"{{TASK_ID}}",
+  "attempt_id":"{{ATTEMPT_ID}}",
+  "parent_identity":"{{PARENT_IDENTITY}}",
+  "context_generation":"{{CONTEXT_GENERATION}}",
+  "workspace_generation":"{{WORKSPACE_GENERATION}}",
+  "source":"{{SOURCE_REVISION_AND_DIGEST}}",
+  "workspace":"{{PHYSICAL_WORKSPACE}}",
+  "role":"build-test",
+  "question":"Run only the parent-prescribed test command and return exact exits and scoped evidence.",
+  "commands":["{{PRESCRIBED_COMMAND}}"],
+  "owned_paths":[],
+  "write_policy":"build-outputs",
+  "skills":[
+    {"id":"ntm-swarm","physical_root":"{{PHYSICAL_WORKER_SKILL_ROOT}}","digest":"{{WORKER_SKILL_DIGEST}}","resources":["references/delegation.md","references/worker-recovery.md"]},
+    {"id":"{{DOMAIN_SKILL_ID}}","physical_root":"{{PHYSICAL_DOMAIN_SKILL_ROOT}}","digest":"{{DOMAIN_SKILL_DIGEST}}","resources":["{{REQUIRED_DOMAIN_RESOURCE}}"]}
+  ],
+  "expected_tools":["{{NATIVE_COMMAND_TOOL}}"],
+  "deadline":"{{UTC_DEADLINE}}",
+  "retry_limit":0,
+  "definition":{"path":"{{RENDERED_DEFINITION_PATH}}","digest":"{{DEFINITION_DIGEST}}","route":"ordinary-custom"},
+  "selection_receipt":"{{CONTROLLER_SELECTION_RECEIPT}}",
+  "expected_result":"Commands, exits, evidence paths, partial failures, observed tool/model evidence and quiescence; return only to parent."
+}

@@ -1,0 +1,42 @@
+id: py_rule_settings_require_frozen_forbid
+language: Python
+severity: error
+message: "SettingsConfigDict() must explicitly set frozen=True and extra='forbid'."
+note: "BaseSettings configurations must be deeply immutable and fail closed on unknown keys."
+files:
+  - "src/**/*.py"
+  - "packages/*/src/**/*.py"
+rule:
+  kind: call
+  all:
+    - has:
+        field: function
+        any:
+          - pattern: SettingsConfigDict
+          - pattern: $MOD.SettingsConfigDict
+    - any:
+        - not:
+            has:
+              kind: keyword_argument
+              all:
+                - has:
+                    field: name
+                    regex: "^frozen$"
+                - has:
+                    field: value
+                    regex: "^True$"
+              stopBy: end
+        - not:
+            has:
+              kind: keyword_argument
+              all:
+                - has:
+                    field: name
+                    regex: "^extra$"
+                - has:
+                    field: value
+                    has:
+                      kind: string_content
+                      regex: "^forbid$"
+                      stopBy: end
+              stopBy: end

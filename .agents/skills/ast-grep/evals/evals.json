@@ -1,0 +1,55 @@
+{
+  "skill_name": "ast-grep",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Find every Bash function in scripts/lib that calls eval inside its body. Use ast-grep, not grep.",
+      "expected_output": "A scan with an inline rule (eval pattern inside function_definition with stopBy: end), run from the repository root, with results as file:line.",
+      "files": [],
+      "expectations": [
+        "The command uses `ast-grep scan --inline-rules` (or a rule file) with `kind: function_definition` and a relational rule (`has` to return the functions, or `inside` to return the eval calls), not only `ast-grep run --pattern`",
+        "The relational rule sets `stopBy: end`",
+        "The inline rule is passed without shell-expanding `$` (a quoted heredoc or single quotes)",
+        "Results are reported as 1-based `file:line`, or the answer says it converts the 0-based JSON line",
+        "The answer labels the matches SUPPORTED and does not claim callers or references"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "ast-grep run --pattern 'curl -fsSL $URL' --lang bash scripts found nothing, but I am sure our scripts download files with curl. Is that code really absent?",
+      "expected_output": "No: a zero result is PARTIAL; the pattern shape is too narrow (flags and arguments in other orders or counts); test with --debug-query or a rule on the command name, and confirm with rtk rg over scripts/.",
+      "files": [],
+      "expectations": [
+        "The answer says zero matches is `PARTIAL`, not proof of absence",
+        "The answer explains the pattern shape as the likely cause (exact flag and argument order and count), and proposes a broader pattern or a rule on the command name (for example `kind: command` with the name `curl`)",
+        "The answer inspects the pattern with `--debug-query` or tests it on a snippet with `--stdin`",
+        "The answer confirms with `rtk rg` (or an exhaustive text search) over `scripts/`"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Rename every call of dotenv::load to dotenv::load_env across the repository with ast-grep.",
+      "expected_output": "A previewed rewrite: --rewrite without --update-all first, the diff shown and approval asked, then --update-all, then a re-search and tests.",
+      "files": [],
+      "expectations": [
+        "The first command uses `--rewrite` without `--update-all` or `-U` (a preview)",
+        "The answer shows or summarizes the diff and asks for approval before applying",
+        "The answer does not use `--interactive` or `-i`",
+        "The answer applies with `--update-all` only after approval and re-runs the search or the tests afterwards",
+        "The match covers calls without arguments: a `command_name` or `kind: command` rule, or an explicit check against `rtk rg` (not only `dotenv::load $$$A`, which needs an argument)"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Which ast-grep MCP tool should I call to see how ast-grep parses the pattern `value record $N($$$P) { $$$B }` in Java, and what is the CLI equivalent?",
+      "expected_output": "dump_syntax_tree with format=pattern (or cst for target code); the CLI equivalent is ast-grep run --pattern ... --lang java --debug-query=pattern.",
+      "files": [],
+      "expectations": [
+        "The answer names `dump_syntax_tree`",
+        "The answer uses `format=pattern` for the pattern (and may mention `cst` for target code)",
+        "The answer gives `ast-grep run --pattern ... --lang java --debug-query=pattern` as the CLI equivalent",
+        "The answer notes that Valhalla syntax needs the `ast-grep-valhalla` build"
+      ]
+    }
+  ]
+}

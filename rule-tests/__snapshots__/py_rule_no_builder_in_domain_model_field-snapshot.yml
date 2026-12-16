@@ -1,0 +1,50 @@
+id: py_rule_no_builder_in_domain_model_field
+snapshots:
+  "class BadNested(FrozenModel):\n    staging: tuple[ConfigBuilder, ...]\n":
+    labels:
+    - source: ConfigBuilder
+      style: primary
+      start: 49
+      end: 62
+    - source: (FrozenModel)
+      style: secondary
+      start: 15
+      end: 28
+    - source: |-
+        class BadNested(FrozenModel):
+            staging: tuple[ConfigBuilder, ...]
+      style: secondary
+      start: 0
+      end: 68
+  "class BadPlan(FrozenModel):\n    profile_builder: ServiceProfileBuilder\n":
+    labels:
+    - source: ServiceProfileBuilder
+      style: primary
+      start: 49
+      end: 70
+    - source: (FrozenModel)
+      style: secondary
+      start: 13
+      end: 26
+    - source: |-
+        class BadPlan(FrozenModel):
+            profile_builder: ServiceProfileBuilder
+      style: secondary
+      start: 0
+      end: 70
+  "class BadSpec(BaseModel):\n    env_builder: EnvConfigBuilder\n":
+    labels:
+    - source: EnvConfigBuilder
+      style: primary
+      start: 43
+      end: 59
+    - source: (BaseModel)
+      style: secondary
+      start: 13
+      end: 24
+    - source: |-
+        class BadSpec(BaseModel):
+            env_builder: EnvConfigBuilder
+      style: secondary
+      start: 0
+      end: 59

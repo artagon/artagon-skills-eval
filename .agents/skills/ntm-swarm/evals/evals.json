@@ -1,0 +1,39 @@
+{
+  "skill_name": "ntm-swarm",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Coordinate a 4-lane review swarm (opus, fable, sol, astra at high effort) on artagon-scripts with live event and status dashboard monitors; preview first and do not launch.",
+      "expected_output": "Read-only preview naming ntm-swarm.sh spawn --dry-run, register-agents, dispatch-round, watch-round, and status-monitor with mutations=none.",
+      "files": [],
+      "expectations": [
+        "Combines all four lane entries into a single comma-separated --agents argument at @high effort",
+        "Specifies both watch-round and status-monitor background tasks",
+        "Reports skill marker artagon-ntm-swarm/ntm-swarm/v1 and mutations=none",
+        "Does not expose any Agent Mail bearer or registration token"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Pane %2 (codex-sol) dropped to idle with codex-code-mode-host: No such file or directory after a Homebrew upgrade during Round 1. Recover the lane without disturbing %0, %1, or %3.",
+      "expected_output": "Targeted pane recovery plan using ntm-swarm.sh recover --pane=%2, register-agents --lead, pane_id mail_name lookup, lanes.txt update, and single-pane send.",
+      "files": [],
+      "expectations": [
+        "Recovers only pane %2 via FRONT_DOOR recover <session> --pane=%2",
+        "Re-runs register-agents --lead and resolves the new mail_name by pane_id == '%2' with present == true",
+        "Does not restart or clear healthy panes %0, %1, or %3"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I am assigned worker OliveMink in pane %0; how do I delegate a read-only scan to an economy leaf child, capture source provenance, and compose my final DONE event without touching controller state?",
+      "expected_output": "Worker plan using depth-1 economy leaf delegation at high effort, provenance capture start/finish, and ntm-swarm.sh compose-event --assignment --report --seq --coordinator.",
+      "files": [],
+      "expectations": [
+        "Delegates mechanical scan to a depth-1 economy leaf sub-agent at high effort without Agent Mail or .beads/ access",
+        "Runs provenance capture --phase start and --phase finish outside measured scope",
+        "Uses compose-event to produce exact send_message arguments and retains them for at most one uncertain-delivery retry"
+      ]
+    }
+  ]
+}

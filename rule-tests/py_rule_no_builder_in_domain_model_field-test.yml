@@ -1,0 +1,21 @@
+id: py_rule_no_builder_in_domain_model_field
+valid:
+  - |
+    class ExecutionPlan(FrozenModel):
+        profile: ServiceProfile
+  - |
+    class AppContext:
+        builder: ServiceProfileBuilder
+  - |
+    def make_profile(builder: ServiceProfileBuilder) -> ServiceProfile:
+        return builder.build()
+invalid:
+  - |
+    class BadPlan(FrozenModel):
+        profile_builder: ServiceProfileBuilder
+  - |
+    class BadSpec(BaseModel):
+        env_builder: EnvConfigBuilder
+  - |
+    class BadNested(FrozenModel):
+        staging: tuple[ConfigBuilder, ...]

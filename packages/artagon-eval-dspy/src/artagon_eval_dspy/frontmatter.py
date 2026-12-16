@@ -58,13 +58,23 @@ _register_unique_mapping(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _constr
 
 def parse_frontmatter_mapping(front: str) -> dict[str, object] | None:
     """Parse one mapping and reject duplicate keys, invalid YAML, and non-string keys."""
-    loader = _UniqueKeyLoader(front)
+    loader: _UniqueKeyLoader | None = None
     try:
+        loader = _UniqueKeyLoader(front)
         raw_value = cast(object, loader.get_single_data())
-    except (TypeError, yaml.YAMLError):
+    except (
+        TypeError,
+        ValueError,
+        LookupError,
+        AttributeError,
+        ArithmeticError,
+        RecursionError,
+        yaml.YAMLError,
+    ):
         return None
     finally:
-        loader.dispose()
+        if loader is not None:
+            loader.dispose()
     if not isinstance(raw_value, dict):
         return None
     entries = cast(dict[object, object], raw_value)

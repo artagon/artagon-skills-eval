@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon/ntm-worker-resources/v1",
+  "title": "Committed worker resource declarations; no execution authority",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "skills",
+    "base",
+    "audiences",
+    "roles",
+    "domains",
+    "instructions",
+    "dependencies",
+    "support",
+    "capabilities"
+  ],
+  "properties": {
+    "schema": {
+      "const": "artagon/ntm-worker-resources/v1"
+    },
+    "skills": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 128,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/skill"
+      }
+    },
+    "base": {
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "minItems": 1
+    },
+    "audiences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parent",
+        "leaf"
+      ],
+      "properties": {
+        "parent": {
+          "type": "array",
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "leaf": {
+          "type": "array",
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 128,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 128,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "domains": {
+      "type": "object",
+      "minProperties": 0,
+      "maxProperties": 128,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 128,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "instructions": {
+      "type": "array",
+      "maxItems": 512,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/path"
+      },
+      "minItems": 1
+    },
+    "dependencies": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 128,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "maxItems": 128,
+        "uniqueItems": true,
+        "items": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "support": {
+      "type": "object",
+      "minProperties": 0,
+      "maxProperties": 128,
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/path"
+      }
+    },
+    "capabilities": {
+      "$ref": "#/$defs/capabilities"
+    },
+    "generated_support": {
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node",
+          "runtime_map",
+          "plugin",
+          "manifest",
+          "source"
+        ],
+        "properties": {
+          "node": {
+            "$ref": "#/$defs/id"
+          },
+          "runtime_map": {
+            "$ref": "#/$defs/path"
+          },
+          "plugin": {
+            "$ref": "#/$defs/id"
+          },
+          "manifest": {
+            "$ref": "#/$defs/path"
+          },
+          "source": {
+            "$ref": "#/$defs/path"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "allOf": [
+        {
+          "not": {
+            "pattern": "^/|/$|//"
+          }
+        },
+        {
+          "not": {
+            "pattern": "(^|/)\\.\\.?(/|$)"
+          }
+        },
+        {
+          "not": {
+            "pattern": "[\\\\*?\\[\\]\\u0000-\\u001f\\u007f]"
+          }
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direct_shell",
+        "native_mcp",
+        "external_runtime_inputs",
+        "execution_authority"
+      ],
+      "properties": {
+        "direct_shell": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._/-]+$"
+          }
+        },
+        "native_mcp": {
+          "type": "array",
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._/-]+$"
+          }
+        },
+        "external_runtime_inputs": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "not": {
+              "pattern": "[\\u0000-\\u001f\\u007f]"
+            }
+          }
+        },
+        "execution_authority": {
+          "const": false
+        }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root",
+        "authored",
+        "discovery"
+      ],
+      "properties": {
+        "root": {
+          "$ref": "#/$defs/path"
+        },
+        "discovery": {
+          "$ref": "#/$defs/path"
+        },
+        "authored": {
+          "type": "array",
+          "maxItems": 512,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "minItems": 1,
+          "contains": {
+            "const": "SKILL.md"
+          }
+        },
+        "upstream": {
+          "$ref": "#/$defs/path"
+        },
+        "bundles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "runtime_map",
+            "plugin",
+            "manifest"
+          ],
+          "properties": {
+            "runtime_map": {
+              "$ref": "#/$defs/path"
+            },
+            "plugin": {
+              "$ref": "#/$defs/id"
+            },
+            "manifest": {
+              "$ref": "#/$defs/path"
+            }
+          }
+        }
+      }
+    }
+  }
+}

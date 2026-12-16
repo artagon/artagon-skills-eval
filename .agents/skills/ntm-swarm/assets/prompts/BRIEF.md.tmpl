@@ -1,0 +1,86 @@
+# {{swarm}} shared brief
+
+Project: {{project_key}}
+Session: {{session}}
+Round directory: {{scratch_dir}}/r{{round}}/
+Base commit: {{base_commit}}
+Lead mail name: {{lead_mail_name}}
+Lane-to-mail-name mapping: {{lane_mail_names}}
+Round time box: {{time_box}}
+
+## Roles and rounds
+
+The orchestrator owns the plan, prompts, one-owner-per-file table, full suites,
+approval relays, and landing. It does not edit lane-owned files during a round.
+Each lane owns its named files and focused checks. Read anything; preserve other
+lanes' work. Send CONTRACT to owner + lead for a cross-owner need.
+
+Rounds follow design, independent adversarial design review, implementation,
+adversarial review, fixes, and confirmation; repeat review/fixes until no high or
+critical finding remains or the user explicitly accepts it. Reviews read the
+diff from the base commit above.
+
+## Scope and verification
+
+1. Edit only files assigned in the current round. No Git mutations. Preserve
+   unrelated dirty files, including untracked and generated work.
+2. Every behavior change needs a regression that fails without it. Tests use
+   fakes or stubs; no real provider, NTM, tmux, HCOM, Herdr, CAO, or Agent Mail
+   calls in tests. Run only the exact focused checks assigned to your lane.
+3. Do not run full suites concurrently. The orchestrator alone runs the full
+   test suites, strict OpenSpec validation, and the agreed commit gates. Do not
+   run pre-commit or runtime generators unless assigned.
+4. No Python shells, python -c, or ad-hoc Python scripts. Python runs only as the
+   project's pytest runner. Use jq for JSON.
+5. Approval dialogs go to the orchestrator/operator. Do not answer your own
+   approval or change trust stores, hooks, or permission rules. Approve permitted
+   read-only checks once; do not select a persistent approval option. External
+   writes, user configuration, and work beyond file ownership need user authority.
+6. If time runs out, do not send DONE: send STATUS state=idle, step=partial,
+   with completed work, remaining items, and blockers. The lead extends or ends
+   the lane.
+7. Write plain JSON without Markdown escapes such as backslash-underscore.
+   Do not include tokens, private configuration, or personal data in reports.
+
+## Lean delivery
+
+Your only coordination artifact is the DONE packet with your report inline
+(fields.report_json), as assets/prompts/event-protocol-brief.md describes.
+Write no report file, outbox, cursor, scratch, or state file, and no final
+marker line. ACK and STATUS are optional. Sending mail is allowed in plan and
+read-only modes. The lead reaches you with a pane prompt; do not poll your inbox.
+
+## Orchestrator
+
+Lanes, threads, worktrees, and cleanup follow the naming table in
+references/operations.md ("Naming, worktrees, and cleanup"). Give a lane its
+own worktree only when its files overlap another edit lane's.
+
+The orchestrator makes one 32 lowercase hex nonce per lane per round, renders
+it into the lane prompt, and dispatches with send --nonce NONCE so the prefix,
+lanes.txt, and DONE share it. It records lanes.txt as a header
+(# swarm=S round=N schema=review|report session=S) and rows
+<slug>:<canonical_lane> <pane> <nonce> <dispatch_ts> [<session> [<mail_name>]],
+then END. Dispatch only when the pane has no active dialog.
+
+Read events with the front door's watcher (ntm-swarm.sh watch) through the CLI's own
+tool: Claude Monitor, a Codex background command, or an Agy background task
+(references/event-receipt.md). No hooks. The watcher validates each inline
+report (schema, lane, round, nonce, terminal outcome), writes it into the round
+directory, keeps the highest-seq DONE, and ends with WATCH-END or WATCH-TIMEOUT.
+A rejected report gets a durable lead_to_lane NACK (scripts/agent_mail.sh event
+NACK --agent <lead>; the running watcher reads the lead's outbox and reopens
+the lane) and a pane prompt naming
+next_done_seq and the failing field; at most two corrections per lane per round.
+
+Lanes never read mail, so the lead relays each CONTRACT or ISSUE it sees in the
+watcher to the owning lane as a short pane prompt (send ... --nonce <owner
+nonce>) and answers the sender the same way.
+A round closes when every lane has a validated terminal report, or a recorded
+timeout or abort; open findings go into the ledger with their dispositions.
+The swarm's result is accepted (landed) only when no high or critical finding
+is open or the user explicitly accepts it. Closing a round keeps the panes: write the round ledger, stop the watcher, release round
+leases, and reuse the lanes for the next round (compact or clear them as the
+operations guide says). Clean up the session, worktrees, and merged branches
+only when the swarm ends, in the order the operations guide gives. Never
+invoke the Agent Mail health_check tool.

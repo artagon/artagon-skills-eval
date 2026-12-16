@@ -10,14 +10,18 @@ from types import ModuleType
 
 import pytest
 from expression import Error, Ok
-from hypothesis import given, strategies as st
+from hypothesis import example, given, strategies as st
+from pydantic import ValidationError
 
 from artagon_eval_core.domain.errors import (
     AdapterUnavailableError,
     EvalError,
     EvalResult,
+    IsolationTamperError,
     NormativeExitCode,
+    SchemaUsageError,
 )
+from artagon_eval_core.domain.pareto_policies import make_candidate_sha256
 from artagon_eval_core.plugins.contracts import QuarantinedTaskItem
 from artagon_eval_dspy.dspy_module import (
     MAX_CANDIDATE_BYTES,
@@ -255,11 +259,73 @@ def test_unfence_is_idempotent_on_its_own_output(reply: str) -> None:
 
 @pytest.mark.property
 @given(
-    body=st.text(alphabet=st.characters(exclude_characters="\x00"), max_size=300).filter(
-        lambda text: bool(text.strip())
-    )
+    body=st.text(
+        alphabet=st.characters(codec="utf-8", exclude_characters="\x00"), max_size=300
+    ).filter(lambda text: bool(text.strip()))
 )
 def test_parse_render_round_trip_for_arbitrary_body(body: str) -> None:
     text = f"---\nname: demo\ndescription: d\n---\n{body}"
     doc = _ok(parse_skill_md(text))
     assert doc.render() == text
+
+
+@pytest.mark.property
+@example(prefix="---\nname: demo\ndescription: d\n---\n", surrogate="\ud800", suffix="")
+@example(prefix="---\nname: demo\ndescription: d\n---\n", surrogate="\udfff", suffix="tail")
+@given(
+    prefix=st.text(alphabet=st.characters(codec="utf-8", exclude_characters="\x00"), max_size=80),
+    surrogate=st.characters(categories=("Cs",)),
+    suffix=st.text(alphabet=st.characters(codec="utf-8", exclude_characters="\x00"), max_size=80),
+)
+def test_parse_skill_md_rejects_lone_surrogates(prefix: str, surrogate: str, suffix: str) -> None:
+    err = _err(parse_skill_md(f"{prefix}{surrogate}{suffix}"))
+    assert isinstance(err, SchemaUsageError)
+    assert err.exit_code == NormativeExitCode.SCHEMA_USAGE
+    assert err.reason_code == "candidate_invalid_utf8"
+
+
+def test_nul_precedes_lone_surrogate_as_isolation_tamper() -> None:
+    err = _err(parse_skill_md("---\nname: demo\n---\n\x00\ud800"))
+    assert isinstance(err, IsolationTamperError)
+    assert err.exit_code == NormativeExitCode.ISOLATION_TAMPER
+    assert err.reason_code == "candidate_contains_nul"
+
+
+def test_skill_document_rejects_lone_surrogate_fields() -> None:
+    with pytest.raises(ValidationError, match="UTF-8"):
+        SkillDocument(frontmatter="name: demo", body="bad\ud800body")
+    with pytest.raises(ValidationError, match="UTF-8"):
+        SkillDocument(frontmatter="name: \ud800", body="ok")
+
+
+@pytest.mark.parametrize(
+    "frontmatter",
+    [
+        "name: demo\nbad: \x07",
+        "name: demo\ndate: 2026-02-31",
+        'name: demo\nx: !!int ""',
+        'name: demo\nx: !!bool "maybe"',
+        'name: demo\nx: !!timestamp "nope"',
+        "name: demo\nx: " + ":".join(["1"] * 400) + ".0",
+        "name: demo\nx: " + "[" * 2000 + "]" * 2000,
+    ],
+)
+def test_malformed_frontmatter_reader_or_date_errors_return_typed_error(
+    frontmatter: str,
+) -> None:
+    err = _err(parse_skill_md(f"---\n{frontmatter}\n---\nValid body.\n"))
+    assert isinstance(err, SchemaUsageError)
+    assert err.exit_code == NormativeExitCode.SCHEMA_USAGE
+    assert err.reason_code == "skill_frontmatter_incomplete"
+
+
+@pytest.mark.property
+@given(text=st.text(alphabet=st.characters(codec="utf-8"), max_size=200))
+def test_make_candidate_sha256_matches_strict_utf8_on_valid_strings(text: str) -> None:
+    assert make_candidate_sha256(text) == hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def test_make_candidate_sha256_accepts_lone_surrogate_without_raising() -> None:
+    digest = make_candidate_sha256("bad\ud800candidate")
+    assert len(digest) == 64
+    assert all(ch in "0123456789abcdef" for ch in digest)

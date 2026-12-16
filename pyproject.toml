@@ -158,6 +158,13 @@ include = [
   "packages/artagon-eval-evoskill/src",
   "packages/artagon-eval-skillspec/src",
   "packages/artagon-eval-observability/src",
+  "scripts/check_repo_rules.py",
+  "scripts/check_doc_links.py",
+  "scripts/check_ast_rules.py",
+  "scripts/check_codex_rules.py",
+  "scripts/check_diff.py",
+  "scripts/check_make_catalog.py",
+  "scripts/make_help.py",
 ]
 stubPath = "typings"
 typeCheckingMode = "strict"
@@ -198,6 +205,13 @@ files = [
   "packages/artagon-eval-evoskill/src",
   "packages/artagon-eval-skillspec/src",
   "packages/artagon-eval-observability/src",
+  "scripts/check_repo_rules.py",
+  "scripts/check_doc_links.py",
+  "scripts/check_ast_rules.py",
+  "scripts/check_codex_rules.py",
+  "scripts/check_diff.py",
+  "scripts/check_make_catalog.py",
+  "scripts/make_help.py",
 ]
 enable_error_code = [
   "ignore-without-code",

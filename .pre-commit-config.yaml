@@ -32,7 +32,7 @@ repos:
       - id: radon-complexity
         name: radon cc -n C
         entry: >-
-          bash -c 'radon_output="$(uv run --frozen radon cc -n C src packages/*/src)" || exit "$?";
+          bash -c 'radon_output="$(uv run --frozen radon cc -n C src packages/*/src scripts/check_*.py scripts/make_help.py)" || exit "$?";
           if [[ -n "$radon_output" ]]; then printf "%s\n" "$radon_output" >&2; exit 1; fi'
         language: system
         types: [python]
@@ -40,14 +40,22 @@ repos:
 
       - id: source-300-loc
         name: Source files at most 300 lines
-        entry: >-
-          uv run --frozen python -c 'from pathlib import Path;
-          files=[*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")];
-          bad=[(p,len(p.read_text(encoding="utf-8").splitlines())) for p in files if len(p.read_text(encoding="utf-8").splitlines())>300];
-          [print(f"{p}: {n} lines (limit 300)") for p,n in bad];
-          raise SystemExit(bool(bad))'
+        entry: uv run --frozen python scripts/check_repo_rules.py --check loc
         language: system
         types: [python]
+        pass_filenames: false
+
+      - id: agent-rules-check
+        name: Native agent rules, links, and policy inventory
+        entry: >-
+          bash -c 'set -euo pipefail;
+          uv run --frozen python scripts/check_repo_rules.py --check rules;
+          uv run --frozen python scripts/check_doc_links.py;
+          uv run --frozen python scripts/check_ast_rules.py;
+          uv run --frozen python scripts/check_make_catalog.py;
+          uv run --frozen python scripts/check_codex_rules.py --codex-engine'
+        language: system
+        always_run: true
         pass_filenames: false
 
       - id: import-linter
@@ -61,14 +69,14 @@ repos:
         name: ast-grep rule tests
         entry: ast-grep test --config sgconfig.yml
         language: system
-        files: ^(sgconfig\.yml|rules/|rule-tests/)
+        always_run: true
         pass_filenames: false
 
       - id: ast-grep-scan
         name: ast-grep structural scan
         entry: ast-grep scan --config sgconfig.yml
         language: system
-        types: [python]
+        always_run: true
         pass_filenames: false
 
       - id: skill-lint

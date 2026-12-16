@@ -1,0 +1,26 @@
+id: ase_rule_no_hardcoded_harness_env_keys
+snapshots:
+  "codex_home = env.get(\"CODEX_HOME\")\n":
+    labels:
+    - source: CODEX_HOME
+      style: primary
+      start: 22
+      end: 32
+  "env[\"CLAUDE_CONFIG_DIR\"] = str(cfg_dir)\n":
+    labels:
+    - source: CLAUDE_CONFIG_DIR
+      style: primary
+      start: 5
+      end: 22
+  "if env.get(\"KEYCHAIN_DISABLE\") == \"1\":\n    skip_keyring()\n":
+    labels:
+    - source: KEYCHAIN_DISABLE
+      style: primary
+      start: 12
+      end: 28
+  "token = env.get(\"COPILOT_GITHUB_TOKEN\")\n":
+    labels:
+    - source: COPILOT_GITHUB_TOKEN
+      style: primary
+      start: 17
+      end: 37

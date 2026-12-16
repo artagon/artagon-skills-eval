@@ -104,6 +104,11 @@ def _launch(desc: HotPathShimDescriptor, path: str, args: list[str], fd: int, di
             billing_guard_verified=True,
             secret_file_consumed=bool(secrets),
         )
+        # On Darwin (no fd-exec), verify path identity before publishing the primary receipt.
+        if os.execve not in os.supports_fd and not os.path.samestat(
+            os.fstat(fd), os.stat(desc.real_binary)
+        ):
+            raise OSError
         # The stdlib codec keeps `msgspec` and `tempfile` off the launch path.
         primary_receipt(desc.shim_receipt_path, encode_json_bytes(record, force_stdlib=True))
         env.update(

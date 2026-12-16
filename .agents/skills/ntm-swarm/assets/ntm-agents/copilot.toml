@@ -1,0 +1,9 @@
+# Opt-in NTM agent registration. Copilot retains native manual approval behavior unless NTM_AGENT_MODE is set.
+# Pass full dotted model IDs (e.g., --cop=1:claude-sonnet-5.5@high, --cop=1:claude-opus-5.5@high,
+# --cop=1:claude-haiku-5.5@high, --cop=1:gpt-6.1-sol@high, --cop=1:gpt-6-astra@high, --cop=1:gpt-6-luna@high,
+# --cop=1:gemini-3.8-flash@high, or --cop=1:grok-4.7@high); NTM has no [models.copilot] alias table.
+[agent]
+name = "copilot"
+alias = "cop"
+description = "GitHub Copilot CLI; manual approval mode unless --pane-env NTM_AGENT_MODE=plan|edits|auto|yolo; pass dotted model IDs (claude-sonnet-5.5 default, claude-opus-5.5, claude-haiku-5.5, gpt-6.1-sol, gpt-6-astra, gpt-6-luna, gemini-3.8-flash, grok-4.7) and optional @low|medium|high|xhigh|max"
+command = "ntm-agent-mode exec cop copilot --no-auto-update{{if .Model}} --model {{shellQuote .Model}}{{end}}{{if .ReasoningEffort}} --reasoning-effort {{shellQuote .ReasoningEffort}}{{end}}"

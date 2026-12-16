@@ -61,7 +61,7 @@ Replace `<system>` with your host platform (`aarch64-darwin`, `x86_64-darwin`, `
 
 ## OpenSpec Workflow (`spec-driven-evidence`)
 
-Behavioral, architectural, and adapter changes use OpenSpec `2.1.0` with the local [spec-driven-evidence](openspec/schemas/spec-driven-evidence/schema.yaml) schema configured in [openspec/config.yaml](openspec/config.yaml).
+Behavioral, architectural, and adapter changes use OpenSpec `2.4.0` with the local [spec-driven-evidence](openspec/schemas/spec-driven-evidence/schema.yaml) schema configured in [openspec/config.yaml](openspec/config.yaml).
 Read [openspec/project.md](openspec/project.md) and [openspec/AGENTS.md](openspec/AGENTS.md) before you edit any specification.
 
 1. Inspect active changes before you plan work:
@@ -93,46 +93,25 @@ Every pull request must uphold the contracts documented in [AGENTS.md](AGENTS.md
 
 ## Pull Request Quality Gates
 
-Run the complete local verification suite before you open or update a pull request.
+Run the complete local verification suite via the root [Makefile](Makefile) before you open or update a pull request.
 All checks must pass with zero warnings and zero skipped tests.
 
 ```bash
-# 1. Lint and formatting (McCabe C90 <= 8)
-uv run --frozen ruff check
-uv run --frozen ruff format --check
+# Single command for full pre-PR parity (lint, format, mypy, basedpyright, exit-safe radon,
+# 300-LOC, import-linter, ast-grep, native agent rules, OpenSpec, skills, Nix offline, tests):
+make gate
 
-# 2. Dual strict static type checks
-uv run --frozen mypy
-uv run --frozen basedpyright
-
-# 3. Cyclomatic complexity gate (zero Grade-C+ functions)
-uv run --frozen radon cc -n C packages/*/src
-
-# 4. Six mechanical architecture boundary contracts
-uv run --frozen lint-imports
-
-# 5. Structural ast-grep rule tests and workspace scan
-ast-grep test --config sgconfig.yml
-ast-grep scan --config sgconfig.yml
-
-# 6. Deterministic Hypothesis property suite (ci profile: 100 examples, derandomize=True)
-HYPOTHESIS_PROFILE=ci uv run --frozen pytest -m property --fail-on-skip -q
-
-# 7. Full workspace test suite with >= 85% branch coverage
-HYPOTHESIS_PROFILE=ci uv run --frozen pytest --cov --fail-on-skip -q
-
-# 8. Agent Skills lint and Nix locked-versions check
-uv run --frozen skill-lint --skills-dir skills
-uv run --frozen harness-eval-nix-check --repo-root .
-
-# 9. OpenSpec strict validation
-openspec validate --all --strict
+# Fast inner-loop targets during development:
+make check-fast          # ruff, exit-safe radon, 300-LOC, ast-grep, native rules
+make check-diff          # checks scoped to git-changed files
+make typecheck           # mypy --strict + basedpyright --strict
+make test-prop           # deterministic Hypothesis suite (ci profile, --fail-on-skip)
 ```
 
 For pre-release or deep property testing, run the `thorough` profile (`1000` examples, configured in [tests/conftest.py](tests/conftest.py)):
 
 ```bash
-HYPOTHESIS_PROFILE=thorough uv run --frozen pytest -m property --fail-on-skip -q
+make test-prop HYPOTHESIS_PROFILE=thorough
 ```
 
 ## Commit Sign-Off (DCO)

@@ -155,23 +155,33 @@ def _reduce_span(span: RawSpan, scrubber: SecretScrubberPort) -> EvalResult[Redu
 
 def _summary_fields(raw: tuple[RawSpan, ...], metrics: MetricUsage) -> tuple[DecodedUsage, bool]:
     from_spans = rollup_usage(raw)
-    if from_spans != DecodedUsage():
-        complete = from_spans.input_tokens.is_some() and from_spans.output_tokens.is_some()
-        return from_spans, complete
     totals = metrics.totals
 
     def token(name: Counter) -> Option[int]:
         value = finite_float(totals.get(name))  # a float sum can overflow to inf
         return NOTHING if value is None else Some(min(int(value), INT64_MAX))
 
-    usage = DecodedUsage(
+    from_metrics = DecodedUsage(
         input_tokens=token("input"),
         output_tokens=token("output"),
         cache_read_tokens=token("cache_read"),
         reasoning_tokens=token("reasoning"),
         cost_usd=opt(finite_float(totals.get("cost"))),
     )
-    return usage, metrics.usage_complete
+    if from_spans != DecodedUsage():
+        merged = DecodedUsage(
+            input_tokens=from_spans.input_tokens.or_else(from_metrics.input_tokens),
+            output_tokens=from_spans.output_tokens.or_else(from_metrics.output_tokens),
+            cache_read_tokens=from_spans.cache_read_tokens.or_else(from_metrics.cache_read_tokens),
+            reasoning_tokens=from_spans.reasoning_tokens.or_else(from_metrics.reasoning_tokens),
+            cost_usd=from_spans.cost_usd.or_else(from_metrics.cost_usd),
+        )
+        metrics_main = (
+            from_spans.input_tokens.is_none() and from_metrics.input_tokens.is_some()
+        ) or (from_spans.output_tokens.is_none() and from_metrics.output_tokens.is_some())
+        present = merged.input_tokens.is_some() and merged.output_tokens.is_some()
+        return merged, (present and (metrics.usage_complete if metrics_main else True))
+    return from_metrics, metrics.usage_complete
 
 
 def reduce_otel(

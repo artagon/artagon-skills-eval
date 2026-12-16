@@ -1,0 +1,18 @@
+[
+  {"query": "outline this file before I read it", "should_trigger": true},
+  {"query": "what does the src/api directory export?", "should_trigger": true},
+  {"query": "list the classes and methods in models.py with line numbers", "should_trigger": true},
+  {"query": "which files in src import the config module?", "should_trigger": true},
+  {"query": "show me the members of class SessionManager with line numbers", "should_trigger": true},
+  {"query": "give me a structural map of my changed files after this edit", "should_trigger": true},
+  {"query": "ast-grep outline the public surface of crates/cli", "should_trigger": true},
+  {"query": "a cheap table of contents of this Java file including value records", "should_trigger": true},
+  {"query": "find every eval call inside a function with ast-grep", "should_trigger": false},
+  {"query": "who calls parse_config and what is the blast radius of changing it", "should_trigger": false},
+  {"query": "go to the definition of SessionManager and list its references", "should_trigger": false},
+  {"query": "find the file whose name is like ntm swarm state", "should_trigger": false},
+  {"query": "write a rule test for the no-direct-dotenv-source rule", "should_trigger": false},
+  {"query": "install ast-grep with the Valhalla Java grammar", "should_trigger": false},
+  {"query": "search for the literal string sgconfig across the repo", "should_trigger": false},
+  {"query": "find code about retry backoff when I don't know the names", "should_trigger": false}
+]
