@@ -1,0 +1,37 @@
+## Phase 1: Foundations (Nix, Release Gate, AST Rules)
+
+- [ ] 1.1 Update `flake.nix` (`typer 0.29.2`, `skilloptPython` w/ `markdown-it-py 3.0.0`), `nix/locked-versions.json` (dual closures + Rust tool pins), `tests/packaging/test_version_bounds.py`, and add version-aware 4-graph `scripts/run_cargo_deny.py` + `tests/test_run_cargo_deny.py` with clean-export pre-B Rust spike.
+  - Proof: `nix build .#checks.<system>.offline`; `pytest tests/packaging tests/test_run_cargo_deny.py --fail-on-skip`; clean-export scratch spike passing Rust MSRV `1.89` build + `scripts/run_cargo_deny.py --mode online` across all 4 feature graphs.
+  - Status: not run
+
+- [ ] 1.2 Add 3-version-group `scripts/check_release_versions.py` + `tests/packaging/test_release_versions.py` and wire into `.github/workflows/release.yml` at the 9-Python-artifact baseline.
+  - Proof: `pytest tests/packaging/test_release_versions.py --fail-on-skip`.
+  - Status: not run
+
+- [ ] 1.3 Port the 6 upstream Python `ast-grep` rules rebased to `packages/artagon-agent-gen/src/**`, refine `py_rule_config_profile_must_be_frozen`, and add rule tests/snapshots.
+  - Proof: `make ast`.
+  - Status: not run
+
+## Phase 2: Atomic Polyglot Import & Launchers (Checkpoints B -> C)
+
+- [ ] 1.4 Freeze `02361f63` tree/blobs/exclusions in `docs/IMPORT_MANIFEST.json` & fixture `SOURCES.json`; import `packages/artagon-agent-gen/**` (zero symlinks, pure `test_spdx_license_policy.py`, 6 zero-holdout fixtures, 11 `ast-grep` fixes, 8 security hardenings `A01`–`A06`/`SOL-9`/`A10`/`A13`–`A15`, prebuilt-only `rust_e2e`) and `rust/agent-gen-hooks-rs/**`; create root `conftest.py` and `tests/integration/test_hook_policy_schema_parity.py`; wire `pyproject.toml`, `uv.lock`, `flake.nix` (`python.withPackages`, `agentGenHooksRsPkg`), ADR-0006 allowlists, 10-Python release inventory, `check_diff.py`, and `ci.yml`.
+  - Proof: Full Checkpoint C command suite (`uv lock --check`, `cargo fmt/clippy/test`, 4-graph offline `run_cargo_deny.py`, locked `client-http`/`otlp` feature tests, `AGENT_GEN_HOOKS_NO_BUILD=1 pytest -m rust_e2e --fail-on-skip`, member/workspace/typing/sdist/Nix tests, `make check REQUIRE_CODEX=1`, `nix build` for `agent-gen`, `agent-gen-hooks`, and `checks.<system>.offline`).
+  - Status: not run
+
+- [ ] 1.5 Add Python 3.9-parseable workspace & sdist launchers (`scripts/agent-gen.py`, `packages/artagon-agent-gen/scripts/agent-gen.py`), update `tests/integration/test_external_repo_targeting.py`, ADR-0006 allowlists, and `docs/IMPORT_MANIFEST.json`.
+  - Proof: Direct, Python 3.9 re-exec/exit `2`, and `python3 -I` shadow/metered-scrub probes on workspace and unpacked sdist; `nix build .#checks.<system>.offline`.
+  - Status: not run
+
+## Phase 3: CI, Polyglot Release, Parity & Promotion (Checkpoint D)
+
+- [ ] 1.6 Add `scripts/check_branch_coverage.py` (`>= 85%` pure branch ratio), update `.github/workflows/ci.yml` (`agent-gen-only`, `agent-gen-darwin-fs`, `agent-gen-hooks-rs`, Linux+macOS `nix-offline`, `bandit`, `typing`, py3.9), atomically add Rust release tarballs + unified `SHA256SUMS` + polyglot consumer matrix to `.github/workflows/release.yml` & `check_release_versions.py`, and update `Makefile`, `make/targets.yaml`, `.pre-commit-config.yaml`, `tests/test_makefile.py`.
+  - Proof: Fresh-JSON pure `>= 85%` branch ratio; `make gate REQUIRE_CODEX=1`; Rust feature tests + online `run_cargo_deny.py` + prebuilt-only `rust_e2e`.
+  - Status: not run
+
+- [ ] 1.7 Add `tests/integration/test_harness_registry_parity.py`, `tests/integration/test_skill_verdict_parity.py`, `tests/test_root_marketplace_manifests.py`, and admit the two parity tests into `flake.nix` `workspaceTestEnv`.
+  - Proof: `pytest tests/integration tests/test_root_marketplace_manifests.py --fail-on-skip`; `nix build .#checks.<system>.offline`.
+  - Status: not run
+
+- [ ] 1.8 Update root docs (`README.md`, `ABOUT.md`, `CONTRIBUTING.md`, `AGENTS.md`), promote `agent-gen-cli` and `hook-policy-rust-runtime` specs into `openspec/specs/`, import and semantically reconcile `openspec/changes/rust-agent-gen-v3/**` (`0/32` unchecked), seal final `docs/IMPORT_MANIFEST.json`, and complete change evidence/review/verification artifacts.
+  - Proof: `openspec validate --all --strict --json` (zero errors, zero warnings, zero `"Archive would refuse"`); sealed `IMPORT_MANIFEST.json` verification; `make gate REQUIRE_CODEX=1`; `nix build .#checks.<system>.offline`.
+  - Status: not run
