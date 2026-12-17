@@ -387,14 +387,15 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
     assert isinstance(flood_res, Error)
     assert flood_res.error.exit_code is ExitCode.POLICY
 
-    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8 / D2-08 / D3-02).
-    # Child holds an exclusive flock on `lock_file` until killed; worker synchronizes child readiness AND
-    # writes `leader_done` BEFORE exiting via `os._exit(0)`, leaving ample headroom before the 3.0s timeout.
+    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8 / D2-08 / D3-02 / D4-05).
+    # Child holds an exclusive flock on `lock_file`, signals ready, then polls `os.getppid()` to
+    # record `reparented_file` ONLY after the leader has actually exited and been reparented!
     lock_file = tmp_path / "timeout_child.lock"
     pid_file = tmp_path / "child.pid"
-    leader_done = tmp_path / "leader.done"
+    reparented_file = tmp_path / "child.reparented"
     child_code = (
         "import fcntl, os, sys, time\n"
+        "orig_ppid = os.getppid()\n"
         "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)\n"
         "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
         "tmp = sys.argv[2] + '.tmp'\n"
@@ -402,17 +403,21 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
         "    fh.write(str(os.getpid()))\n"
         "    fh.flush()\n"
         "os.replace(tmp, sys.argv[2])\n"
+        "while os.getppid() == orig_ppid:\n"
+        "    time.sleep(0.01)\n"
+        "open(sys.argv[3], 'w', encoding='utf-8').write(f'{orig_ppid}->{os.getppid()}')\n"
         "time.sleep(60)\n"
     )
     pgroup_dsl = proj / "spawn_child.py"
     pgroup_dsl.write_text(
         "import os, subprocess, sys, time\n"
         "def build_bundle():\n"
-        f"    subprocess.Popen([sys.executable, '-c', {child_code!r}, {str(lock_file)!r}, {str(pid_file)!r}])\n"
+        f"    subprocess.Popen([sys.executable, '-c', {child_code!r}, {str(lock_file)!r}, {str(pid_file)!r}, {str(reparented_file)!r}])\n"
         "    deadline = time.monotonic() + 2.0\n"
         f"    while not os.path.exists({str(pid_file)!r}) and time.monotonic() < deadline:\n"
         "        time.sleep(0.01)\n"
-        f"    open({str(leader_done)!r}, 'w', encoding='utf-8').write('exited')\n"
+        f"    if not os.path.exists({str(pid_file)!r}):\n"
+        "        raise RuntimeError('child failed to signal readiness')\n"
         "    os._exit(0)\n",
         encoding="utf-8",
     )
@@ -429,7 +434,9 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
     assert pg_res.error.exit_code is ExitCode.POLICY
     assert "timeout" in str(pg_res.error).lower()
     assert pid_file.is_file(), "worker must have synchronized child readiness before exiting"
-    assert leader_done.is_file(), "leader must have reached os._exit(0) well before worker timeout"
+    assert reparented_file.is_file(), (
+        "child must have observed leader exit/reparenting before timeout"
+    )
     _wait_descendant_lock_released(
         lock_file,
         int(pid_file.read_text(encoding="utf-8").strip()),

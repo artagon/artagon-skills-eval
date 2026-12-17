@@ -488,7 +488,7 @@ jobs:
                       st = subprocess.run(
                           [agent_gen, "hooks", "status", "--format", "json"],
                           cwd=project, env=env, text=True, capture_output=True, check=False,
-                          timeout=max(1.0, remaining),
+                          timeout=remaining,
                       )
                       if st.returncode == 0:
                           break
@@ -496,7 +496,9 @@ jobs:
                       if server.poll() is not None:
                           err_txt = server.stderr.read().decode(errors="replace") if server.stderr else ""
                           raise SystemExit(f"server exited early (rc={server.returncode}): {err_txt}")
-                      time.sleep(0.05)
+                      sleep_for = min(0.05, max(0.0, deadline - time.monotonic()))
+                      if sleep_for > 0:
+                          time.sleep(sleep_for)
                   # Mutate PATH with a decoy binary exiting 99 and verify exact allow (0) & block (2).
                   hijack_dir = root / "hijack"
                   hijack_dir.mkdir(mode=0o700)

@@ -171,8 +171,9 @@ def project_hooks(
         wire_event = require_hook_event_wire_name(source_rule.event, target)
         if not warned_relative_path_glob and _has_cwd_anchored_relative_glob(source_rule):
             warnings.append(
-                "Relative path_globs without a leading '**/' depend on payload cwd; "
-                "prefer absolute or '**/' patterns for '--add-dir' and parent-directory stability"
+                "Relative path_globs without a leading '**/' depend on payload cwd: they can "
+                "miss protected files after cd into an '--add-dir' directory and can over-block "
+                "when a parent directory shares the first segment name; prefer absolute or '**/' patterns"
             )
             warned_relative_path_glob = True
         rule, route = _route_if_policy(

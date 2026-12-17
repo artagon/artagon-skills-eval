@@ -167,48 +167,54 @@ impl Server {
         rustix::fs::fcntl_setfl(&stderr, orig_flags | rustix::fs::OFlags::NONBLOCK)
             .map_err(|e| format!("fcntl_setfl(NONBLOCK) failed: {e}"))?;
         let mut line = Vec::new();
-        let mut buf = [0u8; 256];
+        let mut buf = [0u8; 1];
+        const MAX_LINE_BYTES: usize = 8192;
         let deadline = Instant::now() + timeout;
         let outcome = 'poll: loop {
+            if Instant::now() >= deadline {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+                break 'poll Err(format!(
+                    "timed out after {timeout:?} waiting for listening address"
+                ));
+            }
             match stderr.read(&mut buf) {
                 Ok(0) => {
                     break 'poll Err(
                         "hook server exited before emitting listening address".to_owned()
                     );
                 }
-                Ok(n) => {
-                    for &byte in &buf[..n] {
-                        if byte == b'\n' {
-                            let text = match String::from_utf8(std::mem::take(&mut line)) {
-                                Ok(t) => t,
-                                Err(e) => break 'poll Err(format!("non-utf8 stderr: {e}")),
-                            };
-                            if text.contains("SENTINEL_9f3c") {
-                                break 'poll Err("secret sentinel leaked on stderr".to_owned());
-                            }
-                            if let Some(addr_str) =
-                                text.trim().strip_prefix("agent-gen-hooks listening on ")
-                            {
-                                break 'poll addr_str
-                                    .parse::<SocketAddr>()
-                                    .map_err(|e| format!("invalid bound addr: {e}"));
-                            }
-                        } else {
-                            line.push(byte);
+                Ok(_) => {
+                    if buf[0] == b'\n' {
+                        let text = match String::from_utf8(std::mem::take(&mut line)) {
+                            Ok(t) => t,
+                            Err(e) => break 'poll Err(format!("non-utf8 stderr: {e}")),
+                        };
+                        if text.contains("SENTINEL_9f3c") {
+                            break 'poll Err("secret sentinel leaked on stderr".to_owned());
                         }
+                        if let Some(addr_str) =
+                            text.trim().strip_prefix("agent-gen-hooks listening on ")
+                        {
+                            break 'poll addr_str
+                                .parse::<SocketAddr>()
+                                .map_err(|e| format!("invalid bound addr: {e}"));
+                        }
+                    } else {
+                        if line.len() >= MAX_LINE_BYTES {
+                            let _ = self.0.kill();
+                            let _ = self.0.wait();
+                            break 'poll Err(
+                                "stderr line exceeded 8192 byte cap before newline".to_owned()
+                            );
+                        }
+                        line.push(buf[0]);
                     }
                 }
                 Err(err) if err.kind() == ErrorKind::WouldBlock => {
                     if let Ok(Some(status)) = self.0.try_wait() {
                         break 'poll Err(format!(
                             "hook server exited early with {status} before emitting listening address"
-                        ));
-                    }
-                    if Instant::now() >= deadline {
-                        let _ = self.0.kill();
-                        let _ = self.0.wait();
-                        break 'poll Err(format!(
-                            "timed out after {timeout:?} waiting for listening address"
                         ));
                     }
                     std::thread::sleep(Duration::from_millis(10));
@@ -1321,4 +1327,50 @@ fn read_bound_addr_times_out_and_reaps_silent_live_child() {
             let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
         }
     }
+
+    // 3. Continuously writing stderr child still hits the top-of-loop deadline and is reaped (SOL-16 / D4-02).
+    let mut noisy_cmd = Command::new("/bin/sh");
+    noisy_cmd.args(["-c", "while true; do printf 'noise\\n' >&2; done"]);
+    let mut noisy = Server::spawn(&mut noisy_cmd);
+    let noisy_started = Instant::now();
+    let noisy_err = noisy
+        .try_read_bound_addr(Duration::from_millis(120))
+        .unwrap_err();
+    assert!(
+        noisy_err.contains("timed out"),
+        "expected timeout on continuously writing child, got: {noisy_err}"
+    );
+    assert!(
+        noisy_started.elapsed() < Duration::from_secs(3),
+        "busy stderr writer bypassed deadline: {:?}",
+        noisy_started.elapsed()
+    );
+    assert!(
+        noisy.0.try_wait().unwrap().is_some(),
+        "noisy child must be killed and reaped"
+    );
+
+    // 4. Single-write address + trailing SENTINEL preserves trailing bytes for subsequent stderr check (SOL-17 / D4-01).
+    let mut combined_cmd = Command::new("/bin/sh");
+    combined_cmd.args([
+        "-c",
+        "printf 'agent-gen-hooks listening on 127.0.0.1:12345\\nleaked SENTINEL_9f3c\\n' >&2",
+    ]);
+    let mut combined = Server::spawn(&mut combined_cmd);
+    let parsed = combined
+        .try_read_bound_addr(Duration::from_secs(2))
+        .unwrap();
+    assert_eq!(parsed.port(), 12345);
+    let mut rest = String::new();
+    combined
+        .0
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut rest)
+        .unwrap();
+    assert!(
+        rest.contains("SENTINEL_9f3c"),
+        "trailing bytes after listening line must remain intact for stop() check, got: {rest:?}"
+    );
 }

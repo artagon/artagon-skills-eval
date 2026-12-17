@@ -188,12 +188,31 @@ def _legacy_id(
     *,
     strict_aliases: bool = False,
 ) -> str | None:
-    normalized = " ".join(label.split()).casefold()
     if strict_aliases:
-        spdx = _STRICT_LEGACY_MAP.get(normalized)
+        spdx = _STRICT_LEGACY_MAP.get(label.strip().lower())
         return spdx if spdx is not None and spdx in admitted else None
+    normalized = " ".join(label.split()).casefold()
     aliases = {name.casefold(): spdx for name, spdx in _LEGACY_NAMES if spdx in admitted}
     return {spdx.casefold(): spdx for spdx in admitted}.get(normalized, aliases.get(normalized))
+
+
+def _resolve_legacy_strict(
+    stripped: str,
+    is_explicit_short: bool,
+    license_classifiers: tuple[str, ...],
+    admitted: frozenset[str],
+) -> int | None:
+    if is_explicit_short:
+        if _legacy_id(stripped, admitted, strict_aliases=True) is not None or (
+            _admitted_expression(stripped, admitted)
+        ):
+            return 2
+        return None
+    if license_classifiers and all(
+        _STRICT_CLASSIFIER_MAP.get(label.strip()) in admitted for label in license_classifiers
+    ):
+        return 3
+    return None
 
 
 def _resolve_legacy(
@@ -214,19 +233,13 @@ def _resolve_legacy(
         and "\r" not in stripped
         and len(stripped) <= 64
     )
-    if _legacy_id(license_text, admitted, strict_aliases=strict_mode) is not None or (
+    if strict_mode:
+        return _resolve_legacy_strict(stripped, is_explicit_short, license_classifiers, admitted)
+    if _legacy_id(license_text, admitted) is not None or (
         stripped and _admitted_expression(stripped, admitted)
     ):
         return 2
-    # Reject explicit short unadmitted legacy License IDs (e.g. MPL-2.0, CC0-1.0) BEFORE
-    # falling back to OSI classifiers so conflicting metadata never slips through (D2-11).
     if is_explicit_short:
-        return None
-    if strict_mode:
-        if license_classifiers and all(
-            _STRICT_CLASSIFIER_MAP.get(label.strip()) in admitted for label in license_classifiers
-        ):
-            return 3
         return None
     if license_classifiers and all(
         label.startswith(_OSI_PREFIX) and _legacy_id(label.removeprefix(_OSI_PREFIX), admitted)
@@ -518,6 +531,12 @@ def test_strict_agent_gen_spdx_rejects_non_member_licenses_across_all_metadata_c
         ("", "", ("License :: OSI Approved :: MIT License",), True),
         ("", "UNKNOWN", ("License :: OSI Approved :: MIT License",), True),
         ("", "MIT", (), True),
+        # SOL-18 / D4-03: internal multi-space and multiline legacy headers without classifiers reject in BOTH evaluators.
+        ("", "Apache   License 2.0", (), False),
+        ("", "MIT  License", (), False),
+        ("", "The\nUnlicense", (), False),
+        ("", "Apache License\n2.0", (), False),
+        ("", "Apache License\n2.0", ("License :: OSI Approved :: Apache Software License",), True),
     )
     for expr, legacy, classifiers, expected_ok in matrix:
         installed_ok = (

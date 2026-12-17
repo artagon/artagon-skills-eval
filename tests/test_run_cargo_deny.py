@@ -232,14 +232,21 @@ def test_online_cargo_deny_freshness_strict_cargo_home_and_text_output(
     )
     custom_cfg = mod.CargoDenyRunConfig(manifest, custom_policy, "online")
     assert mod.run_cargo_deny(custom_cfg, runner=ok_runner).ok is False
-    # Wrong-case sibling `/team/db` MUST NOT satisfy `/Team/DB` (D3-08).
-    wrong_case_git = custom_db_root / "wrong-case" / ".git"
-    wrong_case_git.mkdir(parents=True)
-    (wrong_case_git / "config").write_text(
-        '[remote "origin"]\n\turl = https://example.invalid/team/db\n', encoding="utf-8"
-    )
-    (wrong_case_git / "FETCH_HEAD").write_text("wrong-case\n", encoding="utf-8")
-    assert mod.run_cargo_deny(custom_cfg, runner=ok_runner).ok is False
+    # Wrong-case sibling `/team/db`, uppercase `.GIT`, query `?db=other`, and malformed bracketed host MUST NOT match or crash (D3-08 / D4-04 / D4-06).
+    for dir_name, url in (
+        ("wrong-case", "https://example.invalid/team/db"),
+        ("upper-git", "https://example.invalid/Team/DB.GIT"),
+        ("with-query", "https://example.invalid/Team/DB?db=other"),
+        ("malformed-url", "https://[bad-host/Team/DB"),
+    ):
+        bad_git = custom_db_root / dir_name / ".git"
+        bad_git.mkdir(parents=True)
+        (bad_git / "config").write_text(f'[remote "origin"]\n\turl = {url}\n', encoding="utf-8")
+        (bad_git / "FETCH_HEAD").write_text("bad\n", encoding="utf-8")
+    bad_res = mod.run_cargo_deny(custom_cfg, runner=ok_runner)
+    assert bad_res.ok is False
+    bad_json = json.loads(mod._format_receipt(bad_res, as_json=True))
+    assert bad_json["ok"] is False
     # Exact-case origin succeeds!
     custom_git = custom_db_root / "org-db" / ".git"
     custom_git.mkdir(parents=True)
@@ -250,7 +257,26 @@ def test_online_cargo_deny_freshness_strict_cargo_home_and_text_output(
     custom_ok = mod.run_cargo_deny(custom_cfg, runner=ok_runner)
     assert custom_ok.ok is True
     assert custom_ok.advisory_db_freshness_utc is not None
-    # Ambiguous duplicate clone for the SAME origin fails closed so a fresher clone never masks an older cache (SOL-6).
+    # Unset CARGO_HOME still expands explicit `$CARGO_HOME/advisory-dbs` to `$HOME/.cargo/advisory-dbs` (SOL-6).
+    monkeypatch.delenv("CARGO_HOME", raising=False)
+    unset_policy = tmp_path / "unset-cargo-home.toml"
+    unset_policy.write_text(
+        '[advisories]\ndb-path = "$CARGO_HOME/advisory-dbs"\n', encoding="utf-8"
+    )
+    home_rustsec = fake_home / ".cargo" / "advisory-dbs" / "rustsec-default" / ".git"
+    home_rustsec.mkdir(parents=True)
+    (home_rustsec / "config").write_text(
+        '[remote "origin"]\n\turl = https://github.com/RustSec/advisory-db\n', encoding="utf-8"
+    )
+    (home_rustsec / "FETCH_HEAD").write_text("home-fresh\n", encoding="utf-8")
+    assert (
+        mod.run_cargo_deny(
+            mod.CargoDenyRunConfig(manifest, unset_policy, "online"), runner=ok_runner
+        ).ok
+        is True
+    )
+    # Restore CARGO_HOME and verify duplicate clone for the SAME origin fails closed (SOL-6).
+    monkeypatch.setenv("CARGO_HOME", str(empty_cargo_home))
     dup_git = custom_db_root / "org-db-dup" / ".git"
     dup_git.mkdir(parents=True)
     (dup_git / "config").write_text(
