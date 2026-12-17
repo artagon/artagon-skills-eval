@@ -261,43 +261,41 @@ targets:
 
   codex-rules-check:
     group: rules-ast
-    summary: Validate `.codex/rules/*.rules` Starlark syntax/AST and run live `codex execpolicy check`.
+    summary: Validate workspace rules and `.codex/rules/*.rules` via `agent-gen rules check` and live `codex execpolicy check`.
     mutates: none
-    when_to_use: After editing `.codex/rules/*.rules` or verifying Codex command-execution guardrails.
-    do_not_use_when: Checking Claude/Antigravity Markdown rules or ast-grep inventories; use `make rules-check`.
+    when_to_use: After editing `authoring/rules/` or `.codex/rules/*.rules` or verifying Codex command-execution guardrails.
+    do_not_use_when: Checking doc links, ast-grep inventories, or Make catalogs; use `make rules-check`.
     variables:
       - name: REQUIRE_CODEX
         default: "0"
         description: Set `REQUIRE_CODEX=1` to fail closed if the `codex` binary is absent on PATH.
     steps:
-      - Run `scripts/check_codex_rules.py --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
-      - Stage validated bytes into a private temp directory before invoking `codex execpolicy check`.
+      - Run `agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
+      - Stage validated `.rules` bytes into a private `0700` temp directory (`0600` files) before invoking `codex execpolicy check`.
     exit_codes:
-      - "0: Static AST checks pass and live engine passed (or skipped when `REQUIRE_CODEX=0`)."
-      - "2: Static policy error, live engine rejection/timeout, or missing `codex` with `REQUIRE_CODEX=1`."
+      - "0: Workspace rule inventory matches with zero drift and live engine passed (or skipped when `REQUIRE_CODEX=0`)."
+      - "2: Policy/drift error, live engine rejection/timeout, or missing `codex` with `REQUIRE_CODEX=1`."
     examples:
       - make codex-rules-check
       - make codex-rules-check REQUIRE_CODEX=1
 
   rules-check:
     group: rules-ast
-    summary: Validate Claude/Agy/Codex native rules, doc links, ast-grep inventory, Codex policies, and Make catalog parity.
+    summary: Validate Claude/Agy/Codex native rules via `agent-gen rules check`, doc links, ast-grep inventory, and Make catalog parity.
     mutates: none
-    when_to_use: After editing `.agents/rules/`, `.claude/rules/`, `.codex/rules/`, `AGENTS.md`, `docs/`, `rules/`, `Makefile`, or `make/targets.yaml`.
+    when_to_use: After editing `authoring/rules/`, `.agents/rules/`, `.claude/rules/`, `.codex/rules/`, `AGENTS.md`, `docs/`, `rules/`, `Makefile`, or `make/targets.yaml`.
     do_not_use_when: Running only Python code linting on a single module; use `make check-diff`.
     variables:
       - name: REQUIRE_CODEX
         default: "0"
         description: Set `REQUIRE_CODEX=1` to require the live `codex` binary during policy validation.
     steps:
-      - Run `scripts/check_repo_rules.py --check rules`.
       - Run `scripts/check_doc_links.py`.
       - Run `scripts/check_ast_rules.py`.
       - Run `scripts/check_make_catalog.py`.
-      - Run `scripts/check_codex_rules.py --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
-      - Shadow-run `agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
+      - Run `agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
     exit_codes:
-      - "0: All five native-rule, link, AST, catalog, and Codex validators report zero issues."
+      - "0: All native-rule, link, AST, catalog, and Codex policy checks report zero issues."
       - "2: Any validator failed (first failing step aborts immediately)."
     examples:
       - make rules-check

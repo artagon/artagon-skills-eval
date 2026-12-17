@@ -1,4 +1,4 @@
-"""Pinned repository workspace-rule invariants and old-vs-new negative parity matrix."""
+"""Pinned repository workspace-rule invariants, negative matrix, and legacy retirement proofs."""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ from artagon_agent_gen.shell.templates.workspace_rules import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_PATH = REPO_ROOT / "authoring" / "rules" / "bundle.yaml"
 POLICY_PATH = REPO_ROOT / "authoring" / "rules" / "policy.yaml"
-OLD_REPO_RULES_SCRIPT = REPO_ROOT / "scripts" / "check_repo_rules.py"
-OLD_CODEX_RULES_SCRIPT = REPO_ROOT / "scripts" / "check_codex_rules.py"
+REPO_LOC_SCRIPT = REPO_ROOT / "scripts" / "check_repo_rules.py"
+RETIRED_CODEX_SCRIPT = REPO_ROOT / "scripts" / "check_codex_rules.py"
 
 EXPECTED_RULE_SLUGS = (
     "ase_rule_domain_contracts_and_shims",
@@ -63,30 +63,6 @@ def _copy_repo_rules_workspace(tmp_path: Path) -> Path:
     return ws
 
 
-def _run_old_repo_rules(ws: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(OLD_REPO_RULES_SCRIPT), "--root", str(ws), "--check", "rules"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-def _run_old_codex_rules(
-    ws: Path,
-    *,
-    extra_args: tuple[str, ...] = (),
-    env: dict[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(OLD_CODEX_RULES_SCRIPT), "--root", str(ws), *extra_args],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-
-
 def _make_fake_codex(tmp_path: Path, body: str) -> str:
     script = tmp_path / "fake-codex"
     _ = script.write_text(f"#!{sys.executable}\n{body}\n", encoding="utf-8")
@@ -94,7 +70,7 @@ def _make_fake_codex(tmp_path: Path, body: str) -> str:
     return str(script)
 
 
-def test_pinned_repo_policy_invariants_and_zero_drift() -> None:
+def test_pinned_repo_policy_invariants_zero_drift_and_scoped_retirement() -> None:
     policy = load_workspace_rule_policy(POLICY_PATH)
     assert policy.generic_prefixes == ("py_rule_", "sh_rule_")
     assert policy.project_prefixes == ("ase_rule_",)
@@ -118,6 +94,25 @@ def test_pinned_repo_policy_invariants_and_zero_drift() -> None:
     assert len(outcome.rendered) == 18
     assert (REPO_ROOT / "AGENTS.md").read_bytes() == agents_before
 
+    # Task 2.7 scoped retirement: check_codex_rules.py deleted, --check rules retired, --check loc retained.
+    assert not RETIRED_CODEX_SCRIPT.exists()
+    loc_proc = subprocess.run(
+        [sys.executable, str(REPO_LOC_SCRIPT), "--check", "loc"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert loc_proc.returncode == 0, loc_proc.stderr
+    retired_proc = subprocess.run(
+        [sys.executable, str(REPO_LOC_SCRIPT), "--check", "rules"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert retired_proc.returncode == 2
+
 
 @pytest.mark.parametrize(
     "mutation",
@@ -131,7 +126,7 @@ def test_pinned_repo_policy_invariants_and_zero_drift() -> None:
         "malformed_frontmatter",
     ],
 )
-def test_negative_parity_matrix_disk_drift_old_vs_new(tmp_path: Path, mutation: str) -> None:
+def test_negative_matrix_disk_drift_and_confinement(tmp_path: Path, mutation: str) -> None:
     ws = _copy_repo_rules_workspace(tmp_path)
     if mutation == "missing_file":
         (ws / ".claude" / "rules" / "sh_rule_conventions.md").unlink()
@@ -154,9 +149,6 @@ def test_negative_parity_matrix_disk_drift_old_vs_new(tmp_path: Path, mutation: 
             "---\ntrigger: [broken\n", encoding="utf-8"
         )
 
-    old_proc = _run_old_codex_rules(ws) if mutation == "symlink_codex" else _run_old_repo_rules(ws)
-    assert old_proc.returncode != 0, f"legacy check unexpectedly passed for {mutation}"
-
     new_out = check_workspace_rules(
         ws / "authoring" / "rules" / "bundle.yaml",
         ws,
@@ -165,18 +157,10 @@ def test_negative_parity_matrix_disk_drift_old_vs_new(tmp_path: Path, mutation: 
     assert new_out.exit_code is ExitCode.DRIFT
 
 
-def test_negative_parity_bad_prefix_scope_and_generic_token_leak(tmp_path: Path) -> None:
-    # 1. Generic rule leaking project token -> rejected by BOTH old and new!
+def test_negative_matrix_bad_prefix_scope_and_generic_token_leak(tmp_path: Path) -> None:
     ws = _copy_repo_rules_workspace(tmp_path / "leak")
     body = ws / "authoring" / "rules" / "bodies" / "sh_rule_conventions.md"
     _ = body.write_text(body.read_text("utf-8") + "\nMentions HarnessProfile.\n", encoding="utf-8")
-    for target in (
-        ws / ".claude" / "rules" / "sh_rule_conventions.md",
-        ws / ".agents" / "rules" / "sh_rule_conventions.md",
-    ):
-        _ = target.write_text(target.read_text("utf-8") + "\nMentions HarnessProfile.\n", "utf-8")
-
-    assert _run_old_repo_rules(ws).returncode != 0
     with pytest.raises(DomainError) as leak_exc:
         _ = check_workspace_rules(
             ws / "authoring" / "rules" / "bundle.yaml",
@@ -185,7 +169,6 @@ def test_negative_parity_bad_prefix_scope_and_generic_token_leak(tmp_path: Path)
         )
     assert leak_exc.value.exit_code is ExitCode.POLICY
 
-    # 2. Bad prefix / scope mismatch -> rejected by BOTH old and new!
     ws2 = _copy_repo_rules_workspace(tmp_path / "prefix")
     bundle_file = ws2 / "authoring" / "rules" / "bundle.yaml"
     _ = bundle_file.write_text(
@@ -203,13 +186,6 @@ def test_negative_parity_bad_prefix_scope_and_generic_token_leak(tmp_path: Path)
         )
     assert scope_exc.value.exit_code is ExitCode.POLICY
 
-    # Unprefixed native file on disk -> rejected by BOTH old and new!
-    for d in (".claude/rules", ".agents/rules"):
-        _ = (ws2 / d / "bad_unprefixed.md").write_text(
-            "---\ntrigger: manual\ndescription: x\n---\n\n# Body\n", encoding="utf-8"
-        )
-    assert _run_old_repo_rules(ws2).returncode != 0
-
 
 def test_anti_self_weakening_bundle_with_regenerated_outputs_still_fails_policy(
     tmp_path: Path,
@@ -219,7 +195,6 @@ def test_anti_self_weakening_bundle_with_regenerated_outputs_still_fails_policy(
     policy_file = ws / "authoring" / "rules" / "policy.yaml"
     agents_before = (ws / "AGENTS.md").read_bytes()
 
-    # Weakening 1: strip project_tokens from bundle.yaml, regenerate without policy, then check WITH policy.
     weakened_text = bundle_file.read_text("utf-8").replace('  - "HarnessProfile"\n', "")
     _ = bundle_file.write_text(weakened_text, encoding="utf-8")
     _ = compile_workspace_rules(bundle_file, ws, policy_path=None)
@@ -228,7 +203,6 @@ def test_anti_self_weakening_bundle_with_regenerated_outputs_still_fails_policy(
     assert tok_exc.value.exit_code is ExitCode.POLICY
     assert tok_exc.value.reason_code is ReasonCode.POLICY_VIOLATION
 
-    # Weakening 2: drop a Codex forbidden rule and regenerate matching outputs -> MUST fail policy (exit 3).
     ws2 = _copy_repo_rules_workspace(tmp_path / "codex-weak")
     b2 = ws2 / "authoring" / "rules" / "bundle.yaml"
     p2 = ws2 / "authoring" / "rules" / "policy.yaml"
@@ -243,14 +217,13 @@ def test_anti_self_weakening_bundle_with_regenerated_outputs_still_fails_policy(
     assert (ws / "AGENTS.md").read_bytes() == agents_before
 
 
-def test_negative_parity_codex_engine_short_circuit_absence_timeout_and_mismatch(
+def test_negative_matrix_codex_engine_short_circuit_absence_timeout_and_mismatch(
     tmp_path: Path,
 ) -> None:
     ws = _copy_repo_rules_workspace(tmp_path / "ws")
     bundle_file = ws / "authoring" / "rules" / "bundle.yaml"
     policy_file = ws / "authoring" / "rules" / "policy.yaml"
 
-    # 1. Static failure short-circuits engine in BOTH old and new.
     _ = (ws / ".codex" / "rules" / "py_rule_uv_packaging.rules").write_text(
         "not_a_prefix_rule(1)\n", encoding="utf-8"
     )
@@ -263,13 +236,6 @@ def test_negative_parity_codex_engine_short_circuit_absence_timeout_and_mismatch
         encoding="utf-8",
     )
     os.chmod(fake_codex, 0o700)
-    old_short = _run_old_codex_rules(
-        ws,
-        extra_args=("--codex-engine", "--require-codex"),
-        env={"PATH": str(fake_dir)},
-    )
-    assert old_short.returncode != 0
-    assert not marker.exists()
 
     new_short = check_workspace_rules(
         bundle_file,
@@ -283,19 +249,8 @@ def test_negative_parity_codex_engine_short_circuit_absence_timeout_and_mismatch
     assert new_short.codex_engine.status == "skipped_static_failed"
     assert not marker.exists()
 
-    # 2. Optional vs required missing engine parity on clean workspace.
     ws_clean = _copy_repo_rules_workspace(tmp_path / "clean")
     empty_env = {"PATH": ""}
-    assert (
-        _run_old_codex_rules(ws_clean, extra_args=("--codex-engine",), env=empty_env).returncode
-        == 0
-    )
-    assert (
-        _run_old_codex_rules(
-            ws_clean, extra_args=("--codex-engine", "--require-codex"), env=empty_env
-        ).returncode
-        != 0
-    )
     opt_new = check_workspace_rules(
         ws_clean / "authoring" / "rules" / "bundle.yaml",
         ws_clean,
@@ -317,7 +272,6 @@ def test_negative_parity_codex_engine_short_circuit_absence_timeout_and_mismatch
         )
     assert req_exc.value.exit_code is ExitCode.IO_CONFIG
 
-    # 3. Engine timeout + positive/negative overlapping-prefix decision mismatches on real repo bundles.
     bundle, _ = load_workspace_rule_bundle(BUNDLE_PATH)
     snapshots = tuple(
         (f"{p.slug}.rules", render_codex_execpolicy(p).encode("utf-8"))
@@ -337,7 +291,6 @@ def test_negative_parity_codex_engine_short_circuit_absence_timeout_and_mismatch
         )
     assert to_exc.value.exit_code is ExitCode.IO_CONFIG
 
-    # Overlapping-prefix decision mismatch (returns prompt instead of forbidden on git push --force).
     wrong_dir = tmp_path / "wrong"
     wrong_dir.mkdir()
     wrong_bin = _make_fake_codex(

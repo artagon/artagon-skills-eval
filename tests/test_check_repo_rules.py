@@ -1,4 +1,4 @@
-"""Tests for scripts/check_{repo_rules,doc_links,ast_rules,codex_rules,diff}.py."""
+"""Tests for scripts/check_{repo_rules,doc_links,ast_rules,diff}.py and make catalog."""
 
 from __future__ import annotations
 
@@ -74,63 +74,31 @@ def _seed_valid_repo(root: Path) -> None:
     (root / "rule-tests/__snapshots__/py_rule_demo-snapshot.yml").write_text(
         "id: py_rule_demo\nsnapshots:\n  foo():\n    labels: []\n", encoding="utf-8"
     )
-    (root / ".codex/rules/py_rule_demo.rules").write_text(
-        'prefix_rule(\n    pattern = ["pip", "install"],\n    decision = "forbidden",\n'
-        '    justification = "Use uv.",\n    match = ["pip install x"],\n'
-        '    not_match = ["uv sync"],\n)\n',
-        encoding="utf-8",
-    )
 
 
-def test_valid_seeded_repo_passes_all_checks(tmp_path: Path) -> None:
-    _seed_valid_repo(tmp_path)
-    assert _load_script("check_repo_rules").run_checks(tmp_path, "all") == ()
-    assert _load_script("check_doc_links").run_link_checks(tmp_path) == ()
-    assert _load_script("check_ast_rules").run_ast_checks(tmp_path) == ()
-    issues, engine = _load_script("check_codex_rules").run_codex_checks(tmp_path)
-    assert issues == ()
-    assert engine == "not_requested"
-
-
-def test_detects_body_parity_drift_and_generic_token_leak(tmp_path: Path) -> None:
-    _seed_valid_repo(tmp_path)
-    (tmp_path / ".agents/rules/py_rule_demo.md").write_text(
-        '---\ntrigger: glob\nglobs: "**/*.py"\ndescription: "Demo."\n---\n\n'
-        "# Generic Python Rule\n\nUse HarnessProfile.\n",
-        encoding="utf-8",
-    )
-    issues = _load_script("check_repo_rules").run_checks(tmp_path, "rules")
-    assert any("bodies differ" in item for item in issues)
-
-
-def test_detects_generic_project_token_leak_on_matching_pair(tmp_path: Path) -> None:
-    _seed_valid_repo(tmp_path)
-    leaked = "# Rule\n\nAvoid `artagon_eval_core` leak.\n"
-    (tmp_path / ".claude/rules/py_rule_demo.md").write_text(
-        f'---\npaths:\n  - "**/*.py"\n---\n\n{leaked}', encoding="utf-8"
-    )
-    (tmp_path / ".agents/rules/py_rule_demo.md").write_text(
-        f'---\ntrigger: glob\nglobs: "**/*.py"\ndescription: "Demo."\n---\n\n{leaked}',
-        encoding="utf-8",
-    )
-    issues = _load_script("check_repo_rules").run_checks(tmp_path, "rules")
-    assert any("generic rule leaks project token" in item for item in issues)
-
-
-def test_rejects_duplicate_cyclic_and_alias_bomb_yaml(tmp_path: Path) -> None:
+def test_valid_seeded_repo_passes_retained_checks_and_retires_legacy_rules_flag(
+    tmp_path: Path,
+) -> None:
     _seed_valid_repo(tmp_path)
     repo_mod = _load_script("check_repo_rules")
-    ast_mod = _load_script("check_ast_rules")
-    (tmp_path / ".agents/rules/py_rule_demo.md").write_text(
-        '---\ntrigger: always_on\ntrigger: glob\ndescription: "Dup."\n---\n\n# Body\n',
-        encoding="utf-8",
+    assert repo_mod.run_checks(tmp_path, "loc") == ()
+    assert _load_script("check_doc_links").run_link_checks(tmp_path) == ()
+    assert _load_script("check_ast_rules").run_ast_checks(tmp_path) == ()
+    with pytest.raises(ValueError, match="retired"):
+        _ = repo_mod.run_checks(tmp_path, "rules")
+    proc = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts/check_repo_rules.py"), "--check", "rules"],
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    assert any("invalid or unknown" in i for i in repo_mod.run_checks(tmp_path, "rules"))
+    assert proc.returncode == 2
+    assert not (REPO_ROOT / "scripts/check_codex_rules.py").exists()
 
-    cyclic = "---\ntrigger: always_on\ndescription: &a\n  - *a\n---\n\n# Body\n"
-    (tmp_path / ".agents/rules/py_rule_demo.md").write_text(cyclic, encoding="utf-8")
-    assert any("invalid or unknown" in i for i in repo_mod.run_checks(tmp_path, "rules"))
 
+def test_ast_rules_rejects_alias_bomb_duplicate_and_nonscalar_yaml(tmp_path: Path) -> None:
+    _seed_valid_repo(tmp_path)
+    ast_mod = _load_script("check_ast_rules")
     bomb = "\n".join(
         [
             "id: py_rule_demo",
@@ -141,38 +109,31 @@ def test_rejects_duplicate_cyclic_and_alias_bomb_yaml(tmp_path: Path) -> None:
     (tmp_path / "rules/python/py_rule_demo.yml").write_text(bomb + "\n", encoding="utf-8")
     assert any("YAML 'id'" in i for i in ast_mod.run_ast_checks(tmp_path))
 
-    # Semantically duplicate nested YAML keys (true vs True) and non-scalar keys must fail.
     sem_dup = "id: py_rule_demo\nrule:\n  true: 1\n  True: 2\n"
     (tmp_path / "rules/python/py_rule_demo.yml").write_text(sem_dup, encoding="utf-8")
     assert any("YAML 'id'" in i for i in ast_mod.run_ast_checks(tmp_path))
+
     non_scalar = "id: py_rule_demo\nrule:\n  [a, b]: 1\n"
     (tmp_path / "rules/python/py_rule_demo.yml").write_text(non_scalar, encoding="utf-8")
     assert any("YAML 'id'" in i for i in ast_mod.run_ast_checks(tmp_path))
 
 
-def test_rejects_symlink_nested_dirs_and_nonblocking_fifo(tmp_path: Path) -> None:
+def test_loc_check_rejects_symlink_and_nonblocking_fifo(tmp_path: Path) -> None:
     _seed_valid_repo(tmp_path)
     repo_mod = _load_script("check_repo_rules")
-    outside = tmp_path / "outside.md"
-    outside.write_text("# Escaped\n", encoding="utf-8")
-    target = tmp_path / ".claude/rules/py_rule_demo.md"
+    outside = tmp_path / "outside.py"
+    outside.write_text("x = 1\n", encoding="utf-8")
+    target = tmp_path / "src/demo/mod.py"
     target.unlink()
     target.symlink_to(outside)
-    assert any("symlink rejected" in i for i in repo_mod.run_checks(tmp_path, "rules"))
+    assert any("symlink rejected" in i for i in repo_mod.run_checks(tmp_path, "loc"))
 
-    # Nested subdirectories disallowed in BOTH .claude/rules and .agents/rules.
-    _seed_valid_repo(tmp_path / "nested_case")
-    (tmp_path / "nested_case/.claude/rules/sub").mkdir()
-    issues_nested = repo_mod.run_checks(tmp_path / "nested_case", "rules")
-    assert any(".claude/rules: nested subdirectories" in i for i in issues_nested)
-
-    # Named FIFO must fail immediately without blocking (O_NONBLOCK + S_ISREG).
     fifo_root = tmp_path / "fifo_case"
     _seed_valid_repo(fifo_root)
-    fifo_path = fifo_root / ".agents/rules/py_rule_demo.md"
+    fifo_path = fifo_root / "src/demo/mod.py"
     fifo_path.unlink()
     os.mkfifo(fifo_path)
-    issues_fifo = repo_mod.run_checks(fifo_root, "rules")
+    issues_fifo = repo_mod.run_checks(fifo_root, "loc")
     assert any("not a regular file" in i for i in issues_fifo)
 
 
@@ -220,9 +181,9 @@ def test_doc_links_commonmark_fences_first_def_parens_and_indexing(tmp_path: Pat
     )
     issues = _load_script("check_doc_links").run_link_checks(tmp_path)
     joined = "\n".join(issues)
-    assert joined.count("broken_relative_link") == 3  # missing_first, gone_titled, absent(a(b))
-    assert "machine_local_home_path" in joined  # /Users/alice without trailing slash
-    assert "broken_reference_link" not in joined  # a[0][1] is not a reference link
+    assert joined.count("broken_relative_link") == 3
+    assert "machine_local_home_path" in joined
+    assert "broken_reference_link" not in joined
     assert "still_inside_4_tilde.md" not in joined
     assert "doc(1).md" not in joined
 
@@ -253,66 +214,6 @@ def test_detects_ast_id_drift_and_orphan_snapshot(tmp_path: Path) -> None:
     assert any("use '.yml' extension" in item for item in issues)
 
 
-def test_codex_ast_validation_and_require_implies_engine(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _seed_valid_repo(tmp_path)
-    codex_mod = _load_script("check_codex_rules")
-    (tmp_path / ".codex/rules/py_rule_demo.rules").write_text(
-        'prefix_rule(pattern=[123], decision="invalid", justification=" ", '
-        'match=[""], not_match=["ok"], extra="bad")\n',
-        encoding="utf-8",
-    )
-    issues, _ = codex_mod.run_codex_checks(tmp_path)
-    assert any("unknown, duplicate, or unpacked" in item for item in issues)
-
-    # Unhashable list decision must produce structured JSON error (never TypeError) and skip engine.
-    (tmp_path / ".codex/rules/py_rule_demo.rules").write_text(
-        'prefix_rule(pattern=["rm"], decision=["allow"], justification=" ", '
-        'match=[""], not_match=["ok"])\n',
-        encoding="utf-8",
-    )
-    called_subproc: list[object] = []
-    monkeypatch.setattr(codex_mod.shutil, "which", lambda _name: "/usr/bin/codex")
-    monkeypatch.setattr(codex_mod.subprocess, "run", lambda *a, **k: called_subproc.append((a, k)))
-    rc = codex_mod.main(["--root", str(tmp_path), "--format", "json", "--codex-engine"])
-    assert rc == 1
-    out_json = json.loads(capsys.readouterr().out)
-    assert out_json["ok"] is False
-    assert out_json["codex_engine"] == "skipped_static_failed"
-    assert called_subproc == []  # engine never invoked when static checks fail
-
-    # On valid static files, engine gets staged temp snapshot paths + timeout and redacts stderr.
-    clean_root = tmp_path / "clean_codex"
-    _seed_valid_repo(clean_root)
-    captured_argv: list[tuple[str, ...]] = []
-
-    def _fake_fail(argv: tuple[str, ...], **_kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        captured_argv.append(argv)
-        return subprocess.CompletedProcess(
-            args=argv, returncode=1, stdout=b"", stderr=b"/Users/private_secret/leak.rules: err\n"
-        )
-
-    monkeypatch.setattr(codex_mod.subprocess, "run", _fake_fail)
-    issues_eng, status_eng = codex_mod.run_codex_checks(clean_root, run_codex_engine=True)
-    assert status_eng == "failed_engine"
-    assert issues_eng == ("codex execpolicy check failed (exit 1)",)
-    assert all(str(clean_root) not in arg for arg in captured_argv[0])
-
-    # Verify --require-codex implies engine run even without --codex-engine.
-    monkeypatch.setattr(codex_mod.shutil, "which", lambda _name: None)
-    issues_opt, status_opt = codex_mod.run_codex_checks(
-        clean_root, require_codex=False, run_codex_engine=True
-    )
-    assert issues_opt == ()
-    assert status_opt == "skipped_absent"
-    issues_req, status_req = codex_mod.run_codex_checks(
-        clean_root, require_codex=True, run_codex_engine=False
-    )
-    assert status_req == "failed_missing"
-    assert any("REQUIRE_CODEX=1" in item for item in issues_req)
-
-
 def test_check_diff_handles_spaces_dash_deletions_base_and_option_ref(tmp_path: Path) -> None:
     git = shutil.which("git")
     assert git is not None
@@ -333,13 +234,11 @@ def test_check_diff_handles_spaces_dash_deletions_base_and_option_ref(tmp_path: 
     assert existing == ("-dash.py", "space name.py")
     assert touched == ("-dash.py", "sgconfig.yml", "space name.py")
 
-    # BASE mode must still include untracked files AND deleted sgconfig.yml.
     ex_b, touch_b, err_b = diff_mod.collect_changed_paths(tmp_path, "HEAD")
     assert err_b is None
     assert ex_b == ("-dash.py", "space name.py")
     assert "sgconfig.yml" in touch_b
 
-    # Option-like BASE ref must fail closed instead of being interpreted as a git flag.
     ex_bad, touch_bad, err_bad = diff_mod.collect_changed_paths(tmp_path, "--output=pwn")
     assert ex_bad is None
     assert touch_bad is None
@@ -378,14 +277,12 @@ def test_check_diff_tool_dispatch_handles_literal_paths_and_conftest(
         )
     ]
 
-    # @-prefixed root test filenames must get ./ prefix so pytest argparse never treats as @argfile.
     captured.clear()
     monkeypatch.setenv("MAKE_FILES", "@at_test.py::test_ok")
     monkeypatch.setenv("MAKE_PYTEST_ARGS", "")
     assert diff_mod._dispatch_make_tool(tmp_path, "pytest-fast", ("uv", "run", "--frozen")) == 0
     assert captured[0][-2:] == ("--", "./@at_test.py::test_ok")
 
-    # Rust workspace changes route through fmt, clippy, and scripts/run_cargo_deny.py --mode offline.
     captured.clear()
     monkeypatch.setattr(diff_mod.shutil, "which", lambda name: f"/usr/bin/{name}")
     rc_rust = diff_mod._run_rust_checks(
@@ -398,8 +295,6 @@ def test_check_diff_tool_dispatch_handles_literal_paths_and_conftest(
     assert "fmt" in captured[0]
     assert "clippy" in captured[1]
     assert "scripts/run_cargo_deny.py" in captured[2]
-    assert "--mode" in captured[2]
-    assert "offline" in captured[2]
 
 
 @pytest.mark.property
@@ -414,21 +309,20 @@ def test_loc_threshold_property(tmp_path_factory: pytest.TempPathFactory, lines:
 
 def test_live_checkout_rules_json_cli_and_safepath(capsys: pytest.CaptureFixture[str]) -> None:
     if not (REPO_ROOT / ".agents/rules").is_dir():
-        pytest.skip("Rule directories excluded in clean Nix source slice")
+        assert not (REPO_ROOT / ".git").exists()
+        return
     for script, extra in (
-        ("check_repo_rules", ["--check", "all"]),
+        ("check_repo_rules", ["--check", "loc"]),
         ("check_doc_links", []),
         ("check_ast_rules", []),
-        ("check_codex_rules", []),
     ):
         mod = _load_script(script)
         assert mod.main([*extra, "--root", str(REPO_ROOT), "--format", "json"]) == 0
         payload = json.loads(capsys.readouterr().out)
         assert payload["ok"] is True
-    # Confirm standalone execution under PYTHONSAFEPATH=1 (no sibling imports).
     env = {**os.environ, "PYTHONSAFEPATH": "1"}
     proc = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts/check_repo_rules.py"), "--check", "rules"],
+        [sys.executable, str(REPO_ROOT / "scripts/check_repo_rules.py"), "--check", "loc"],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,

@@ -28,6 +28,6 @@
   - Proof: Double `agent-gen rules compile` produced `0 written, 18 unchanged` and clean `git status` (`AGENTS.md` untouched); wheel `artagon_agent_gen-2.2.0-py3-none-any.whl` and Nix `./result-agent-gen/bin/agent-gen --version` both report `2.2.0`; `actionlint .github/workflows/release.yml` exit `0`; `test_release_versions.py` verifies intermediate `<2.2.0` refusal and `verify-codex-rules` SHA-256 `0509630f...` gate; `nix build .#checks.aarch64-darwin.offline --no-link` exit `0`; `make gate REQUIRE_CODEX=1` exit `0` (`3663 passed`, `90.54%` total coverage).
   - Status: passed
 
-- [ ] 2.7 Retire ONLY `--check rules` from `scripts/check_repo_rules.py` (retaining `--check loc`), delete `scripts/check_codex_rules.py`, update `check_diff.py`, `Makefile`, `make/targets.yaml`, `ci.yml`, `.pre-commit-config.yaml`, `pyproject.toml`, and tests, promote `workspace-rules-compiler` spec to `openspec/specs/`, and complete change evidence/review/verification artifacts.
-  - Proof: pending
-  - Status: pending
+- [x] 2.7 Retire ONLY `--check rules` from `scripts/check_repo_rules.py` (retaining `--check loc`), delete `scripts/check_codex_rules.py`, update `check_diff.py`, `Makefile`, `make/targets.yaml`, `ci.yml`, `.pre-commit-config.yaml`, `pyproject.toml`, and tests, promote `workspace-rules-compiler` spec to `openspec/specs/`, and complete change evidence/review/verification artifacts.
+  - Proof: `scripts/check_codex_rules.py` deleted; `scripts/check_repo_rules.py --check loc` passes (`0 issues`) while `--check rules` fails closed (`exit 2`); `openspec/specs/workspace-rules-compiler/spec.md` promoted with `make openspec-check` (`2.4.0`, `10 passed, 0 failed, 0 warnings`, zero archive refusals); `actionlint` exit `0`; `make check-diff` exit `0`; `make gate REQUIRE_CODEX=1` exit `0` (`3660 passed`, `90.54%` total coverage).
+  - Status: passed

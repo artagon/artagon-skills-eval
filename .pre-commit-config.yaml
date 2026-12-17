@@ -49,11 +49,10 @@ repos:
         name: Native agent rules, links, and policy inventory
         entry: >-
           bash -c 'set -euo pipefail;
-          uv run --frozen python scripts/check_repo_rules.py --check rules;
           uv run --frozen python scripts/check_doc_links.py;
           uv run --frozen python scripts/check_ast_rules.py;
           uv run --frozen python scripts/check_make_catalog.py;
-          uv run --frozen python scripts/check_codex_rules.py --codex-engine'
+          uv run --frozen agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine --require-codex'
         language: system
         always_run: true
         pass_filenames: false

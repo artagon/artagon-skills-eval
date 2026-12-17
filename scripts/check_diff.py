@@ -232,15 +232,27 @@ def _dispatch_pytest(
     return _run_cmd(argv, cwd=root)
 
 
+_RULES_CMD: Final[str] = (
+    "agent-gen rules check authoring/rules/bundle.yaml"
+    " --policy authoring/rules/policy.yaml --layout workspace --codex-engine"
+)
+_TOOL_CHOICES: Final[tuple[str, ...]] = tuple(
+    shlex.split(
+        "ruff-check ruff-fmt ruff-fmt-check ruff-fix pytest-fast pytest-prop pytest-hotpath pytest-all"
+    )
+)
+
+
 def _run_repo_scripts(root: Path, uv_prefix: Sequence[str]) -> int:
-    for script_args in (
-        ("scripts/check_repo_rules.py", "--check", "all"),
-        ("scripts/check_doc_links.py",),
-        ("scripts/check_ast_rules.py",),
-        ("scripts/check_make_catalog.py",),
-        ("scripts/check_codex_rules.py", "--codex-engine"),
-    ):
-        if (rc := _run_cmd((*uv_prefix, "python", *script_args), cwd=root)) != 0:
+    cmds: tuple[tuple[str, ...], ...] = (
+        (*uv_prefix, "python", "scripts/check_repo_rules.py", "--check", "loc"),
+        (*uv_prefix, "python", "scripts/check_doc_links.py"),
+        (*uv_prefix, "python", "scripts/check_ast_rules.py"),
+        (*uv_prefix, "python", "scripts/check_make_catalog.py"),
+        (*uv_prefix, *shlex.split(_RULES_CMD)),
+    )
+    for cmd in cmds:
+        if (rc := _run_cmd(cmd, cwd=root)) != 0:
             return rc
     return 0
 
@@ -267,20 +279,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Diff-scoped checks and safe Makefile runner.")
     _ = parser.add_argument("--root", type=Path, default=Path("."))
     _ = parser.add_argument("--base", type=str, default=None)
-    _ = parser.add_argument(
-        "--tool",
-        choices=(
-            "ruff-check",
-            "ruff-fmt",
-            "ruff-fmt-check",
-            "ruff-fix",
-            "pytest-fast",
-            "pytest-prop",
-            "pytest-hotpath",
-            "pytest-all",
-        ),
-        default=None,
-    )
+    _ = parser.add_argument("--tool", choices=_TOOL_CHOICES, default=None)
     ns = parser.parse_args(argv)
     root = cast(Path, ns.root)
     uv = shutil.which("uv")
