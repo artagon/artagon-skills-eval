@@ -118,6 +118,20 @@ def _collect_workspace_packages(repo_root: Path) -> tuple[str, list[str], str | 
     return eval_version, eval_pkgs, agent_gen_version
 
 
+def _check_rules_release_gate(repo_root: Path, agent_gen_version: str | None) -> None:
+    if agent_gen_version is None or not (repo_root / "authoring/rules/bundle.yaml").is_file():
+        return
+    if tuple(int(p) for p in agent_gen_version.split(".")) < (2, 2, 0):
+        _fail(f"Intermediate agent-gen {agent_gen_version} < 2.2.0 forbidden with authoring/rules/")
+    if f'version = "{agent_gen_version}"' not in (repo_root / "flake.nix").read_text("utf-8"):
+        _fail(f"flake.nix missing agent-gen version {agent_gen_version}")
+    rel_yml = repo_root / ".github/workflows/release.yml"
+    if rel_yml.is_file():
+        txt = rel_yml.read_text(encoding="utf-8")
+        if "verify-codex-rules" not in txt or "--codex-engine --require-codex" not in txt:
+            _fail("release.yml missing verify-codex-rules offline gate with --require-codex")
+
+
 def validate_versions(cfg: _CliArgs) -> VersionInventory:
     """Validate version consistency across eval, optional agent-gen, and Rust groups."""
     root = cfg.repo_root.resolve()
@@ -130,6 +144,7 @@ def validate_versions(cfg: _CliArgs) -> VersionInventory:
     if total_py != cfg.expected_python_packages:
         _fail(f"Expected {cfg.expected_python_packages} Python packages, found {total_py}")
     _check_manifests_and_flake(root, eval_version)
+    _check_rules_release_gate(root, agent_gen_version)
     if cfg.github_ref.startswith("refs/tags/") and cfg.github_ref != f"refs/tags/v{eval_version}":
         _fail(f"Tag {cfg.github_ref!r} does not match eval version v{eval_version}")
     rust_ver = _read_rust_workspace_version(root) if cfg.expect_rust_tarballs else None
@@ -238,28 +253,20 @@ def validate_dist(inv: VersionInventory, cfg: _CliArgs) -> None:
 
 
 def _write_github_output(output_path: Path, inv: VersionInventory) -> None:
-    pairs = [
-        ("version", inv.eval_version),
-        *([] if inv.agent_gen_version is None else [("agent_gen_version", inv.agent_gen_version)]),
-        *(
-            []
-            if inv.rust_hooks_version is None
-            else [("rust_hooks_version", inv.rust_hooks_version)]
-        ),
-    ]
+    lines = [f"version={inv.eval_version}"]
+    if inv.agent_gen_version is not None:
+        lines.append(f"agent_gen_version={inv.agent_gen_version}")
+    if inv.rust_hooks_version is not None:
+        lines.append(f"rust_hooks_version={inv.rust_hooks_version}")
     with output_path.open("a", encoding="utf-8") as handle:
-        _ = handle.write("\n".join(f"{k}={v}" for k, v in pairs) + "\n")
+        _ = handle.write("\n".join(lines) + "\n")
 
 
 def _parse_args(argv: Sequence[str] | None) -> _CliArgs:
     p = argparse.ArgumentParser(description="Validate polyglot release versions and dists.")
-    for flag in (
-        "--expect-agent-gen",
-        "--expect-rust-tarballs",
-        "--require-schemas",
-        "--require-checksums",
-    ):
+    for flag in ("--expect-agent-gen", "--expect-rust-tarballs", "--require-schemas"):
         _ = p.add_argument(flag, action="store_true")
+    _ = p.add_argument("--require-checksums", action="store_true")
     _ = p.add_argument("--mode", choices=("versions", "dist"), required=True)
     _ = p.add_argument("--repo-root", type=Path, default=Path())
     _ = p.add_argument("--dist-dir", type=Path, default=Path("dist"))
@@ -280,11 +287,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, ValueError, tarfile.TarError, zipfile.BadZipFile) as exc:
         _ = sys.stderr.write(f"FAIL check_release_versions: {exc}\n")
         return 2
-    msg = (
-        f"OK check_release_versions ({args.mode}): eval={inv.eval_version} "
-        f"agent_gen={inv.agent_gen_version or 'none'} rust={inv.rust_hooks_version or 'none'}\n"
+    ag, rs = inv.agent_gen_version or "none", inv.rust_hooks_version or "none"
+    _ = sys.stdout.write(
+        f"OK check_release_versions ({args.mode}): eval={inv.eval_version} agent_gen={ag} rust={rs}\n"
     )
-    _ = sys.stdout.write(msg)
     return 0
 
 

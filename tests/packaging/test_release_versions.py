@@ -434,3 +434,93 @@ def test_release_versions_10_python_plus_2_rust_tarballs_and_hygiene(tmp_path: P
         )
         == 2
     )
+
+
+def test_intermediate_pre_220_tag_refusal_and_release_codex_rules_gate(tmp_path: Path) -> None:
+    """Intermediate <2.2.0 agent-gen tags and missing verify-codex-rules release gates fail closed."""
+    mod = _load_mod()
+    _seed_workspace(tmp_path, "0.2.0")
+    ag_dir = tmp_path / "packages" / "artagon-agent-gen"
+    ag_dir.mkdir(parents=True)
+    (ag_dir / "pyproject.toml").write_text(
+        '[project]\nname = "artagon-agent-gen"\nversion = "2.1.0"\n', encoding="utf-8"
+    )
+    rules_dir = tmp_path / "authoring" / "rules"
+    rules_dir.mkdir(parents=True)
+    (rules_dir / "bundle.yaml").write_text('schema_version: "rule-gen/v2"\n', encoding="utf-8")
+
+    # Intermediate 2.1.0 tag with authoring/rules/ present MUST be refused (exit 2).
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "versions",
+                "--repo-root",
+                str(tmp_path),
+                "--expected-python-packages",
+                "10",
+                "--expect-agent-gen",
+                "--github-ref",
+                "refs/tags/v0.2.0",
+            ]
+        )
+        == 2
+    )
+
+    # Bumping to 2.2.0 without flake.nix + release.yml gate STILL fails closed.
+    (ag_dir / "pyproject.toml").write_text(
+        '[project]\nname = "artagon-agent-gen"\nversion = "2.2.0"\n', encoding="utf-8"
+    )
+    (tmp_path / "flake.nix").write_text('{ version = "0.2.0"; version = "2.2.0"; }\n', "utf-8")
+    rel_yml = tmp_path / ".github" / "workflows" / "release.yml"
+    rel_yml.parent.mkdir(parents=True)
+    rel_yml.write_text("jobs:\n  publish:\n    needs: [assemble]\n", encoding="utf-8")
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "versions",
+                "--repo-root",
+                str(tmp_path),
+                "--expected-python-packages",
+                "10",
+                "--expect-agent-gen",
+            ]
+        )
+        == 2
+    )
+
+    # Real checkout release.yml and locked-versions.json agree on 2.2.0 + pinned Codex SHA-256.
+    locked = cast(
+        dict[str, object],
+        json.loads((REPO_ROOT / "nix/locked-versions.json").read_text(encoding="utf-8")),
+    )
+    codex_pin = cast(dict[str, str], locked["codex_release"])
+    assert len(codex_pin["sha256"]) == 64
+    assert codex_pin["tag"].startswith("rust-v")
+    live_release_path = REPO_ROOT / ".github/workflows/release.yml"
+    if not live_release_path.is_file():
+        # Inside ADR-0006 Nix offline sandbox, .github/ and .git/ are intentionally excluded.
+        assert not (REPO_ROOT / ".git").exists()
+        return
+    live_release = live_release_path.read_text(encoding="utf-8")
+    assert "verify-codex-rules:" in live_release
+    assert "verify-codex-rules" in live_release.split("publish:", 1)[1]
+    assert "--codex-engine --require-codex" in live_release
+    assert codex_pin["sha256"] in live_release
+    assert codex_pin["tag"] in live_release
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "versions",
+                "--repo-root",
+                str(REPO_ROOT),
+                "--expected-python-packages",
+                "10",
+                "--expect-agent-gen",
+                "--expect-rust-tarballs",
+            ]
+        )
+        == 0
+    )

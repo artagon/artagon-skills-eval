@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "artagon-agent-gen"
-version = "2.1.0"
+version = "2.2.0"
 description = "Pydantic v2 multi-harness coding-agent, NTM persona, and CAO profile definition compiler."
 readme = "README.md"
 requires-python = ">=3.12"

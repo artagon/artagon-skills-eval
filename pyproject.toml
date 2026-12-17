@@ -32,7 +32,7 @@ all-adapters = [
   "artagon-eval-skillspec>=0.2.0,<0.3",
   "artagon-eval-observability[phoenix,mlflow]>=0.2.0,<0.3",
 ]
-agent-gen = ["artagon-agent-gen>=2.1.0,<3"]
+agent-gen = ["artagon-agent-gen>=2.2.0,<3"]
 
 [project.scripts]
 skill-eval = "artagon_eval_skills.cli.app:main"
@@ -43,7 +43,7 @@ harness-eval-nix-check = "artagon_eval_core.packaging.nix_check:main"
 
 [dependency-groups]
 dev = [
-  "artagon-agent-gen>=2.1.0,<3",
+  "artagon-agent-gen>=2.2.0,<3",
   "artagon-eval-dspy",
   "artagon-eval-evoskill",
   "artagon-eval-observability",

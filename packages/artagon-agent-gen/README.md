@@ -1,4 +1,4 @@
-# `artagon-agent-gen` (v2.1.0)
+# `artagon-agent-gen` (v2.2.0)
 
 Pydantic v2 + Python `>=3.12` Functional Core, Imperative Shell (FCIS) compiler and reusable domain library for multi-harness coding-agent definitions, portable Agent Skills (`agentskills.io` + APM), hooks, commands, rules, plugin manifests & marketplaces, NTM personas, CAO v2.5.4 profiles, and additive MCP configuration sync.
 
@@ -39,7 +39,7 @@ uv run --frozen agent-gen targets --all-harnesses
 
 ## Reusable v2.1 Library API
 
-Top-level `artagon_agent_gen` exposes `__version__` (`"2.1.0"`) and lazy PEP 562 imports for `domain` (agents, harnesses, config, MCP, hooks, security, skills/APM, commands/rules/plugins/marketplaces) and `ports` types without loading CLI, YAML, TOML, Jinja2, or Rich eagerly:
+Top-level `artagon_agent_gen` exposes `__version__` (`"2.2.0"`) and lazy PEP 562 imports for `domain` (agents, harnesses, config, MCP, hooks, security, skills/APM, commands/rules/plugins/marketplaces) and `ports` types without loading CLI, YAML, TOML, Jinja2, or Rich eagerly:
 
 ```python
 from artagon_agent_gen import (
@@ -154,7 +154,7 @@ agent-gen --allow-python-dsl validate spec.py:build_bundle --format json
 
 Root flags (fail-closed defaults):
 
-- `-V`, `--version`: Print version (`agent-gen 2.1.0`) and exit `0` without importing heavy modules.
+- `-V`, `--version`: Print version (`agent-gen 2.2.0`) and exit `0` without importing heavy modules.
 - `--allow-python-dsl`: Authorize loading confined `.py[:fn]` DSL specs.
 - `--allow-bundled-hooks`: Authorize emitting executable hook rules.
 - `--allow-project-stdio-mcp`: Authorize emitting project-scope `stdio` MCP server commands.

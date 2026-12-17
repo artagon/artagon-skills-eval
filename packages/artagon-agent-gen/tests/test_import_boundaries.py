@@ -280,7 +280,7 @@ def test_clean_subprocess_cli_app_loads_zero_heavy_modules(
         assert payload["has_usage"] is True
         assert payload["missing_verbs"] == []
     if probe_name == "cli_version":
-        assert payload["out"] == "agent-gen 2.1.0"
+        assert payload["out"] == "agent-gen 2.2.0"
 
 
 def test_lazy_typer_group_format_commands_skips_importing_subcommands(

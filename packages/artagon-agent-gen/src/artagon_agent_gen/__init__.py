@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Final, cast
 
 from artagon_agent_gen._exports import LAZY_EXPORTS as _LAZY_EXPORTS
 
-__version__: Final[str] = "2.1.0"
+__version__: Final[str] = "2.2.0"
 
 if TYPE_CHECKING:
     from artagon_agent_gen.domain.agents import (

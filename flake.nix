@@ -484,7 +484,7 @@
 
           agentGenPkg = py.buildPythonPackage {
             pname = "artagon-agent-gen";
-            version = "2.1.0";
+            version = "2.2.0";
             pyproject = true;
             src = agentGenSrc;
             build-system = [ py.hatchling ];

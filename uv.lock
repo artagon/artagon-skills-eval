@@ -95,7 +95,7 @@ wheels = [
 
 [[package]]
 name = "artagon-agent-gen"
-version = "2.1.0"
+version = "2.2.0"
 source = { editable = "packages/artagon-agent-gen" }
 dependencies = [
     { name = "expression", extra = ["pydantic"] },

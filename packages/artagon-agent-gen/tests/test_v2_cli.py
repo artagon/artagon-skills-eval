@@ -81,7 +81,7 @@ def _clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
 
 def test_top_level_facade_pep562_exports_and_unknown_attr() -> None:
     assert artagon_agent_gen.__version__ == CLI_VERSION
-    assert artagon_agent_gen.__version__ == "2.1.0"
+    assert artagon_agent_gen.__version__ == "2.2.0"
     exported = set(dir(artagon_agent_gen))
     for symbol in (
         "AgentBundle",
@@ -171,7 +171,7 @@ def test_clirunner_all_top_level_verbs_text_and_json(tmp_path: Path) -> None:
     for flag in ("--version", "-V"):
         ver = runner.invoke(app, [flag])
         assert ver.exit_code == 0
-        assert ver.stdout.strip() == "agent-gen 2.1.0"
+        assert ver.stdout.strip() == "agent-gen 2.2.0"
     hlp = runner.invoke(app, ["--help"])
     assert hlp.exit_code == 0
     for verb in (

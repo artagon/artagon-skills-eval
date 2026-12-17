@@ -14,7 +14,7 @@ from typer._click.formatting import HelpFormatter as ClickHelpFormatter
 from typer.core import TyperGroup
 from typer.main import get_command as get_typer_command
 
-CLI_VERSION: Final[str] = "2.1.0"
+CLI_VERSION: Final[str] = "2.2.0"
 _EXIT_OK: Final[int] = 0
 _EXIT_VALIDATION: Final[int] = 2
 _EXIT_INTERRUPTED: Final[int] = 130

@@ -543,8 +543,70 @@ jobs:
                   raise SystemExit(f"Negative server-loss control failed: {(stopped_res.returncode, stopped_res.stderr)}")
           PY
 
+  verify-codex-rules:
+    name: Offline SHA-256-pinned Codex execpolicy rules gate
+    needs: [build-python, assemble]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Checkout exact release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist
+      - name: Provision SHA-256-pinned Codex CLI and verify workspace rules offline
+        shell: bash
+        env:
+          CODEX_RELEASE_TAG: "rust-v0.178.0"
+          CODEX_ASSET_NAME: "codex-x86_64-unknown-linux-musl.tar.gz"
+          CODEX_ASSET_BIN: "codex-x86_64-unknown-linux-musl"
+          CODEX_ASSET_SHA256: "0509630fd2a65c6dd96b3bb6fdd7e3922c78899b324be86748f6fc3535b8705f"
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          DIST_ABS="$(cd dist && pwd)"
+          AG_WHEEL="$(ls "$DIST_ABS"/artagon_agent_gen-*.whl)"
+          python -m venv "$RUNNER_TEMP/rules-venv"
+          "$RUNNER_TEMP/rules-venv/bin/python" -m pip install --disable-pip-version-check \
+            "$AG_WHEEL"
+          "$RUNNER_TEMP/rules-venv/bin/agent-gen" --version
+          # Negative control: missing codex binary with --require-codex must fail closed.
+          if PATH="" "$RUNNER_TEMP/rules-venv/bin/agent-gen" rules check \
+            authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml \
+            --layout workspace --codex-engine --require-codex; then
+            echo "FAIL: missing codex binary unexpectedly passed under --require-codex" >&2
+            exit 1
+          fi
+          codex_stage="$(mktemp -d "$RUNNER_TEMP/codex-bin.XXXXXX")"
+          chmod 0700 "$codex_stage"
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            "https://github.com/openai/codex/releases/download/${CODEX_RELEASE_TAG}/${CODEX_ASSET_NAME}" \
+            -o "${codex_stage}/${CODEX_ASSET_NAME}"
+          printf '%s  %s\n' "${CODEX_ASSET_SHA256}" "${codex_stage}/${CODEX_ASSET_NAME}" | sha256sum -c -
+          tar -xzf "${codex_stage}/${CODEX_ASSET_NAME}" -C "${codex_stage}" "${CODEX_ASSET_BIN}"
+          install -m 0755 "${codex_stage}/${CODEX_ASSET_BIN}" "${codex_stage}/codex"
+          "${codex_stage}/codex" --version
+          PATH="${codex_stage}:$PATH" "$RUNNER_TEMP/rules-venv/bin/agent-gen" rules check \
+            authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml \
+            --layout workspace --codex-engine --require-codex
+
   publish:
-    needs: [build-python, assemble, verify-python-consumers, verify-consumers]
+    needs: [build-python, assemble, verify-python-consumers, verify-consumers, verify-codex-rules]
     if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false)
     runs-on: ubuntu-latest
     timeout-minutes: 15

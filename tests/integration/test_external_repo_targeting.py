@@ -293,7 +293,7 @@ def test_package_agent_gen_launcher_isolates_shadow_and_metered_env(
         argv, cwd=tmp_path, env=env, capture_output=True, text=True, check=False, timeout=120
     )
     assert result.returncode == 0, result.stderr
-    assert "agent-gen 2.1.0" in result.stdout
+    assert "agent-gen 2.2.0" in result.stdout
     assert "shadow-module-executed" not in result.stderr
 
 
