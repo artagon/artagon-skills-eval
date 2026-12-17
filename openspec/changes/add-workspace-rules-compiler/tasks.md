@@ -14,9 +14,9 @@
 
 ## Phase 2: Confined Transactional Shell, Codex Engine & CLI (Checkpoint E)
 
-- [ ] 2.4 Implement `shell/loaders/rules.py` (`_StrictSafeLoader`), confined transactional dirfd/WAL compiler and staged Codex engine under `shell/templates/`, and lazy `cli/commands/rules.py` wired into `cli/app.py` (keeping `2.1.0` until Task `2.6`), with full crash-injection, creator-takeover, confidential drift redaction, Codex engine, and zero-regression tests.
-  - Proof: pending
-  - Status: pending
+- [x] 2.4 Implement `shell/loaders/rules.py` (`_StrictSafeLoader`), confined transactional dirfd/WAL compiler and staged Codex engine under `shell/templates/`, and lazy `cli/commands/rules.py` wired into `cli/app.py` (keeping `2.1.0` until Task `2.6`), with full crash-injection, creator-takeover, confidential drift redaction, Codex engine, and zero-regression tests.
+  - Proof: `make agent-gen-test` (`1193 passed`, fresh-JSON pure branch ratio `85.42% >= 85.00%`); `make test-rust-e2e` (`5 passed`); `make check REQUIRE_CODEX=1` (`exit 0`, 13/13 import contracts, zero Radon C, `mypy`/`basedpyright`/`ast-grep`/`bandit` clean); `agent-gen --version` (`2.1.0`) & `agent-gen rules --help`; `nix build .#checks.aarch64-darwin.offline --no-link` (`exit 0`).
+  - Status: passed
 
 ## Phase 3: Authoring Shadow-Run, `2.2.0` Cutover & Legacy Retirement (Checkpoint F)
 

@@ -58,6 +58,7 @@ _ROOT_SPECS: Final[tuple[tuple[str, str, str], ...]] = (
     ("mcp", "mcp:mcp_app", "MCP servers, permissions, and per-provider sync."),
     ("skills", "skills:skills_app", "Validate, compile, check, inspect, and pack skills."),
     ("hooks", "hooks:hooks_app", "Compile, check, validate, and export hook bundles."),
+    ("rules", "rules:rules_app", "Compile, check, validate, and export workspace rules."),
     ("plugins", "plugins:plugins_app", "Compile, check, validate, and export plugins."),
     ("lint", "lint:lint_app", "Lint skills, plugins, Markdown trees, and specs."),
 )
