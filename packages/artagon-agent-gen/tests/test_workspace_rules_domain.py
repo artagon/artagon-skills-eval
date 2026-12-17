@@ -14,6 +14,7 @@ from artagon_agent_gen.domain.templates.codex_execpolicy import (
     CodexPrefixRule,
 )
 from artagon_agent_gen.domain.templates.workspace_rules import (
+    OUT_OF_BOUNDS_DOC_NAMES,
     WORKSPACE_RULE_TARGET_DIRS,
     AgyAlwaysOn,
     AgyGlob,
@@ -22,6 +23,7 @@ from artagon_agent_gen.domain.templates.workspace_rules import (
     ClaudeAlways,
     ClaudePaths,
     FileBody,
+    RequiredCodexVector,
     WorkspaceRule,
     WorkspaceRuleBundle,
     WorkspaceRulePolicy,
@@ -334,3 +336,127 @@ def test_property_compiled_outputs_stay_within_allowlist_and_deterministic(
     assert len(first) == 2
     assert all(item.target_dir in WORKSPACE_RULE_TARGET_DIRS for item in first)
     assert all(not str(item.rel_path).endswith("AGENTS.md") for item in first)
+
+
+def test_r1_council_domain_hardening_frontmatter_autolinks_codex_vectors_and_always_on() -> None:
+    """Cover R1 findings A-2/F-2, A-3, F-3/A-4, and F-4 in pure domain validation."""
+    assert "GEMINI.md" in OUT_OF_BOUNDS_DOC_NAMES
+
+    # A-3: Leading YAML frontmatter (even after blank lines) is rejected for ClaudeAlways.
+    always_rule = WorkspaceRule(
+        slug="ase_rule_sec",
+        scope="project",
+        description="Always-on security rule.",
+        body=FileBody(kind="file", path=RawSafeRelPath("bodies/ase_rule_sec.md")),
+        claude=ClaudeAlways(kind="always"),
+        antigravity=AgyAlwaysOn(kind="always_on"),
+    )
+    always_bundle = WorkspaceRuleBundle(
+        schema_version="rule-gen/v2",
+        rules=(always_rule,),
+        exec_policies=(_sample_codex_bundle(),),
+    )
+    for bad_body in (
+        '---\npaths:\n  - "never/matches.zzz"\n---\n\n# Security\n',
+        "\n\n---\npaths: ['foo']\n---\n# Security\n",
+        "---\n# Malformed header\n",
+    ):
+        with pytest.raises(DomainError) as fm_exc:
+            _ = compile_workspace_rule_bundle_in_memory(
+                always_bundle, {"bodies/ase_rule_sec.md": bad_body}
+            )
+        assert fm_exc.value.exit_code is ExitCode.POLICY
+
+    # F-3 / A-4: Autolinks, uppercase FILE://, single-slash file:/, and punctuation blocked.
+    for leaked in (
+        "See <file:///Users/alice/private/notes.md>.",
+        "Use path:/Users/alice/x now.",
+        "Open FILE:///Users/alice/x now.",
+        "Link [/Users/alice/x] or **/Users/alice/x**.",
+        "Single slash file:/Users/alice/x fails.",
+        "Autolink </home/bob/secret> fails.",
+    ):
+        with pytest.raises(DomainError) as leak_exc:
+            _ = compile_workspace_rule_bundle_in_memory(
+                always_bundle, {"bodies/ase_rule_sec.md": f"# Security\n\n{leaked}\n"}
+            )
+        assert leak_exc.value.exit_code is ExitCode.POLICY
+        assert leak_exc.value.reason_code is ReasonCode.HOME_PATH_LEAK
+
+    # Bare prose `file://` and remote URL with `/home/` stay valid.
+    ok_out = compile_workspace_rule_bundle_in_memory(
+        always_bundle,
+        {
+            "bodies/ase_rule_sec.md": (
+                "# Security\n\nNever commit `file://` URIs; see https://example.com/home/docs.\n"
+            )
+        },
+    )
+    assert len(ok_out) == 3
+
+    # A-2 / F-2: Duplicate patterns, allow rules, and missing required_codex_vectors fail closed.
+    dup_rule = _sample_codex_bundle().rules[0]
+    with pytest.raises(ValidationError):
+        _ = CodexExecPolicyBundle(slug="dup_bundle", header="Header", rules=(dup_rule, dup_rule))
+
+    cross_dup_bundle = WorkspaceRuleBundle(
+        schema_version="rule-gen/v2",
+        rules=(always_rule,),
+        exec_policies=(
+            _sample_codex_bundle(),
+            CodexExecPolicyBundle(slug="ase_rule_exec_other", header="Other", rules=(dup_rule,)),
+        ),
+    )
+    with pytest.raises(DomainError) as cross_exc:
+        validate_workspace_rule_bundle(cross_dup_bundle, WorkspaceRulePolicy())
+    assert cross_exc.value.exit_code is ExitCode.POLICY
+
+    allow_codex = CodexExecPolicyBundle(
+        slug="ase_rule_exec_allow",
+        header="Allow",
+        rules=(
+            CodexPrefixRule(
+                pattern=("git", "status"),
+                decision="allow",
+                justification="Allow status.",
+                match=(("git", "status"),),
+                not_match=(("git", "diff"),),
+            ),
+        ),
+    )
+    allow_bundle = WorkspaceRuleBundle(
+        schema_version="rule-gen/v2", rules=(always_rule,), exec_policies=(allow_codex,)
+    )
+    with pytest.raises(DomainError) as allow_exc:
+        validate_workspace_rule_bundle(allow_bundle, WorkspaceRulePolicy())
+    assert allow_exc.value.exit_code is ExitCode.POLICY
+
+    pinned_policy = WorkspaceRulePolicy(
+        required_always_on_slugs=("ase_rule_sec",),
+        required_codex_vectors=(
+            RequiredCodexVector(argv=("git", "reset", "--hard"), min_decision="forbidden"),
+        ),
+    )
+    with pytest.raises(DomainError) as vec_exc:
+        validate_workspace_rule_bundle(always_bundle, pinned_policy)
+    assert vec_exc.value.exit_code is ExitCode.POLICY
+
+    # F-4: Switching a required always-on rule to paths/manual fails closed.
+    weakened_rule = WorkspaceRule(
+        slug="ase_rule_sec",
+        scope="project",
+        description="Weakened security rule.",
+        body=FileBody(kind="file", path=RawSafeRelPath("bodies/ase_rule_sec.md")),
+        claude=ClaudePaths(kind="paths", paths=("never/matches.zzz",)),
+        antigravity=AgyManual(kind="manual"),
+    )
+    weakened_bundle = WorkspaceRuleBundle(
+        schema_version="rule-gen/v2",
+        rules=(weakened_rule,),
+        exec_policies=(_sample_codex_bundle(),),
+    )
+    with pytest.raises(DomainError) as always_exc:
+        validate_workspace_rule_bundle(
+            weakened_bundle, WorkspaceRulePolicy(required_always_on_slugs=("ase_rule_sec",))
+        )
+    assert always_exc.value.exit_code is ExitCode.POLICY

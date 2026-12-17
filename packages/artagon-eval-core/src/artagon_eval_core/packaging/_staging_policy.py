@@ -37,6 +37,7 @@ PUBLIC_SOURCE_ALLOWLIST: Final[tuple[str, ...]] = (
     "flake.lock",
     "pyproject.toml",
     "README.md",
+    "authoring/rules",
     "examples",
     "scripts",
     "skills",

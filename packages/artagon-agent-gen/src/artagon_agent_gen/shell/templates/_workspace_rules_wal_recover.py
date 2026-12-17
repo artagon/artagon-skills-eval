@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import json
 import os
 import secrets
 import stat
-from collections.abc import Mapping
-from typing import cast
 
+from artagon_agent_gen.domain.config.drift import DriftKind
 from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
-from artagon_agent_gen.shell._fs_ops import READ_OPEN_FLAGS, map_os_error
+from artagon_agent_gen.shell._fs_ops import map_os_error
 from artagon_agent_gen.shell.templates._workspace_rules_inventory import (
     read_regular_file_bytes_confined,
 )
@@ -22,42 +20,35 @@ from artagon_agent_gen.shell.templates._workspace_rules_wal_io import (
     WalFaultHooks,
     fsync_labeled,
     open_allowlisted_dir_writable,
+    unlink_if_present,
     write_temp_and_fsync,
+)
+from artagon_agent_gen.shell.templates._workspace_rules_wal_schema import (
+    parse_journal_entries,
+    read_confined_journal_bytes,
 )
 
 
-def _journal_io_error(message: str) -> DomainError:
+def _cas_conflict(message: str) -> DomainError:
     return DomainError(
-        message, exit_code=ExitCode.IO_CONFIG, reason_code=ReasonCode.IO_CONFIG_ERROR
+        message,
+        exit_code=ExitCode.IO_CONFIG,
+        reason_code=ReasonCode.CAS_CONFLICT,
     )
 
 
-def _decode_wal_record(item: Mapping[str, object]) -> WalEntryRecord:
-    return WalEntryRecord(
-        rel_path=str(item["rel_path"]),
-        target_dir=str(item["target_dir"]),
-        leaf_name=str(item["leaf_name"]),
-        expected_post_sha256=str(item["expected_post_sha256"]),
-        expected_mode=int(cast("int", item["expected_mode"])),
-        absent=bool(item["absent"]),
-        preimage_bytes_b64=cast("str | None", item.get("preimage_bytes_b64")),
-        preimage_sha256=cast("str | None", item.get("preimage_sha256")),
-        preimage_mode=cast("int | None", item.get("preimage_mode")),
-        preimage_dev=cast("int | None", item.get("preimage_dev")),
-        preimage_ino=cast("int | None", item.get("preimage_ino")),
+def _matches_transaction_postimage(
+    entry: WalEntryRecord,
+    raw: bytes,
+    st: os.stat_result,
+) -> bool:
+    """Prove the current destination is the exact staged inode, mode, and digest of this WAL."""
+    return (
+        st.st_dev == entry.staged_dev
+        and st.st_ino == entry.staged_ino
+        and stat.S_IMODE(st.st_mode) == entry.expected_mode
+        and hashlib.sha256(raw).hexdigest() == entry.expected_post_sha256
     )
-
-
-def parse_journal_entries(raw: bytes) -> tuple[WalEntryRecord, ...]:
-    """Parse and validate serialized WAL journal bytes."""
-    try:
-        doc = cast("dict[str, object]", json.loads(raw.decode("utf-8")))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise _journal_io_error("Corrupt workspace rules recovery journal") from exc
-    raw_entries = doc.get("entries")
-    if doc.get("version") != 1 or not isinstance(raw_entries, list):
-        raise _journal_io_error("Unsupported workspace rules recovery journal schema")
-    return tuple(_decode_wal_record(item) for item in cast("list[dict[str, object]]", raw_entries))
 
 
 def _recover_absent_entry(
@@ -65,53 +56,59 @@ def _recover_absent_entry(
     entry: WalEntryRecord,
     raw: bytes | None,
     st: os.stat_result | None,
-    err: object,
+    err: DriftKind | None,
     hooks: WalFaultHooks,
 ) -> None:
-    if raw is None and st is None:
+    if err is DriftKind.MISSING:
+        # Unconditionally sync target dir even on already-absent no-op before journal retirement.
+        fsync_labeled(dir_fd, f"recover_noop_dir:{entry.target_dir}", hooks)
         return
     if err is not None or raw is None or st is None:
-        raise DomainError(
-            f"Refusing recovery overwrite on unexpected entry {entry.rel_path}",
-            exit_code=ExitCode.IO_CONFIG,
-            reason_code=ReasonCode.CAS_CONFLICT,
+        raise _cas_conflict(f"Refusing recovery overwrite on unsafe destination {entry.rel_path}")
+    if not _matches_transaction_postimage(entry, raw, st):
+        raise _cas_conflict(
+            f"Refusing recovery removal of unowned or modified destination {entry.rel_path}"
         )
-    actual_sha = hashlib.sha256(raw).hexdigest()
-    if actual_sha != entry.expected_post_sha256 or stat.S_IMODE(st.st_mode) != entry.expected_mode:
-        raise DomainError(
-            f"Refusing recovery removal after intervening edit/mode change on {entry.rel_path}",
-            exit_code=ExitCode.IO_CONFIG,
-            reason_code=ReasonCode.CAS_CONFLICT,
-        )
-    os.unlink(entry.leaf_name, dir_fd=dir_fd)
-    fsync_labeled(dir_fd, f"recover_unlink_dir:{entry.target_dir}", hooks)
+    try:
+        os.unlink(entry.leaf_name, dir_fd=dir_fd)
+    except OSError as exc:
+        raise map_os_error(exc, entry.rel_path) from exc
+    if hooks.after_recover_mutation_before_fsync is not None:
+        hooks.after_recover_mutation_before_fsync(entry.rel_path)
+    try:
+        fsync_labeled(dir_fd, f"recover_unlink_dir:{entry.target_dir}", hooks)
+    except OSError as exc:
+        raise map_os_error(exc, entry.rel_path) from exc
 
 
-def _check_existing_recovery_state(
+def _restore_preimage_bytes(
+    dir_fd: int,
+    stage_fd: int,
     entry: WalEntryRecord,
-    raw: bytes | None,
-    st: os.stat_result | None,
-    err: object,
-) -> bool:
-    """Return True if already rolled back to verified preimage; raise on intervening edit."""
-    if raw is not None and st is not None:
-        actual_sha = hashlib.sha256(raw).hexdigest()
-        actual_mode = stat.S_IMODE(st.st_mode)
-        if actual_sha == entry.preimage_sha256 and actual_mode == entry.preimage_mode:
-            return True
-        if actual_sha != entry.expected_post_sha256 or actual_mode != entry.expected_mode:
-            raise DomainError(
-                f"Refusing recovery overwrite after intervening edit/mode change: {entry.rel_path}",
-                exit_code=ExitCode.IO_CONFIG,
-                reason_code=ReasonCode.CAS_CONFLICT,
-            )
-    elif err is not None and st is not None:
+    pre_b64: str,
+    pre_sha: str,
+    pre_mode: int,
+    hooks: WalFaultHooks,
+) -> None:
+    pre_bytes = base64.b64decode(pre_b64.encode("ascii"), validate=True)
+    if hashlib.sha256(pre_bytes).hexdigest() != pre_sha:
         raise DomainError(
-            f"Refusing recovery on non-regular destination {entry.rel_path}",
+            f"Corrupt recovery preimage digest for {entry.rel_path}",
             exit_code=ExitCode.IO_CONFIG,
-            reason_code=ReasonCode.CAS_CONFLICT,
+            reason_code=ReasonCode.IO_CONFIG_ERROR,
         )
-    return False
+    tmp_name = f"rec-{secrets.token_hex(8)}.tmp"
+    _ = write_temp_and_fsync(stage_fd, tmp_name, pre_bytes, pre_mode, "recover_stage", hooks)
+    try:
+        os.rename(tmp_name, entry.leaf_name, src_dir_fd=stage_fd, dst_dir_fd=dir_fd)
+    except OSError as exc:
+        raise map_os_error(exc, entry.rel_path) from exc
+    if hooks.after_recover_mutation_before_fsync is not None:
+        hooks.after_recover_mutation_before_fsync(entry.rel_path)
+    try:
+        fsync_labeled(dir_fd, f"recover_dir:{entry.target_dir}", hooks)
+    except OSError as exc:
+        raise map_os_error(exc, entry.rel_path) from exc
 
 
 def _recover_existing_entry(
@@ -120,7 +117,7 @@ def _recover_existing_entry(
     entry: WalEntryRecord,
     raw: bytes | None,
     st: os.stat_result | None,
-    err: object,
+    err: DriftKind | None,
     hooks: WalFaultHooks,
 ) -> None:
     if (
@@ -133,19 +130,27 @@ def _recover_existing_entry(
             exit_code=ExitCode.IO_CONFIG,
             reason_code=ReasonCode.IO_CONFIG_ERROR,
         )
-    if _check_existing_recovery_state(entry, raw, st, err):
-        return
-    pre_bytes = base64.b64decode(entry.preimage_bytes_b64.encode("ascii"))
-    if hashlib.sha256(pre_bytes).hexdigest() != entry.preimage_sha256:
-        raise DomainError(
-            f"Corrupt recovery preimage digest for {entry.rel_path}",
-            exit_code=ExitCode.IO_CONFIG,
-            reason_code=ReasonCode.IO_CONFIG_ERROR,
+    if err is not None or raw is None or st is None:
+        raise _cas_conflict(
+            f"Refusing recovery over missing or unsafe existing destination {entry.rel_path}"
         )
-    tmp_name = f"rec-{secrets.token_hex(8)}.tmp"
-    write_temp_and_fsync(stage_fd, tmp_name, pre_bytes, entry.preimage_mode, "recover_stage", hooks)
-    os.rename(tmp_name, entry.leaf_name, src_dir_fd=stage_fd, dst_dir_fd=dir_fd)
-    fsync_labeled(dir_fd, f"recover_dir:{entry.target_dir}", hooks)
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if actual_sha == entry.preimage_sha256 and stat.S_IMODE(st.st_mode) == entry.preimage_mode:
+        fsync_labeled(dir_fd, f"recover_noop_dir:{entry.target_dir}", hooks)
+        return
+    if not _matches_transaction_postimage(entry, raw, st):
+        raise _cas_conflict(
+            f"Refusing recovery overwrite of unowned or edited destination {entry.rel_path}"
+        )
+    _restore_preimage_bytes(
+        dir_fd,
+        stage_fd,
+        entry,
+        entry.preimage_bytes_b64,
+        entry.preimage_sha256,
+        entry.preimage_mode,
+        hooks,
+    )
 
 
 def _recover_single_entry(
@@ -198,23 +203,51 @@ def recover_unresolved_journal(
     hooks: WalFaultHooks,
 ) -> bool:
     """Idempotently roll back an unresolved journal if present; returns True when recovered."""
-    try:
-        jfd = os.open(JOURNAL_FILE_NAME, READ_OPEN_FLAGS, dir_fd=state_fd)
-    except FileNotFoundError:
+    raw = read_confined_journal_bytes(state_fd, root_dev)
+    if raw is None:
         return False
+    entries = parse_journal_entries(raw)
+    recover_journal_entries(root_fd, root_dev, stage_fd, entries, hooks)
+    try:
+        os.unlink(JOURNAL_FILE_NAME, dir_fd=state_fd)
+        fsync_labeled(state_fd, "state_dir_fd:recover_unlink", hooks)
     except OSError as exc:
         raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
-    try:
-        chunks: list[bytes] = []
-        while True:
-            chunk = os.read(jfd, 65_536)
-            if not chunk:
-                break
-            chunks.append(chunk)
-    finally:
-        os.close(jfd)
-    entries = parse_journal_entries(b"".join(chunks))
-    recover_journal_entries(root_fd, root_dev, stage_fd, entries, hooks)
-    os.unlink(JOURNAL_FILE_NAME, dir_fd=state_fd)
-    fsync_labeled(state_fd, "state_dir_fd:recover_unlink", hooks)
     return True
+
+
+def retire_journal_file(
+    state_fd: int,
+    label: str,
+    hooks: WalFaultHooks,
+    *,
+    fire_hooks: bool,
+) -> None:
+    """Unlink journal.json and fsync state_dir_fd with optional fault hooks."""
+    try:
+        os.unlink(JOURNAL_FILE_NAME, dir_fd=state_fd)
+    except OSError as exc:
+        raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
+    if fire_hooks and hooks.before_journal_unlink_fsync is not None:
+        hooks.before_journal_unlink_fsync()
+    try:
+        fsync_labeled(state_fd, label, hooks)
+    except OSError as exc:
+        raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
+    if fire_hooks and hooks.after_journal_unlink_fsync is not None:
+        hooks.after_journal_unlink_fsync()
+
+
+def cleanup_stage_dir(stage_fd: int) -> None:
+    """Remove any leftover temporary staged files inside the private stage directory."""
+    for name in os.listdir(stage_fd):
+        unlink_if_present(stage_fd, name)
+
+
+__all__ = [
+    "cleanup_stage_dir",
+    "parse_journal_entries",
+    "recover_journal_entries",
+    "recover_unresolved_journal",
+    "retire_journal_file",
+]

@@ -224,6 +224,7 @@
               ./flake.nix
               ./flake.lock
               ./nix/locked-versions.json
+              ./authoring/rules
               ./examples
               ./scripts
               (fs.fileFilter (file: !(lib.hasInfix "holdout" (lib.toLower file.name))) ./skills)
@@ -915,6 +916,8 @@
               ${agentGenHooksRsPkg}/bin/agent-gen-hook-dispatch --version
 
               # 5. Combined workspaceTestEnv: boundaries, nix self-check, packaging & parity tests
+              env -u PYTHONPATH ${agentGenApp}/bin/agent-gen rules validate \
+                authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml
               env -u PYTHONPATH ${workspaceTestEnv}/bin/python -m artagon_eval_core.packaging.boundary_check .
               env -u PYTHONPATH ${workspaceTestEnv}/bin/python -m artagon_eval_core.packaging.nix_check --offline
               env -u PYTHONPATH ${workspaceTestEnv}/bin/python -m pytest -q -p no:cacheprovider --import-mode=importlib \

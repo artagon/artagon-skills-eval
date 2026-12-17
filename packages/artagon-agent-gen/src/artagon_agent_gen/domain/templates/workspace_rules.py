@@ -36,6 +36,7 @@ from artagon_agent_gen.domain.templates._workspace_rules_ops import (
     render_claude_workspace_rule,
 )
 from artagon_agent_gen.domain.templates._workspace_rules_policy import (
+    RequiredCodexVector,
     WorkspaceRulePolicy,
     validate_workspace_rule_bundle,
 )
@@ -59,6 +60,7 @@ __all__ = [
     "FileBody",
     "ProjectToken",
     "RenderedWorkspaceRuleFile",
+    "RequiredCodexVector",
     "RuleDescription",
     "RuleGlob",
     "RuleGlobTuple",

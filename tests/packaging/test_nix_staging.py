@@ -26,6 +26,7 @@ from artagon_eval_core.packaging.staging import (
 
 _WORKSPACE = Path(__file__).resolve().parents[2]
 _DIRECTORIES = (
+    "authoring/rules/bodies",
     "examples",
     "scripts",
     "skills",
@@ -57,6 +58,9 @@ _FILES = (
     "flake.lock",
     "pyproject.toml",
     "README.md",
+    "authoring/rules/bundle.yaml",
+    "authoring/rules/policy.yaml",
+    "authoring/rules/bodies/py_rule_sample.md",
     "nix/locked-versions.json",
     "packages/artagon-agent-gen/pyproject.toml",
     "packages/artagon-agent-gen/README.md",
@@ -109,6 +113,21 @@ def test_stage_manifest_and_permissions(source: Path) -> None:
     }
     assert receipt.stat().st_mode & 0o777 == 0o600
     assert isinstance(stage_environment(source, stage_dir=target), Error)
+
+
+def test_stage_includes_authoring_rules_and_excludes_runtime_wal_state(source: Path) -> None:
+    wal_state = source / ".agent-gen-rules-state"
+    wal_state.mkdir(mode=0o700)
+    (wal_state / "journal.json").write_text('{"version":1,"entries":[]}', encoding="utf-8")
+    target = source.parent / "stage-rules"
+    result = stage_environment(source, stage_dir=target)
+    assert isinstance(result, Ok)
+    staged_paths = {entry.path for entry in result.ok.files}
+    assert "authoring/rules/bundle.yaml" in staged_paths
+    assert "authoring/rules/policy.yaml" in staged_paths
+    assert "authoring/rules/bodies/py_rule_sample.md" in staged_paths
+    assert not any(path.startswith(".agent-gen-rules-state") for path in staged_paths)
+    assert not (target / ".agent-gen-rules-state").exists()
 
 
 @pytest.mark.parametrize("name", sorted(FORBIDDEN_ROOT_NAMES))

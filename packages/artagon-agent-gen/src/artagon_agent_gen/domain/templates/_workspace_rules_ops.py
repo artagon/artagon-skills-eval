@@ -12,6 +12,7 @@ from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
 from artagon_agent_gen.domain.primitives import RawSafeRelPath, RawSha256Hex
 from artagon_agent_gen.domain.templates._workspace_rules_models import (
     CODEX_MAX_POLICY_BYTES,
+    OUT_OF_BOUNDS_DOC_NAMES,
     WORKSPACE_RULE_MACHINE_LOCAL_RE,
     AgyAlwaysOn,
     AgyGlob,
@@ -75,6 +76,14 @@ def render_claude_workspace_rule(rule: WorkspaceRule, normalized_body: str) -> s
         )
     match activation:
         case ClaudeAlways():
+            first_line = normalized_body.split("\n", 1)[0].strip()
+            if first_line == "---":
+                raise DomainError(
+                    f"Always-on Claude rule {rule.slug} body must not begin with YAML frontmatter",
+                    exit_code=ExitCode.POLICY,
+                    reason_code=ReasonCode.POLICY_VIOLATION,
+                    details={"slug": rule.slug},
+                )
             return normalized_body
         case ClaudePaths():
             path_lines = [
@@ -122,6 +131,14 @@ def _check_rendered_payload(
     generic_token_re: re.Pattern[str] | None,
     target_dir: Literal[".claude/rules", ".agents/rules", ".codex/rules"],
 ) -> RenderedWorkspaceRuleFile:
+    leaf = rel_path.rsplit("/", 1)[-1]
+    if leaf in OUT_OF_BOUNDS_DOC_NAMES:
+        raise DomainError(
+            f"Refusing to emit out-of-bounds root document {rel_path}",
+            exit_code=ExitCode.PATH_SAFETY,
+            reason_code=ReasonCode.PATH_SAFETY_VIOLATION,
+            details={"rel_path": rel_path},
+        )
     if WORKSPACE_RULE_MACHINE_LOCAL_RE.search(content) is not None:
         raise DomainError(
             f"Rendered rule {rel_path} contains a forbidden machine-local path or file URI",

@@ -27,11 +27,39 @@ required_rule_slugs:
   - "py_rule_frozen_adts_and_types"
   - "py_rule_testing_and_quality_gates"
   - "sh_rule_conventions"
+required_always_on_slugs:
+  - "ase_rule_security_and_subscription"
 required_codex_policy_slugs:
   - "ase_rule_exec_policy"
   - "py_rule_uv_packaging"
 require_non_empty_exec_policies: true
+allow_codex_allow_rules: false
 min_codex_forbidden_rules: 5
 min_codex_prompt_rules: 1
+required_codex_vectors:
+  - argv: ["rm", "-rf", "packages/"]
+    min_decision: forbidden
+  - argv: ["rm", "-fr", ".agents/skills"]
+    min_decision: forbidden
+  - argv: ["git", "reset", "--hard"]
+    min_decision: forbidden
+  - argv: ["git", "push", "--force", "origin", "main"]
+    min_decision: forbidden
+  - argv: ["git", "push", "-f", "origin", "main"]
+    min_decision: forbidden
+  - argv: ["git", "push", "--force-with-lease", "origin", "feature"]
+    min_decision: forbidden
+  - argv: ["git", "commit", "-m", "checkpoint"]
+    min_decision: prompt
+  - argv: ["git", "push", "origin", "main"]
+    min_decision: prompt
+  - argv: ["pip", "install", "ruff"]
+    min_decision: forbidden
+  - argv: ["pip3", "install", "pydantic>=2.0"]
+    min_decision: forbidden
+  - argv: ["python", "-m", "pip", "install", "pytest"]
+    min_decision: forbidden
+  - argv: ["python3", "-m", "pip", "install", "-e", "."]
+    min_decision: forbidden
 max_rule_bytes: 24000
 max_codex_policy_bytes: 200000

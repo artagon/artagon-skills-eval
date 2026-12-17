@@ -30,11 +30,14 @@ WORKSPACE_RULE_TARGET_DIRS: Final[tuple[str, ...]] = (
     ".codex/rules",
 )
 #: Root instruction files strictly out of bounds for workspace rule compilation.
-OUT_OF_BOUNDS_DOC_NAMES: Final[frozenset[str]] = frozenset({"AGENTS.md", "CLAUDE.md", "AGENT.md"})
+OUT_OF_BOUNDS_DOC_NAMES: Final[frozenset[str]] = frozenset(
+    {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "AGENT.md"}
+)
 
 #: Rejects concrete machine-local paths/URIs while permitting bare prose `file://` tokens.
 WORKSPACE_RULE_MACHINE_LOCAL_RE: Final[re.Pattern[str]] = re.compile(
-    r"(?:^|[\s\"'(`=])(?:/Users/|/home/|/opt/homebrew/|file://(?:/|[A-Za-z0-9._-]+/))"
+    r"(?i)(?:(?<![A-Za-z0-9_.~/-])(?:/Users/|/home/|/opt/homebrew/)"
+    r"|file:(?:/(?!/)|//(?:/|[A-Za-z0-9._-]+/)))"
 )
 _RULE_PREFIX_PATTERN: Final[str] = r"^[a-z][a-z0-9_]*_$"
 _PROJECT_IDENT_PATTERN: Final[str] = r"^[A-Za-z0-9][A-Za-z0-9_.-]*\*?$"

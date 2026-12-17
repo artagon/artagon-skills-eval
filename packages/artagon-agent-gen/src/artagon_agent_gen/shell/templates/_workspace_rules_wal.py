@@ -9,17 +9,19 @@ import os
 import secrets
 import stat
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from artagon_agent_gen.domain.config.drift import DriftKind
 from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
 from artagon_agent_gen.domain.templates.workspace_rules import RenderedWorkspaceRuleFile
+from artagon_agent_gen.shell._fs_ops import map_os_error
 from artagon_agent_gen.shell.templates._workspace_rules_inventory import (
     WORKSPACE_RULE_FILE_MODE,
     open_allowlisted_dir_readonly,
     read_regular_file_bytes_confined,
 )
 from artagon_agent_gen.shell.templates._workspace_rules_wal_io import (
-    JOURNAL_FILE_NAME,
+    JOURNAL_TMP_NAME,
     STAGE_DIR_NAME,
     STATE_DIR_NAME,
     WalEntryRecord,
@@ -33,8 +35,10 @@ from artagon_agent_gen.shell.templates._workspace_rules_wal_io import (
     write_temp_and_fsync,
 )
 from artagon_agent_gen.shell.templates._workspace_rules_wal_recover import (
+    cleanup_stage_dir,
     recover_journal_entries,
     recover_unresolved_journal,
+    retire_journal_file,
 )
 
 
@@ -47,73 +51,62 @@ class WalApplyResult:
     recovered_journal: bool
 
 
-def _absent_entry(item: RenderedWorkspaceRuleFile, leaf: str) -> WalEntryRecord:
+def _make_entry(
+    item: RenderedWorkspaceRuleFile,
+    leaf: str,
+    *,
+    absent: bool,
+    raw: bytes | None = None,
+    st: os.stat_result | None = None,
+) -> WalEntryRecord:
     return WalEntryRecord(
         rel_path=str(item.rel_path),
         target_dir=item.target_dir,
         leaf_name=leaf,
         expected_post_sha256=str(item.sha256),
         expected_mode=WORKSPACE_RULE_FILE_MODE,
-        absent=True,
-    )
-
-
-def _record_from_existing_bytes(
-    item: RenderedWorkspaceRuleFile,
-    leaf: str,
-    raw: bytes,
-    st: os.stat_result,
-) -> tuple[WalEntryRecord | None, bool]:
-    actual_sha = hashlib.sha256(raw).hexdigest()
-    actual_mode = stat.S_IMODE(st.st_mode)
-    if actual_sha == str(item.sha256) and actual_mode == WORKSPACE_RULE_FILE_MODE:
-        return None, True
-    return (
-        WalEntryRecord(
-            rel_path=str(item.rel_path),
-            target_dir=item.target_dir,
-            leaf_name=leaf,
-            expected_post_sha256=str(item.sha256),
-            expected_mode=WORKSPACE_RULE_FILE_MODE,
-            absent=False,
-            preimage_bytes_b64=base64.b64encode(raw).decode("ascii"),
-            preimage_sha256=actual_sha,
-            preimage_mode=actual_mode,
-            preimage_dev=st.st_dev,
-            preimage_ino=st.st_ino,
-        ),
-        False,
+        staged_dev=0,
+        staged_ino=0,
+        absent=absent,
+        preimage_bytes_b64=None if raw is None else base64.b64encode(raw).decode("ascii"),
+        preimage_sha256=None if raw is None else hashlib.sha256(raw).hexdigest(),
+        preimage_mode=None if st is None else stat.S_IMODE(st.st_mode),
+        preimage_dev=None if st is None else st.st_dev,
+        preimage_ino=None if st is None else st.st_ino,
     )
 
 
 def _snapshot_preimage(
-    root_fd: int,
-    root_dev: int,
-    item: RenderedWorkspaceRuleFile,
+    root_fd: int, root_dev: int, item: RenderedWorkspaceRuleFile
 ) -> tuple[WalEntryRecord | None, bool]:
     leaf = str(item.rel_path).rsplit("/", 1)[1]
     dir_fd, dir_drift = open_allowlisted_dir_readonly(root_fd, root_dev, item.target_dir)
     if dir_fd is None:
-        if dir_drift is not None and dir_drift.value != "missing":
+        if dir_drift is not None and dir_drift is not DriftKind.MISSING:
             raise DomainError(
                 f"Refusing compile into unsafe target directory {item.target_dir}",
                 exit_code=ExitCode.PATH_SAFETY,
                 reason_code=ReasonCode.SYMLINK_REJECTED,
             )
-        return _absent_entry(item, leaf), False
+        return _make_entry(item, leaf, absent=True), False
     try:
         raw, st, err = read_regular_file_bytes_confined(dir_fd, root_dev, leaf)
     finally:
         os.close(dir_fd)
-    if raw is None and st is None:
-        return _absent_entry(item, leaf), False
+    if err is DriftKind.MISSING:
+        return _make_entry(item, leaf, absent=True), False
     if err is not None or raw is None or st is None:
         raise DomainError(
             f"Refusing compile over symlink, special file, or hardlink: {item.rel_path}",
             exit_code=ExitCode.PATH_SAFETY,
             reason_code=ReasonCode.PATH_SAFETY_VIOLATION,
         )
-    return _record_from_existing_bytes(item, leaf, raw, st)
+    if (
+        hashlib.sha256(raw).hexdigest() == str(item.sha256)
+        and stat.S_IMODE(st.st_mode) == WORKSPACE_RULE_FILE_MODE
+    ):
+        return None, True
+    return _make_entry(item, leaf, absent=False, raw=raw, st=st), False
 
 
 def _revalidate_before_rename(dir_fd: int, root_dev: int, entry: WalEntryRecord) -> None:
@@ -128,28 +121,38 @@ def _revalidate_before_rename(dir_fd: int, root_dev: int, entry: WalEntryRecord)
             reason_code=ReasonCode.CAS_CONFLICT,
         )
     raw, st, err = read_regular_file_bytes_confined(dir_fd, root_dev, entry.leaf_name)
-    if err is not None or raw is None or st is None:
-        raise DomainError(
-            f"Intervening file removal or type change before rename: {entry.rel_path}",
-            exit_code=ExitCode.IO_CONFIG,
-            reason_code=ReasonCode.CAS_CONFLICT,
-        )
-    if (
-        st.st_dev != entry.preimage_dev
+    changed = (
+        err is not None
+        or raw is None
+        or st is None
+        or st.st_dev != entry.preimage_dev
         or st.st_ino != entry.preimage_ino
         or stat.S_IMODE(st.st_mode) != entry.preimage_mode
         or hashlib.sha256(raw).hexdigest() != entry.preimage_sha256
-    ):
+    )
+    if changed:
         raise DomainError(
-            f"Intervening edit, inode swap, or mode change before rename: {entry.rel_path}",
+            f"Intervening edit, removal, inode swap, or mode change before rename: {entry.rel_path}",
             exit_code=ExitCode.IO_CONFIG,
             reason_code=ReasonCode.CAS_CONFLICT,
         )
 
 
-def _cleanup_stage_dir(stage_fd: int) -> None:
-    for name in os.listdir(stage_fd):
-        unlink_if_present(stage_fd, name)
+def _rename_one_staged_entry(
+    dir_fd: int,
+    root_dev: int,
+    stage_fd: int,
+    entry: WalEntryRecord,
+    staged_name: str,
+    hooks: WalFaultHooks,
+) -> None:
+    if hooks.before_destination_rename is not None:
+        hooks.before_destination_rename(entry.rel_path)
+    _revalidate_before_rename(dir_fd, root_dev, entry)
+    try:
+        os.rename(staged_name, entry.leaf_name, src_dir_fd=stage_fd, dst_dir_fd=dir_fd)
+    except OSError as exc:
+        raise map_os_error(exc, entry.rel_path) from exc
 
 
 def _commit_staged_entries(
@@ -167,24 +170,22 @@ def _commit_staged_entries(
             if dir_fd is None:
                 dir_fd = open_allowlisted_dir_writable(root_fd, root_dev, entry.target_dir, hooks)
                 target_fds[entry.target_dir] = dir_fd
-            if hooks.before_destination_rename is not None:
-                hooks.before_destination_rename(entry.rel_path)
-            _revalidate_before_rename(dir_fd, root_dev, entry)
-            os.rename(staged_name, entry.leaf_name, src_dir_fd=stage_fd, dst_dir_fd=dir_fd)
+            _rename_one_staged_entry(dir_fd, root_dev, stage_fd, entry, staged_name, hooks)
             committed_out.append(entry)
             if hooks.after_destination_rename is not None:
                 hooks.after_destination_rename(entry.rel_path)
         for target_dir, dir_fd in sorted(target_fds.items()):
-            fsync_labeled(dir_fd, f"target_dir_fd:{target_dir}", hooks)
+            try:
+                fsync_labeled(dir_fd, f"target_dir_fd:{target_dir}", hooks)
+            except OSError as exc:
+                raise map_os_error(exc, target_dir) from exc
     finally:
         for dir_fd in target_fds.values():
             os.close(dir_fd)
 
 
 def _build_wal_plan(
-    root_fd: int,
-    root_dev: int,
-    rendered_files: Sequence[RenderedWorkspaceRuleFile],
+    root_fd: int, root_dev: int, rendered_files: Sequence[RenderedWorkspaceRuleFile]
 ) -> tuple[list[tuple[WalEntryRecord, RenderedWorkspaceRuleFile]], list[str]]:
     plan: list[tuple[WalEntryRecord, RenderedWorkspaceRuleFile]] = []
     unchanged: list[str] = []
@@ -205,7 +206,7 @@ def _stage_plan_files(
     staged_pairs: list[tuple[WalEntryRecord, str]] = []
     for idx, (rec, item) in enumerate(plan):
         staged_name = f"s{idx}-{secrets.token_hex(6)}.tmp"
-        write_temp_and_fsync(
+        staged_dev, staged_ino = write_temp_and_fsync(
             stage_fd,
             staged_name,
             item.content.encode("utf-8"),
@@ -213,7 +214,9 @@ def _stage_plan_files(
             f"staged_fd:{rec.rel_path}",
             hooks,
         )
-        staged_pairs.append((rec, staged_name))
+        staged_pairs.append(
+            (replace(rec, staged_dev=staged_dev, staged_ino=staged_ino), staged_name)
+        )
     return staged_pairs
 
 
@@ -226,9 +229,12 @@ def _stage_and_commit_under_lock(
     hooks: WalFaultHooks,
 ) -> WalApplyResult:
     recovered = recover_unresolved_journal(root_fd, root_dev, state_fd, stage_fd, hooks)
-    _cleanup_stage_dir(stage_fd)
+    cleanup_stage_dir(stage_fd)
+    unlink_if_present(state_fd, JOURNAL_TMP_NAME)
     plan, unchanged = _build_wal_plan(root_fd, root_dev, rendered_files)
     if not plan:
+        # Seal any prior interrupted journal unlink or orphan journal.tmp removal before returning.
+        fsync_labeled(state_fd, "state_dir_fd:unchanged_barrier", hooks)
         return WalApplyResult(written=(), unchanged=tuple(unchanged), recovered_journal=recovered)
     staged_pairs = _stage_plan_files(stage_fd, plan, hooks)
     publish_journal(state_fd, [rec for rec, _ in staged_pairs], hooks)
@@ -237,17 +243,11 @@ def _stage_and_commit_under_lock(
         _commit_staged_entries(root_fd, root_dev, stage_fd, staged_pairs, hooks, committed)
     except DomainError:
         recover_journal_entries(root_fd, root_dev, stage_fd, tuple(committed), hooks)
-        os.unlink(JOURNAL_FILE_NAME, dir_fd=state_fd)
-        fsync_labeled(state_fd, "state_dir_fd:rollback_unlink", hooks)
-        _cleanup_stage_dir(stage_fd)
+        retire_journal_file(state_fd, "state_dir_fd:rollback_unlink", hooks, fire_hooks=False)
+        cleanup_stage_dir(stage_fd)
         raise
-    os.unlink(JOURNAL_FILE_NAME, dir_fd=state_fd)
-    if hooks.before_journal_unlink_fsync is not None:
-        hooks.before_journal_unlink_fsync()
-    fsync_labeled(state_fd, "state_dir_fd:unlink", hooks)
-    if hooks.after_journal_unlink_fsync is not None:
-        hooks.after_journal_unlink_fsync()
-    _cleanup_stage_dir(stage_fd)
+    retire_journal_file(state_fd, "state_dir_fd:unlink", hooks, fire_hooks=True)
+    cleanup_stage_dir(stage_fd)
     return WalApplyResult(
         written=tuple(rec.rel_path for rec, _ in staged_pairs),
         unchanged=tuple(unchanged),
@@ -271,7 +271,6 @@ def apply_workspace_rules_transaction(
     stage_fd: int | None = None
     try:
         lock_fd = acquire_state_writer_lock(state_fd, root_dev)
-        # Unconditional parent fsync under writer lock closes Creator A mkdir->crash gap (R5-H1).
         fsync_labeled(root_fd, "state_dir_parent_fd", hooks)
         if hooks.after_parent_fsync is not None:
             hooks.after_parent_fsync()

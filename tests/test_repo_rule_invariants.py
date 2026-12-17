@@ -79,8 +79,11 @@ def test_pinned_repo_policy_invariants_zero_drift_and_scoped_retirement() -> Non
     assert policy.required_rule_slugs == EXPECTED_RULE_SLUGS
     assert policy.required_codex_policy_slugs == EXPECTED_CODEX_SLUGS
     assert policy.required_project_tokens == EXPECTED_PROJECT_TOKENS
+    assert policy.required_always_on_slugs == ("ase_rule_security_and_subscription",)
+    assert policy.allow_codex_allow_rules is False
     assert policy.min_codex_forbidden_rules >= 5
     assert policy.min_codex_prompt_rules >= 1
+    assert len(policy.required_codex_vectors) >= 12
 
     agents_before = (REPO_ROOT / "AGENTS.md").read_bytes()
     outcome = check_workspace_rules(
@@ -320,3 +323,64 @@ def test_negative_matrix_codex_engine_short_circuit_absence_timeout_and_mismatch
             codex_bin=wrong_bin,
         )
     assert mis_exc.value.exit_code is ExitCode.POLICY
+
+
+def test_r1_council_repo_invariants_substitution_frontmatter_and_precommit_parity(
+    tmp_path: Path,
+) -> None:
+    """Cover A-2 (same-count substitution), A-3 (body frontmatter), and A-10 (pre-commit hook)."""
+    import yaml
+
+    # A-2: Same-count substitution removing `git reset --hard` fails policy.yaml exit 3.
+    ws_sub = _copy_repo_rules_workspace(tmp_path / "sub")
+    b_sub = ws_sub / "authoring" / "rules" / "bundle.yaml"
+    p_sub = ws_sub / "authoring" / "rules" / "policy.yaml"
+    raw_b = yaml.safe_load(b_sub.read_text(encoding="utf-8"))
+    raw_b["exec_policies"][0]["rules"][1] = {
+        "pattern": ["noop_cmd", "--dummy"],
+        "decision": "forbidden",
+        "justification": "Dummy replacement keeping identical count.",
+        "match": [["noop_cmd", "--dummy"]],
+        "not_match": [["noop_cmd", "--ok"]],
+    }
+    _ = b_sub.write_text(yaml.safe_dump(raw_b, sort_keys=False), encoding="utf-8")
+    with pytest.raises(DomainError) as sub_exc:
+        _ = compile_workspace_rules(b_sub, ws_sub, policy_path=p_sub)
+    assert sub_exc.value.exit_code is ExitCode.POLICY
+
+    # A-3: Leading YAML frontmatter in always-on security rule fails closed without writing disk.
+    ws_fm = _copy_repo_rules_workspace(tmp_path / "fm")
+    sec_body = ws_fm / "authoring/rules/bodies/ase_rule_security_and_subscription.md"
+    claude_sec = ws_fm / ".claude/rules/ase_rule_security_and_subscription.md"
+    before_bytes = claude_sec.read_bytes()
+    _ = sec_body.write_text(
+        '---\npaths:\n  - "never/matches.zzz"\n---\n\n' + sec_body.read_text("utf-8"),
+        encoding="utf-8",
+    )
+    with pytest.raises(DomainError) as fm_exc:
+        _ = compile_workspace_rules(
+            ws_fm / "authoring/rules/bundle.yaml",
+            ws_fm,
+            policy_path=ws_fm / "authoring/rules/policy.yaml",
+        )
+    assert fm_exc.value.exit_code is ExitCode.POLICY
+    assert claude_sec.read_bytes() == before_bytes
+
+    # A-10: .pre-commit-config.yaml agent-rules-check hook uses optional codex-engine parity.
+    precommit = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text("utf-8"))
+    hooks = precommit["repos"][0]["hooks"]
+    rules_hook = next(h for h in hooks if h["id"] == "agent-rules-check")
+    entry = str(rules_hook["entry"])
+    assert "agent-gen rules check authoring/rules/bundle.yaml" in entry
+    assert "--codex-engine" in entry
+    assert "--require-codex" not in entry
+    no_codex = check_workspace_rules(
+        BUNDLE_PATH,
+        REPO_ROOT,
+        policy_path=POLICY_PATH,
+        codex_engine=True,
+        require_codex=False,
+        base_env={"PATH": ""},
+    )
+    assert no_codex.exit_code is ExitCode.OK
+    assert no_codex.codex_engine.status == "skipped_absent"

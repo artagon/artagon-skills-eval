@@ -543,9 +543,71 @@ jobs:
                   raise SystemExit(f"Negative server-loss control failed: {(stopped_res.returncode, stopped_res.stderr)}")
           PY
 
+  prepare-codex-rules-inputs:
+    name: Stage SHA-256-pinned Codex CLI and locked wheelhouse
+    needs: [build-python, assemble]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Checkout exact release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.11.7'
+          require-checksums: true
+      - name: Stage locked dependency wheelhouse and SHA-256-pinned Codex binary
+        shell: bash
+        env:
+          CODEX_RELEASE_TAG: "rust-v0.178.0"
+          CODEX_ASSET_NAME: "codex-x86_64-unknown-linux-musl.tar.gz"
+          CODEX_ASSET_BIN: "codex-x86_64-unknown-linux-musl"
+          CODEX_ASSET_SHA256: "0509630fd2a65c6dd96b3bb6fdd7e3922c78899b324be86748f6fc3535b8705f"
+        run: |
+          set -euo pipefail
+          stage_dir="$GITHUB_WORKSPACE/codex-inputs"
+          mkdir -p "$stage_dir/wheelhouse" "$stage_dir/bin"
+          uv export --frozen --package artagon-agent-gen --no-dev --no-editable \
+            --no-emit-workspace --format requirements-txt --no-header \
+            --output-file "$stage_dir/requirements.txt"
+          python -m pip download --disable-pip-version-check --require-hashes \
+            --only-binary=:all: -r "$stage_dir/requirements.txt" \
+            -d "$stage_dir/wheelhouse"
+          codex_tmp="$(mktemp -d "$RUNNER_TEMP/codex-dl.XXXXXX")"
+          chmod 0700 "$codex_tmp"
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            "https://github.com/openai/codex/releases/download/${CODEX_RELEASE_TAG}/${CODEX_ASSET_NAME}" \
+            -o "${codex_tmp}/${CODEX_ASSET_NAME}"
+          printf '%s  %s\n' "${CODEX_ASSET_SHA256}" "${codex_tmp}/${CODEX_ASSET_NAME}" | sha256sum -c -
+          tar -xzf "${codex_tmp}/${CODEX_ASSET_NAME}" -C "${codex_tmp}" "${CODEX_ASSET_BIN}"
+          install -m 0755 "${codex_tmp}/${CODEX_ASSET_BIN}" "$stage_dir/bin/codex"
+          (
+            cd "$stage_dir"
+            sha256sum requirements.txt bin/codex wheelhouse/*.whl > SHA256SUMS.inputs
+          )
+      - name: Upload staged Codex verification inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codex-rules-verify-inputs
+          path: codex-inputs/
+          if-no-files-found: error
+
   verify-codex-rules:
     name: Offline SHA-256-pinned Codex execpolicy rules gate
-    needs: [build-python, assemble]
+    needs: [build-python, assemble, prepare-codex-rules-inputs]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -569,41 +631,61 @@ jobs:
         with:
           name: release-bundle
           path: dist
-      - name: Provision SHA-256-pinned Codex CLI and verify workspace rules offline
+      - name: Download staged Codex verification inputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: codex-rules-verify-inputs
+          path: codex-inputs
+      - name: Verify candidate wheel and workspace rules strictly offline (unshare --net)
         shell: bash
-        env:
-          CODEX_RELEASE_TAG: "rust-v0.178.0"
-          CODEX_ASSET_NAME: "codex-x86_64-unknown-linux-musl.tar.gz"
-          CODEX_ASSET_BIN: "codex-x86_64-unknown-linux-musl"
-          CODEX_ASSET_SHA256: "0509630fd2a65c6dd96b3bb6fdd7e3922c78899b324be86748f6fc3535b8705f"
         run: |
           set -euo pipefail
           (cd dist && sha256sum -c SHA256SUMS)
+          (cd codex-inputs && sha256sum -c SHA256SUMS.inputs)
+          chmod 0755 codex-inputs/bin/codex
           DIST_ABS="$(cd dist && pwd)"
-          AG_WHEEL="$(ls "$DIST_ABS"/artagon_agent_gen-*.whl)"
-          python -m venv "$RUNNER_TEMP/rules-venv"
-          "$RUNNER_TEMP/rules-venv/bin/python" -m pip install --disable-pip-version-check \
-            "$AG_WHEEL"
-          "$RUNNER_TEMP/rules-venv/bin/agent-gen" --version
-          # Negative control: missing codex binary with --require-codex must fail closed.
-          if PATH="" "$RUNNER_TEMP/rules-venv/bin/agent-gen" rules check \
-            authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml \
-            --layout workspace --codex-engine --require-codex; then
-            echo "FAIL: missing codex binary unexpectedly passed under --require-codex" >&2
-            exit 1
-          fi
-          codex_stage="$(mktemp -d "$RUNNER_TEMP/codex-bin.XXXXXX")"
-          chmod 0700 "$codex_stage"
-          curl -fsSL --proto '=https' --tlsv1.2 \
-            "https://github.com/openai/codex/releases/download/${CODEX_RELEASE_TAG}/${CODEX_ASSET_NAME}" \
-            -o "${codex_stage}/${CODEX_ASSET_NAME}"
-          printf '%s  %s\n' "${CODEX_ASSET_SHA256}" "${codex_stage}/${CODEX_ASSET_NAME}" | sha256sum -c -
-          tar -xzf "${codex_stage}/${CODEX_ASSET_NAME}" -C "${codex_stage}" "${CODEX_ASSET_BIN}"
-          install -m 0755 "${codex_stage}/${CODEX_ASSET_BIN}" "${codex_stage}/codex"
-          "${codex_stage}/codex" --version
-          PATH="${codex_stage}:$PATH" "$RUNNER_TEMP/rules-venv/bin/agent-gen" rules check \
-            authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml \
-            --layout workspace --codex-engine --require-codex
+          INPUTS_ABS="$(cd codex-inputs && pwd)"
+          PYTHON_BIN="$(command -v python)"
+          mkdir -p "$RUNNER_TEMP/offline-home" "$RUNNER_TEMP/offline-tmp"
+          chmod 0700 "$RUNNER_TEMP/offline-home" "$RUNNER_TEMP/offline-tmp"
+          sudo unshare --net -- env -i \
+            HOME="$RUNNER_TEMP/offline-home" \
+            TMPDIR="$RUNNER_TEMP/offline-tmp" \
+            LANG=C.UTF-8 \
+            PATH="/usr/bin:/bin" \
+            PIP_NO_INDEX=1 \
+            DIST_ABS="$DIST_ABS" \
+            INPUTS_ABS="$INPUTS_ABS" \
+            VENV_DIR="$RUNNER_TEMP/rules-venv" \
+            PYTHON_BIN="$PYTHON_BIN" \
+            REPO_DIR="$GITHUB_WORKSPACE" \
+            bash -euo pipefail -c '
+              cd "$REPO_DIR"
+              AG_WHEEL="$(ls "$DIST_ABS"/artagon_agent_gen-*.whl)"
+              "$PYTHON_BIN" -m venv "$VENV_DIR"
+              "$VENV_DIR/bin/python" -m pip install --disable-pip-version-check \
+                --no-index --find-links "$INPUTS_ABS/wheelhouse" \
+                --require-hashes -r "$INPUTS_ABS/requirements.txt"
+              "$VENV_DIR/bin/python" -m pip install --disable-pip-version-check \
+                --no-index --no-deps "$AG_WHEEL"
+              "$VENV_DIR/bin/agent-gen" --version
+              # Negative control: missing codex binary must exit 5 with failed_missing.
+              set +e
+              neg_out="$(PATH="" "$VENV_DIR/bin/agent-gen" rules check \
+                authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml \
+                --layout workspace --codex-engine --require-codex --format json)"
+              neg_rc=$?
+              set -e
+              "$PYTHON_BIN" -c "import json, sys; rc=int(sys.argv[1]); p=json.loads(sys.argv[2]); assert rc == 5 and p.get(\"ok\") is False and p.get(\"error\", {}).get(\"details\", {}).get(\"codex_engine\") == \"failed_missing\", (rc, p)" \
+                "$neg_rc" "$neg_out"
+              # Positive verification: staged SHA-256-pinned Codex binary passes offline.
+              "$INPUTS_ABS/bin/codex" --version
+              pos_out="$(PATH="$INPUTS_ABS/bin:/usr/bin:/bin" "$VENV_DIR/bin/agent-gen" rules check \
+                authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml \
+                --layout workspace --codex-engine --require-codex --format json)"
+              "$PYTHON_BIN" -c "import json, sys; p=json.loads(sys.argv[1]); assert p.get(\"ok\") is True and p.get(\"drift\", {}).get(\"has_drift\") is False and p.get(\"codex_engine\", {}).get(\"status\") == \"passed\" and int(p.get(\"codex_engine\", {}).get(\"checked_vectors\", 0)) > 0, p" \
+                "$pos_out"
+            '
 
   publish:
     needs: [build-python, assemble, verify-python-consumers, verify-consumers, verify-codex-rules]

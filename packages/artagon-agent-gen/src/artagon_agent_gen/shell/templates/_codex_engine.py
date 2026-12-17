@@ -15,7 +15,6 @@ from typing import Final, cast
 from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
 from artagon_agent_gen.domain.templates.codex_execpolicy import (
     CodexExecPolicyBundle,
-    CodexPrefixRule,
     combined_codex_decision,
     matched_prefix_for_pattern,
 )
@@ -141,56 +140,79 @@ def _invoke_codex_check(
     return raw_dict
 
 
-def _matches_rule_identity(
-    matched_rules: Sequence[object],
-    rule: CodexPrefixRule,
-    expected_prefix: tuple[str, ...] | None,
-) -> bool:
+type _MatchIdentity = tuple[tuple[str, ...], str, str]
+
+
+def _expected_match_identities(
+    bundles: Sequence[CodexExecPolicyBundle],
+    argv: Sequence[str],
+) -> frozenset[_MatchIdentity]:
+    expected: set[_MatchIdentity] = set()
+    for bundle in bundles:
+        for rule in bundle.rules:
+            prefix = matched_prefix_for_pattern(rule.pattern, argv)
+            if prefix is not None:
+                expected.add((prefix, rule.decision, rule.justification))
+    return frozenset(expected)
+
+
+def _parse_observed_identities(matched_rules: Sequence[object]) -> frozenset[_MatchIdentity]:
+    observed: set[_MatchIdentity] = set()
     for item in matched_rules:
         if not isinstance(item, dict):
-            continue
+            raise DomainError(
+                "codex execpolicy check returned non-object matchedRules entry",
+                exit_code=ExitCode.IO_CONFIG,
+                reason_code=ReasonCode.IO_CONFIG_ERROR,
+                details={"codex_engine": "failed_malformed_output"},
+            )
         inner = cast("dict[str, object]", item).get("prefixRuleMatch")
         if not isinstance(inner, dict):
-            continue
+            raise DomainError(
+                "codex execpolicy check returned matchedRules entry without prefixRuleMatch",
+                exit_code=ExitCode.IO_CONFIG,
+                reason_code=ReasonCode.IO_CONFIG_ERROR,
+                details={"codex_engine": "failed_malformed_output"},
+            )
         match_obj = cast("dict[str, object]", inner)
         prefix = match_obj.get("matchedPrefix")
+        decision = match_obj.get("decision")
+        justification = match_obj.get("justification")
         if (
-            match_obj.get("decision") == rule.decision
-            and match_obj.get("justification") == rule.justification
-            and isinstance(prefix, list)
-            and (expected_prefix is None or tuple(cast("list[object]", prefix)) == expected_prefix)
+            not isinstance(prefix, list)
+            or not all(isinstance(tok, str) for tok in cast("list[object]", prefix))
+            or not isinstance(decision, str)
+            or not isinstance(justification, str)
         ):
-            return True
-    return False
+            raise DomainError(
+                "codex execpolicy check returned malformed prefixRuleMatch identity",
+                exit_code=ExitCode.IO_CONFIG,
+                reason_code=ReasonCode.IO_CONFIG_ERROR,
+                details={"codex_engine": "failed_malformed_output"},
+            )
+        observed.add((tuple(cast("list[str]", prefix)), decision, justification))
+    return frozenset(observed)
 
 
 def _assert_vector_result(
     payload: Mapping[str, object],
     *,
-    rule: CodexPrefixRule,
     bundles: Sequence[CodexExecPolicyBundle],
     argv: tuple[str, ...],
-    expect_rule_match: bool,
 ) -> None:
     matched_rules = cast("list[object]", payload["matchedRules"])
-    expected_prefix = matched_prefix_for_pattern(rule.pattern, argv) if expect_rule_match else None
-    has_identity = _matches_rule_identity(matched_rules, rule, expected_prefix)
-    if expect_rule_match and not has_identity:
+    expected_ids = _expected_match_identities(bundles, argv)
+    observed_ids = _parse_observed_identities(matched_rules)
+    if observed_ids != expected_ids:
         raise DomainError(
-            "codex execpolicy check missed expected rule pattern identity on match vector",
+            "codex execpolicy check matched rule identities did not match expected policy set",
             exit_code=ExitCode.POLICY,
             reason_code=ReasonCode.POLICY_VIOLATION,
             details={
                 "codex_engine": "failed_decision_mismatch",
-                "expected_decision": rule.decision,
+                "expected_match_count": len(expected_ids),
+                "observed_match_count": len(observed_ids),
             },
-        )
-    if not expect_rule_match and has_identity:
-        raise DomainError(
-            "codex execpolicy check unexpectedly matched rule identity on not_match vector",
-            exit_code=ExitCode.POLICY,
-            reason_code=ReasonCode.POLICY_VIOLATION,
-            details={"codex_engine": "failed_decision_mismatch"},
         )
     expected_combined = combined_codex_decision(bundles, argv)
     observed_decision = payload.get("decision")
@@ -220,6 +242,13 @@ def verify_codex_execpolicies(
 ) -> CodexEngineResult:
     """Verify staged .rules snapshots via live `codex execpolicy check` (patterns + precedence)."""
     if not bundles or not snapshots:
+        if require_codex:
+            raise DomainError(
+                "codex execpolicy check required (--require-codex) but bundle has no exec_policies",
+                exit_code=ExitCode.POLICY,
+                reason_code=ReasonCode.POLICY_VIOLATION,
+                details={"codex_engine": "failed_empty"},
+            )
         return CodexEngineResult(status="skipped_empty", checked_vectors=0)
     resolved_bin = (
         codex_bin if codex_bin is not None else shutil.which("codex", path=base_env.get("PATH"))
@@ -241,7 +270,7 @@ def verify_codex_execpolicies(
         clean_env = _build_sanitized_codex_env(base_env, tmp_dir)
         for bundle in bundles:
             for rule in bundle.rules:
-                for vec in rule.match:
+                for vec in (*rule.match, *rule.not_match):
                     payload = _invoke_codex_check(
                         resolved_bin,
                         rule_flags,
@@ -250,22 +279,7 @@ def verify_codex_execpolicies(
                         env=clean_env,
                         timeout_s=timeout_s,
                     )
-                    _assert_vector_result(
-                        payload, rule=rule, bundles=bundles, argv=vec, expect_rule_match=True
-                    )
-                    checked += 1
-                for vec in rule.not_match:
-                    payload = _invoke_codex_check(
-                        resolved_bin,
-                        rule_flags,
-                        vec,
-                        cwd=tmp_dir,
-                        env=clean_env,
-                        timeout_s=timeout_s,
-                    )
-                    _assert_vector_result(
-                        payload, rule=rule, bundles=bundles, argv=vec, expect_rule_match=False
-                    )
+                    _assert_vector_result(payload, bundles=bundles, argv=vec)
                     checked += 1
     return CodexEngineResult(status="passed", checked_vectors=checked)
 

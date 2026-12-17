@@ -38,6 +38,8 @@ class WalFaultHooks:
     after_destination_rename: Callable[[str], None] | None = None
     before_journal_unlink_fsync: Callable[[], None] | None = None
     after_journal_unlink_fsync: Callable[[], None] | None = None
+    after_target_dir_mkdir: Callable[[str], None] | None = None
+    after_recover_mutation_before_fsync: Callable[[str], None] | None = None
     during_recovery: Callable[[str], None] | None = None
 
 
@@ -50,6 +52,8 @@ class WalEntryRecord:
     leaf_name: str
     expected_post_sha256: str
     expected_mode: int
+    staged_dev: int
+    staged_ino: int
     absent: bool
     preimage_bytes_b64: str | None = None
     preimage_sha256: str | None = None
@@ -64,6 +68,8 @@ class WalEntryRecord:
             "leaf_name": self.leaf_name,
             "expected_post_sha256": self.expected_post_sha256,
             "expected_mode": self.expected_mode,
+            "staged_dev": self.staged_dev,
+            "staged_ino": self.staged_ino,
             "absent": self.absent,
             "preimage_bytes_b64": self.preimage_bytes_b64,
             "preimage_sha256": self.preimage_sha256,
@@ -96,21 +102,30 @@ def write_temp_and_fsync(
     mode: int,
     label: str,
     hooks: WalFaultHooks,
-) -> None:
-    """Create a fresh O_CREAT|O_EXCL|O_NOFOLLOW file, chmod, write, and fsync."""
-    fd = os.open(name, TMP_OPEN_FLAGS, mode, dir_fd=dir_fd)
+) -> tuple[int, int]:
+    """Create a fresh O_CREAT|O_EXCL|O_NOFOLLOW file, chmod, write, fsync, and return (dev, ino)."""
+    try:
+        fd = os.open(name, TMP_OPEN_FLAGS, mode, dir_fd=dir_fd)
+    except OSError as exc:
+        raise map_os_error(exc, name) from exc
     try:
         os.fchmod(fd, mode)
         view = memoryview(payload)
         while view:
             written = os.write(fd, view)
             view = view[written:]
+        st = os.fstat(fd)
         fsync_labeled(fd, label, hooks)
+    except OSError as exc:
+        os.close(fd)
+        unlink_if_present(dir_fd, name)
+        raise map_os_error(exc, name) from exc
     except BaseException:
         os.close(fd)
         unlink_if_present(dir_fd, name)
         raise
     os.close(fd)
+    return st.st_dev, st.st_ino
 
 
 def _verify_private_dir_fd(fd: int, root_dev: int, name: str) -> None:
@@ -211,8 +226,10 @@ def _step_writable_dir_seg(cur_fd: int, root_dev: int, seg: str, hooks: WalFault
         created = False
     except OSError as exc:
         raise map_os_error(exc, seg) from exc
-    if created:
-        fsync_labeled(cur_fd, f"mkdir_parent:{seg}", hooks)
+    if created and hooks.after_target_dir_mkdir is not None:
+        hooks.after_target_dir_mkdir(seg)
+    # Unconditionally sync every traversed parent under writer lock even on EEXIST (S-3).
+    fsync_labeled(cur_fd, f"mkdir_parent:{seg}", hooks)
     try:
         nxt = os.open(seg, DIR_OPEN_FLAGS, dir_fd=cur_fd)
     except OSError as exc:
@@ -264,10 +281,16 @@ def publish_journal(
         sort_keys=True,
     ).encode("utf-8")
     unlink_if_present(state_fd, JOURNAL_TMP_NAME)
-    write_temp_and_fsync(state_fd, JOURNAL_TMP_NAME, payload, 0o600, "journal_fd", hooks)
-    os.rename(JOURNAL_TMP_NAME, JOURNAL_FILE_NAME, src_dir_fd=state_fd, dst_dir_fd=state_fd)
+    _ = write_temp_and_fsync(state_fd, JOURNAL_TMP_NAME, payload, 0o600, "journal_fd", hooks)
+    try:
+        os.rename(JOURNAL_TMP_NAME, JOURNAL_FILE_NAME, src_dir_fd=state_fd, dst_dir_fd=state_fd)
+    except OSError as exc:
+        raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
     if hooks.before_journal_publish_fsync is not None:
         hooks.before_journal_publish_fsync()
-    fsync_labeled(state_fd, "state_dir_fd:publish", hooks)
+    try:
+        fsync_labeled(state_fd, "state_dir_fd:publish", hooks)
+    except OSError as exc:
+        raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
     if hooks.after_journal_publish_fsync is not None:
         hooks.after_journal_publish_fsync()

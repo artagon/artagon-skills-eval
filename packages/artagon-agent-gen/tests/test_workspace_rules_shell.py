@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import errno
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -668,3 +671,395 @@ def test_wal_absent_entry_rollback_and_corrupt_journal_fail_closed(tmp_path: Pat
         check_workspace_rules(bundle_path, tmp_path, policy_path=policy_path).exit_code
         is ExitCode.OK
     )
+
+
+def test_r1_council_yaml_key_budget_and_codex_sibling_identity(tmp_path: Path) -> None:
+    """Cover A-6 (4096/4097 YAML key+value node budget), A-5 (sibling identity), and F-6."""
+    # Exact 4096 boundary: 1 root + 2047 keys + 2047 values + 1 extra sequence?
+    # Flat mapping with N pairs = 1 (root) + 2*N nodes. 2047 pairs = 4095 nodes;
+    # adding a 1-element list as one value adds 1 node -> 4096 exact nodes!
+    pairs_4096 = "\n".join([f"k{i}: v{i}" for i in range(2046)] + ["k_last:\n  - item"])
+    parsed_4096 = parse_strict_yaml_mapping(pairs_4096, source_label="exact-4096.yaml")
+    assert len(parsed_4096) == 2047
+
+    # 2048 flat pairs = 1 + 4096 = 4097 nodes -> MUST fail closed with VALIDATION.
+    pairs_4097 = "\n".join(f"k{i}: v{i}" for i in range(2048))
+    with pytest.raises(DomainError) as over_exc:
+        _ = parse_strict_yaml_mapping(pairs_4097, source_label="over-4097.yaml")
+    assert over_exc.value.exit_code is ExitCode.VALIDATION
+
+    # F-6: --require-codex with empty exec_policies fails closed (failed_empty).
+    with pytest.raises(DomainError) as empty_exc:
+        _ = verify_codex_execpolicies((), (), require_codex=True, base_env={})
+    assert empty_exc.value.exit_code is ExitCode.POLICY
+    assert empty_exc.value.details.get("codex_engine") == "failed_empty"
+
+    # A-5: Sibling rules sharing identical justification do not conflict on not_match vectors.
+    shared_just = "Require explicit approval for git write operations."
+    sibling_bundle = CodexExecPolicyBundle(
+        slug="ase_rule_exec_sibling",
+        header="Header",
+        rules=(
+            CodexPrefixRule(
+                pattern=("git", "push"),
+                decision="prompt",
+                justification=shared_just,
+                match=(("git", "push", "origin", "main"),),
+                not_match=(("git", "commit", "-m", "ok"),),
+            ),
+            CodexPrefixRule(
+                pattern=("git", "commit"),
+                decision="prompt",
+                justification=shared_just,
+                match=(("git", "commit", "-m", "ok"),),
+                not_match=(("git", "push", "origin", "main"),),
+            ),
+            CodexPrefixRule(
+                pattern=("git", "push", "--force"),
+                decision="forbidden",
+                justification="Never force push.",
+                match=(("git", "push", "--force", "origin", "main"),),
+                not_match=(("git", "status"),),
+            ),
+        ),
+    )
+    snaps = (("ase_rule_exec_sibling.rules", render_codex_execpolicy(sibling_bundle).encode()),)
+    (tmp_path / "sib_ok").mkdir()
+    sib_ok = _make_fake_codex(
+        tmp_path / "sib_ok",
+        textwrap.dedent(
+            f"""\
+            import json, sys
+            argv = sys.argv[sys.argv.index("--") + 1:]
+            matches = []
+            dec = None
+            if argv[:3] == ["git", "push", "--force"]:
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "push"], "decision": "prompt", "justification": {shared_just!r}}}}})
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "push", "--force"], "decision": "forbidden", "justification": "Never force push."}}}})
+                dec = "forbidden"
+            elif argv[:2] == ["git", "push"]:
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "push"], "decision": "prompt", "justification": {shared_just!r}}}}})
+                dec = "prompt"
+            elif argv[:2] == ["git", "commit"]:
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "commit"], "decision": "prompt", "justification": {shared_just!r}}}}})
+                dec = "prompt"
+            print(json.dumps({{"matchedRules": matches, "decision": dec}}))
+            """
+        ),
+    )
+    ok_res = verify_codex_execpolicies(
+        (sibling_bundle,), snaps, require_codex=True, base_env={}, codex_bin=sib_ok
+    )
+    assert ok_res.status == "passed"
+    assert ok_res.checked_vectors == 6
+
+    # Correct overlapping identities with wrong top-level combined decision MUST fail closed.
+    (tmp_path / "sib_bad_dec").mkdir()
+    sib_bad_dec = _make_fake_codex(
+        tmp_path / "sib_bad_dec",
+        textwrap.dedent(
+            f"""\
+            import json, sys
+            argv = sys.argv[sys.argv.index("--") + 1:]
+            matches = []
+            dec = None
+            if argv[:3] == ["git", "push", "--force"]:
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "push"], "decision": "prompt", "justification": {shared_just!r}}}}})
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "push", "--force"], "decision": "forbidden", "justification": "Never force push."}}}})
+                dec = "prompt"
+            elif argv[:2] == ["git", "push"]:
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "push"], "decision": "prompt", "justification": {shared_just!r}}}}})
+                dec = "prompt"
+            elif argv[:2] == ["git", "commit"]:
+                matches.append({{"prefixRuleMatch": {{"matchedPrefix": ["git", "commit"], "decision": "prompt", "justification": {shared_just!r}}}}})
+                dec = "prompt"
+            print(json.dumps({{"matchedRules": matches, "decision": dec}}))
+            """
+        ),
+    )
+    with pytest.raises(DomainError) as dec_exc:
+        _ = verify_codex_execpolicies(
+            (sibling_bundle,), snaps, require_codex=True, base_env={}, codex_bin=sib_bad_dec
+        )
+    assert dec_exc.value.exit_code is ExitCode.POLICY
+    assert dec_exc.value.details.get("expected_decision") == "forbidden"
+    assert dec_exc.value.details.get("observed_decision") == "prompt"
+
+    # Malformed matchedRules entry fails closed with IO_CONFIG.
+    (tmp_path / "sib_mal").mkdir()
+    sib_mal = _make_fake_codex(
+        tmp_path / "sib_mal",
+        'import json; print(json.dumps({"matchedRules": [{"unexpected": 1}], "decision": None}))',
+    )
+    with pytest.raises(DomainError) as mal_exc:
+        _ = verify_codex_execpolicies(
+            (sibling_bundle,), snaps, require_codex=True, base_env={}, codex_bin=sib_mal
+        )
+    assert mal_exc.value.exit_code is ExitCode.IO_CONFIG
+
+
+def test_r1_council_wal_journal_confinement_and_malformed_schemas(tmp_path: Path) -> None:
+    """Cover F-1, A-7, and F-5b: planted traversal journals & bad schemas fail closed cleanly."""
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    bundle_path, policy_path = _write_authoring_fixture(ws)
+    agents_md = ws / "AGENTS.md"
+    _ = agents_md.write_text("# Untouched AGENTS\n", encoding="utf-8")
+    outside_target = tmp_path / "outside.sh"
+    state_dir = ws / STATE_DIR_NAME
+    state_dir.mkdir(mode=0o700)
+    journal_path = state_dir / JOURNAL_FILE_NAME
+
+    payload = b"#!/bin/sh\necho pwn\n"
+    payload_sha = hashlib.sha256(payload).hexdigest()
+    payload_b64 = base64.b64encode(payload).decode("ascii")
+    valid_first = {
+        "rel_path": ".claude/rules/py_rule_sample.md",
+        "target_dir": ".claude/rules",
+        "leaf_name": "py_rule_sample.md",
+        "expected_post_sha256": payload_sha,
+        "expected_mode": 0o644,
+        "staged_dev": 1,
+        "staged_ino": 1,
+        "absent": True,
+        "preimage_bytes_b64": None,
+        "preimage_sha256": None,
+        "preimage_mode": None,
+        "preimage_dev": None,
+        "preimage_ino": None,
+    }
+    bad_journals: tuple[tuple[object, ExitCode], ...] = (
+        (
+            {
+                "version": 1,
+                "entries": [
+                    {
+                        **valid_first,
+                        "leaf_name": "../../../outside.sh",
+                        "absent": False,
+                        "preimage_bytes_b64": payload_b64,
+                        "preimage_sha256": payload_sha,
+                        "preimage_mode": 0o755,
+                        "preimage_dev": 1,
+                        "preimage_ino": 2,
+                    }
+                ],
+            },
+            ExitCode.PATH_SAFETY,
+        ),
+        (
+            {
+                "version": 1,
+                "entries": [{**valid_first, "leaf_name": "../../AGENTS.md"}],
+            },
+            ExitCode.PATH_SAFETY,
+        ),
+        (
+            {
+                "version": 1,
+                "entries": [valid_first, {**valid_first, "leaf_name": "../bad.md"}],
+            },
+            ExitCode.PATH_SAFETY,
+        ),
+        ([], ExitCode.IO_CONFIG),
+        ({"version": 1, "entries": [{}]}, ExitCode.IO_CONFIG),
+        ({"version": 1, "entries": [1]}, ExitCode.IO_CONFIG),
+        ({"version": 1, "entries": [valid_first, valid_first]}, ExitCode.IO_CONFIG),
+    )
+    for bad_doc, expected_code in bad_journals:
+        _ = journal_path.write_text(json.dumps(bad_doc), encoding="utf-8")
+        os.chmod(journal_path, 0o600)
+        with pytest.raises(DomainError) as exc:
+            _ = compile_workspace_rules(bundle_path, ws, policy_path=policy_path)
+        assert exc.value.exit_code is expected_code
+        assert not outside_target.exists()
+        assert agents_md.read_text("utf-8") == "# Untouched AGENTS\n"
+        assert journal_path.exists()
+
+    # Symlinked journal fails closed with PATH_SAFETY.
+    journal_path.unlink()
+    decoy = tmp_path / "decoy-journal.json"
+    _ = decoy.write_text('{"version":1,"entries":[]}', encoding="utf-8")
+    os.symlink(decoy, journal_path)
+    with pytest.raises(DomainError) as sym_exc:
+        _ = compile_workspace_rules(bundle_path, ws, policy_path=policy_path)
+    assert sym_exc.value.exit_code is ExitCode.PATH_SAFETY
+
+
+def test_r1_council_wal_recovery_conflicts_and_inode_proof(tmp_path: Path) -> None:
+    """Cover S-1/A-8 (deletion/symlink CAS conflict) and S-9 (postimage inode/dev proof)."""
+    # 1) S-1 / A-8: Intervening deletion or symlink replacement after crash -> CAS_CONFLICT.
+    ws_del = tmp_path / "del"
+    ws_del.mkdir()
+    b_del, p_del = _write_authoring_fixture(ws_del, body_text="# V1\n")
+    _ = compile_workspace_rules(b_del, ws_del, policy_path=p_del)
+    _write_authoring_fixture(ws_del, body_text="# V2\n")
+    seen_del: list[str] = []
+
+    def _crash_after_one(rel: str) -> None:
+        seen_del.append(rel)
+        if len(seen_del) == 1:
+            raise _SimulatedCrash("mid-commit")
+
+    with pytest.raises(_SimulatedCrash):
+        _ = compile_workspace_rules(
+            b_del,
+            ws_del,
+            policy_path=p_del,
+            fault_hooks=WalFaultHooks(after_destination_rename=_crash_after_one),
+        )
+    target_del = ws_del / seen_del[0]
+    target_del.unlink()
+    with pytest.raises(DomainError) as del_exc:
+        _ = compile_workspace_rules(b_del, ws_del, policy_path=p_del)
+    assert del_exc.value.reason_code is ReasonCode.CAS_CONFLICT
+    assert not target_del.exists()
+    assert (ws_del / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()
+
+    # Replace vanished target with symlink -> still CAS_CONFLICT and symlink preserved.
+    decoy = tmp_path / "decoy.md"
+    _ = decoy.write_text("# Decoy\n", encoding="utf-8")
+    os.symlink(decoy, target_del)
+    with pytest.raises(DomainError) as link_exc:
+        _ = compile_workspace_rules(b_del, ws_del, policy_path=p_del)
+    assert link_exc.value.reason_code is ReasonCode.CAS_CONFLICT
+    assert target_del.is_symlink()
+    assert (ws_del / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()
+
+    # 2) S-9: Independently created file with matching bytes/mode (different inode) -> CAS_CONFLICT.
+    ws_ino = tmp_path / "ino"
+    ws_ino.mkdir()
+    b_ino, p_ino = _write_authoring_fixture(ws_ino, body_text="# Fresh\n")
+    first_renames: list[str] = []
+
+    def _crash_before_second(rel: str) -> None:
+        first_renames.append(rel)
+        if len(first_renames) == 2:
+            raise _SimulatedCrash("before-second-rename")
+
+    with pytest.raises(_SimulatedCrash):
+        _ = compile_workspace_rules(
+            b_ino,
+            ws_ino,
+            policy_path=p_ino,
+            fault_hooks=WalFaultHooks(before_destination_rename=_crash_before_second),
+        )
+    # Create the uncommitted second file externally with exact matching bytes & mode (new inode!).
+    second_rel = first_renames[1]
+    second_path = ws_ino / second_rel
+    second_path.parent.mkdir(parents=True, exist_ok=True)
+    # Read expected content from the first entry's sibling rendered payload via dry-run compile.
+    dry = compile_workspace_rules(b_ino, ws_ino, policy_path=p_ino, dry_run=True)
+    expected_content = next(
+        item.content for item in dry.rendered if str(item.rel_path) == second_rel
+    )
+    _ = second_path.write_text(expected_content, encoding="utf-8")
+    os.chmod(second_path, 0o644)
+    with pytest.raises(DomainError) as ino_exc:
+        _ = compile_workspace_rules(b_ino, ws_ino, policy_path=p_ino)
+    assert ino_exc.value.reason_code is ReasonCode.CAS_CONFLICT
+    assert second_path.exists()
+    assert (ws_ino / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()
+
+
+def test_r1_council_wal_fsync_barriers_and_oserror_rollback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cover S-2, S-3, S-6, S-7, and S-8/F-5a WAL fsync barriers and raw OSError rollback."""
+    # S-2 + S-3 + S-6 + S-7: Recovery no-op dir fsync, EEXIST nested parent fsync,
+    # unchanged state_dir_fd barrier, and orphan journal.tmp removal.
+    ws_bar = tmp_path / "barriers"
+    ws_bar.mkdir()
+    b_bar, p_bar = _write_authoring_fixture(ws_bar, body_text="# B1\n")
+
+    # S-3: Crash immediately after nested mkdir("rules") before parent fsync.
+    def _crash_nested_mkdir(seg: str) -> None:
+        if seg == "rules":
+            raise _SimulatedCrash("nested-mkdir")
+
+    with pytest.raises(_SimulatedCrash):
+        _ = compile_workspace_rules(
+            b_bar,
+            ws_bar,
+            policy_path=p_bar,
+            fault_hooks=WalFaultHooks(after_target_dir_mkdir=_crash_nested_mkdir),
+        )
+    fsyncs_s3: list[str] = []
+    _ = compile_workspace_rules(
+        b_bar, ws_bar, policy_path=p_bar, fault_hooks=WalFaultHooks(on_fsync=fsyncs_s3.append)
+    )
+    assert "mkdir_parent:rules" in fsyncs_s3
+
+    # S-2: Crash between recovery restore mutation and target dir fsync; retry still syncs target dir.
+    _write_authoring_fixture(ws_bar, body_text="# B2\n")
+    with pytest.raises(_SimulatedCrash):
+        _ = compile_workspace_rules(
+            b_bar,
+            ws_bar,
+            policy_path=p_bar,
+            fault_hooks=WalFaultHooks(
+                after_destination_rename=lambda _: (_ for _ in ()).throw(_SimulatedCrash("c1"))
+            ),
+        )
+    with pytest.raises(_SimulatedCrash):
+        _ = compile_workspace_rules(
+            b_bar,
+            ws_bar,
+            policy_path=p_bar,
+            fault_hooks=WalFaultHooks(
+                after_recover_mutation_before_fsync=lambda _: (_ for _ in ()).throw(
+                    _SimulatedCrash("c2")
+                )
+            ),
+        )
+    fsyncs_s2: list[str] = []
+    rec_s2 = compile_workspace_rules(
+        b_bar, ws_bar, policy_path=p_bar, fault_hooks=WalFaultHooks(on_fsync=fsyncs_s2.append)
+    )
+    assert rec_s2.recovered_journal is True
+    assert any(label.startswith("recover_noop_dir:") for label in fsyncs_s2)
+    noop_idx = next(i for i, lbl in enumerate(fsyncs_s2) if lbl.startswith("recover_noop_dir:"))
+    retire_idx = fsyncs_s2.index("state_dir_fd:recover_unlink")
+    assert noop_idx < retire_idx
+
+    # S-6 & S-7: Unchanged retry cleans orphan journal.tmp and syncs state_dir_fd before returning.
+    jtmp = ws_bar / STATE_DIR_NAME / "journal.tmp"
+    _ = jtmp.write_text('{"partial": true}', encoding="utf-8")
+    fsyncs_unchanged: list[str] = []
+    unchanged_res = compile_workspace_rules(
+        b_bar,
+        ws_bar,
+        policy_path=p_bar,
+        fault_hooks=WalFaultHooks(on_fsync=fsyncs_unchanged.append),
+    )
+    assert unchanged_res.written == ()
+    assert not jtmp.exists()
+    assert "state_dir_fd:unchanged_barrier" in fsyncs_unchanged
+
+    # 4) S-8 / F-5a: Raw OSError (ENOSPC) on second rename maps to IO_CONFIG and rolls back prefix.
+    ws_io = tmp_path / "enospc"
+    ws_io.mkdir()
+    b_io, p_io = _write_authoring_fixture(ws_io, body_text="# Orig\n")
+    _ = compile_workspace_rules(b_io, ws_io, policy_path=p_io)
+    orig_bytes = (ws_io / ".agents/rules/py_rule_clean.md").read_bytes()
+    _write_authoring_fixture(ws_io, body_text="# Updated\n")
+
+    real_rename = os.rename
+    rename_calls = 0
+
+    def _fail_second_target_rename(
+        src: str, dst: str, *, src_dir_fd: int | None = None, dst_dir_fd: int | None = None
+    ) -> None:
+        nonlocal rename_calls
+        if dst != JOURNAL_FILE_NAME:
+            rename_calls += 1
+            if rename_calls == 2:
+                raise OSError(errno.ENOSPC, "No space left on device")
+        real_rename(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+
+    monkeypatch.setattr(os, "rename", _fail_second_target_rename)
+    with pytest.raises(DomainError) as io_exc:
+        _ = compile_workspace_rules(b_io, ws_io, policy_path=p_io)
+    assert io_exc.value.exit_code is ExitCode.IO_CONFIG
+    assert (ws_io / ".agents/rules/py_rule_clean.md").read_bytes() == orig_bytes
+    assert not (ws_io / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()

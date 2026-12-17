@@ -504,11 +504,15 @@ def test_intermediate_pre_220_tag_refusal_and_release_codex_rules_gate(tmp_path:
         assert not (REPO_ROOT / ".git").exists()
         return
     live_release = live_release_path.read_text(encoding="utf-8")
+    assert "prepare-codex-rules-inputs:" in live_release
     assert "verify-codex-rules:" in live_release
-    assert "verify-codex-rules" in live_release.split("publish:", 1)[1]
-    assert "--codex-engine --require-codex" in live_release
+    assert "unshare --net" in live_release
+    assert "--no-index" in live_release
+    assert "--require-hashes" in live_release
+    assert "--no-deps" in live_release
     assert codex_pin["sha256"] in live_release
     assert codex_pin["tag"] in live_release
+    assert codex_pin["binary"] in live_release
     assert (
         mod.main(
             [
@@ -524,3 +528,55 @@ def test_intermediate_pre_220_tag_refusal_and_release_codex_rules_gate(tmp_path:
         )
         == 0
     )
+
+    # A-1 / S-4 / A-9 mutation tests against structural workflow parser (copied into tmp_path).
+    mut_root = tmp_path / "mut-release"
+    mut_root.mkdir()
+    _seed_workspace(mut_root, "0.2.0")
+    mut_ag = mut_root / "packages" / "artagon-agent-gen"
+    mut_ag.mkdir(parents=True)
+    (mut_ag / "pyproject.toml").write_text(
+        '[project]\nname = "artagon-agent-gen"\nversion = "2.2.0"\n', encoding="utf-8"
+    )
+    (mut_root / "flake.nix").write_text('{ version = "0.2.0"; version = "2.2.0"; }\n', "utf-8")
+    (mut_root / "authoring" / "rules").mkdir(parents=True)
+    (mut_root / "authoring" / "rules" / "bundle.yaml").write_text(
+        'schema_version: "rule-gen/v2"\n', "utf-8"
+    )
+    (mut_root / "nix").mkdir()
+    (mut_root / "nix" / "locked-versions.json").write_text(
+        (REPO_ROOT / "nix/locked-versions.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    mut_rel = mut_root / ".github" / "workflows" / "release.yml"
+    mut_rel.parent.mkdir(parents=True)
+    mut_rel.write_text(live_release, encoding="utf-8")
+    mut_argv = [
+        "--mode",
+        "versions",
+        "--repo-root",
+        str(mut_root),
+        "--expected-python-packages",
+        "10",
+        "--expect-agent-gen",
+    ]
+    assert mod.main(mut_argv) == 0
+
+    mutations = (
+        # Commenting out verify-codex-rules from publish.needs must fail closed even if name stays in comment.
+        live_release.replace(
+            "needs: [build-python, assemble, verify-python-consumers, verify-consumers, verify-codex-rules]",
+            "needs: [build-python, assemble, verify-python-consumers, verify-consumers] # verify-codex-rules",
+        ),
+        # Removing positive check while keeping negative control must fail closed.
+        live_release.replace('PATH="$INPUTS_ABS/bin:/usr/bin:/bin"', "# positive removed"),
+        # Removing failed_missing assertion from negative control must fail closed.
+        live_release.replace("failed_missing", "any_error"),
+        # Introducing curl inside verify-codex-rules must fail closed.
+        live_release.replace('"$INPUTS_ABS/bin/codex" --version', "curl -fsSL https://example.com"),
+        # Drifting CODEX_ASSET_SHA256 from locked-versions.json must fail closed.
+        live_release.replace(codex_pin["sha256"], "0" * 64),
+    )
+    for mutated_yml in mutations:
+        assert mutated_yml != live_release
+        mut_rel.write_text(mutated_yml, encoding="utf-8")
+        assert mod.main(mut_argv) == 2

@@ -75,8 +75,10 @@ def _node_budget_ok(node: yaml.Node, active: set[int], depth: int, budget: list[
 def _children_budget_ok(node: yaml.Node, active: set[int], depth: int, budget: list[int]) -> bool:
     if isinstance(node, yaml.MappingNode):
         for k_node, v_node in cast("list[tuple[yaml.Node, yaml.Node]]", node.value):
-            if not isinstance(k_node, yaml.ScalarNode) or not _node_budget_ok(
-                v_node, active, depth, budget
+            if (
+                not isinstance(k_node, yaml.ScalarNode)
+                or not _node_budget_ok(k_node, active, depth, budget)
+                or not _node_budget_ok(v_node, active, depth, budget)
             ):
                 return False
         return True

@@ -179,6 +179,13 @@ class CodexExecPolicyBundle(FrozenBase):
     header: CodexHeaderText
     rules: tuple[CodexPrefixRule, ...] = Field(min_length=1)
 
+    @model_validator(mode="after")
+    def _reject_duplicate_patterns(self) -> CodexExecPolicyBundle:
+        patterns = tuple(rule.pattern for rule in self.rules)
+        if len(frozenset(patterns)) != len(patterns):
+            raise ValueError("CodexExecPolicyBundle must not contain duplicate rule patterns")
+        return self
+
 
 def combined_codex_decision(
     bundles: Sequence[CodexExecPolicyBundle],

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -12,10 +12,30 @@ import sys
 import tarfile
 import tomllib
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Final, NoReturn, cast
+from typing import Final, NoReturn, Protocol, cast
+
+
+class _WorkflowValidator(Protocol):
+    def validate_rules_release_gate(
+        self, repo_root: Path, agent_gen_version: str | None, fail: Callable[[str], NoReturn]
+    ) -> None: ...
+    def verify_dist_checksums(
+        self, dist_dir: Path, expected_files: set[str], fail: Callable[[str], NoReturn]
+    ) -> None: ...
+
+
+def _load_workflow_validator() -> _WorkflowValidator:
+    helper = Path(__file__).resolve().with_name("_check_release_workflow.py")
+    spec = importlib.util.spec_from_file_location("_check_release_workflow", helper)
+    if spec is None or spec.loader is None:
+        _fail(f"Missing workflow validator helper: {helper}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return cast(_WorkflowValidator, mod)
+
 
 _SEMVER_RE: Final[re.Pattern[str]] = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 _PLUGIN_MANIFESTS: Final[tuple[str, ...]] = (
@@ -82,8 +102,9 @@ def _read_rust_workspace_version(repo_root: Path) -> str:
     if not cargo_toml.is_file():
         _fail(f"Missing Rust workspace manifest: {cargo_toml}")
     ws = cast(dict[str, object], tomllib.loads(cargo_toml.read_text("utf-8")).get("workspace", {}))
-    pkg = cast(dict[str, object], ws.get("package", {}))
-    return _check_semver(str(pkg.get("version", "")), str(cargo_toml))
+    return _check_semver(
+        str(cast(dict[str, object], ws.get("package", {})).get("version", "")), str(cargo_toml)
+    )
 
 
 def _check_manifests_and_flake(repo_root: Path, eval_version: str) -> None:
@@ -95,8 +116,9 @@ def _check_manifests_and_flake(repo_root: Path, eval_version: str) -> None:
         if str(loaded.get("version", "")) != eval_version:
             _fail(f"Version mismatch in {rel}: {loaded.get('version')!r}")
     apm = repo_root / "apm.yml"
-    apm_re = r"(?m)^version:\s*" + re.escape(eval_version) + r"\s*$"
-    if not apm.is_file() or not re.search(apm_re, apm.read_text(encoding="utf-8")):
+    if not apm.is_file() or not re.search(
+        rf"(?m)^version:\s*{re.escape(eval_version)}\s*$", apm.read_text("utf-8")
+    ):
         _fail("Version mismatch or missing apm.yml")
     flake = repo_root / "flake.nix"
     if not flake.is_file() or f'version = "{eval_version}"' not in flake.read_text("utf-8"):
@@ -118,20 +140,6 @@ def _collect_workspace_packages(repo_root: Path) -> tuple[str, list[str], str | 
     return eval_version, eval_pkgs, agent_gen_version
 
 
-def _check_rules_release_gate(repo_root: Path, agent_gen_version: str | None) -> None:
-    if agent_gen_version is None or not (repo_root / "authoring/rules/bundle.yaml").is_file():
-        return
-    if tuple(int(p) for p in agent_gen_version.split(".")) < (2, 2, 0):
-        _fail(f"Intermediate agent-gen {agent_gen_version} < 2.2.0 forbidden with authoring/rules/")
-    if f'version = "{agent_gen_version}"' not in (repo_root / "flake.nix").read_text("utf-8"):
-        _fail(f"flake.nix missing agent-gen version {agent_gen_version}")
-    rel_yml = repo_root / ".github/workflows/release.yml"
-    if rel_yml.is_file():
-        txt = rel_yml.read_text(encoding="utf-8")
-        if "verify-codex-rules" not in txt or "--codex-engine --require-codex" not in txt:
-            _fail("release.yml missing verify-codex-rules offline gate with --require-codex")
-
-
 def validate_versions(cfg: _CliArgs) -> VersionInventory:
     """Validate version consistency across eval, optional agent-gen, and Rust groups."""
     root = cfg.repo_root.resolve()
@@ -144,7 +152,7 @@ def validate_versions(cfg: _CliArgs) -> VersionInventory:
     if total_py != cfg.expected_python_packages:
         _fail(f"Expected {cfg.expected_python_packages} Python packages, found {total_py}")
     _check_manifests_and_flake(root, eval_version)
-    _check_rules_release_gate(root, agent_gen_version)
+    _load_workflow_validator().validate_rules_release_gate(root, agent_gen_version, _fail)
     if cfg.github_ref.startswith("refs/tags/") and cfg.github_ref != f"refs/tags/v{eval_version}":
         _fail(f"Tag {cfg.github_ref!r} does not match eval version v{eval_version}")
     rust_ver = _read_rust_workspace_version(root) if cfg.expect_rust_tarballs else None
@@ -178,57 +186,30 @@ def _audit_archive(path: Path, *, is_sdist: bool) -> None:
                 _check_archive_member_path(path.name, info.filename, is_sdist=False)
         return
     with tarfile.open(path) as tf:
-        for member in tf.getmembers():
-            if member.issym() or member.islnk():
-                _fail(f"Link entry forbidden in {path.name}: {member.name}")
-            _check_archive_member_path(path.name, member.name, is_sdist=is_sdist)
+        for m in tf.getmembers():
+            if m.issym() or m.islnk():
+                _fail(f"Link entry forbidden in {path.name}: {m.name}")
+            _check_archive_member_path(path.name, m.name, is_sdist=is_sdist)
 
 
 def _expected_dist_files(
     inv: VersionInventory, *, require_schemas: bool, expect_rust_tarballs: bool
 ) -> set[str]:
-    expected: set[str] = set()
     py_items = [(pkg, inv.eval_version) for pkg in inv.eval_packages]
     if inv.agent_gen_version is not None:
         py_items.append((_AGENT_GEN_PKG, inv.agent_gen_version))
-    for pkg, ver in py_items:
-        norm = _norm_dist(pkg)
-        expected.add(f"{norm}-{ver}-py3-none-any.whl")
-        expected.add(f"{norm}-{ver}.tar.gz")
+    expected = {
+        f"{_norm_dist(pkg)}-{ver}{ext}"
+        for pkg, ver in py_items
+        for ext in ("-py3-none-any.whl", ".tar.gz")
+    }
     if require_schemas:
         expected.add(f"schemas-v{inv.eval_version}.tar.gz")
     if expect_rust_tarballs and inv.rust_hooks_version is not None:
-        for target in _RUST_TARGETS:
-            expected.add(f"agent-gen-hooks-{inv.rust_hooks_version}-{target}.tar.gz")
+        expected.update(
+            f"agent-gen-hooks-{inv.rust_hooks_version}-{t}.tar.gz" for t in _RUST_TARGETS
+        )
     return expected
-
-
-def _parse_checksums(sums_path: Path) -> dict[str, str]:
-    recorded: dict[str, str] = {}
-    for raw in sums_path.read_text(encoding="utf-8").splitlines():
-        if not raw.strip():
-            continue
-        parts = raw.split(maxsplit=1)
-        if len(parts) != 2:
-            _fail(f"Malformed SHA256SUMS line: {raw!r}")
-        digest, fname = parts[0].strip(), parts[1].strip().lstrip("*")
-        if fname in recorded:
-            _fail(f"Duplicate SHA256SUMS entry: {fname}")
-        recorded[fname] = digest
-    return recorded
-
-
-def _verify_checksums(dist_dir: Path, expected_files: set[str]) -> None:
-    sums_path = dist_dir / "SHA256SUMS"
-    if not sums_path.is_file():
-        _fail("Missing SHA256SUMS")
-    recorded = _parse_checksums(sums_path)
-    if set(recorded) != expected_files:
-        _fail(f"SHA256SUMS inventory mismatch: {sorted(set(recorded) ^ expected_files)}")
-    for fname, expected_digest in recorded.items():
-        actual = hashlib.sha256((dist_dir / fname).read_bytes()).hexdigest()
-        if actual != expected_digest:
-            _fail(f"SHA256 mismatch for {fname}")
 
 
 def validate_dist(inv: VersionInventory, cfg: _CliArgs) -> None:
@@ -249,24 +230,32 @@ def validate_dist(inv: VersionInventory, cfg: _CliArgs) -> None:
         )
         _audit_archive(cfg.dist_dir / name, is_sdist=is_sdist)
     if cfg.require_checksums:
-        _verify_checksums(cfg.dist_dir, expected)
+        _load_workflow_validator().verify_dist_checksums(cfg.dist_dir, expected, _fail)
 
 
 def _write_github_output(output_path: Path, inv: VersionInventory) -> None:
-    lines = [f"version={inv.eval_version}"]
-    if inv.agent_gen_version is not None:
-        lines.append(f"agent_gen_version={inv.agent_gen_version}")
-    if inv.rust_hooks_version is not None:
-        lines.append(f"rust_hooks_version={inv.rust_hooks_version}")
+    lines = [
+        f"version={inv.eval_version}",
+        *([] if inv.agent_gen_version is None else [f"agent_gen_version={inv.agent_gen_version}"]),
+        *(
+            []
+            if inv.rust_hooks_version is None
+            else [f"rust_hooks_version={inv.rust_hooks_version}"]
+        ),
+    ]
     with output_path.open("a", encoding="utf-8") as handle:
         _ = handle.write("\n".join(lines) + "\n")
 
 
 def _parse_args(argv: Sequence[str] | None) -> _CliArgs:
     p = argparse.ArgumentParser(description="Validate polyglot release versions and dists.")
-    for flag in ("--expect-agent-gen", "--expect-rust-tarballs", "--require-schemas"):
+    for flag in (
+        "--expect-agent-gen",
+        "--expect-rust-tarballs",
+        "--require-schemas",
+        "--require-checksums",
+    ):
         _ = p.add_argument(flag, action="store_true")
-    _ = p.add_argument("--require-checksums", action="store_true")
     _ = p.add_argument("--mode", choices=("versions", "dist"), required=True)
     _ = p.add_argument("--repo-root", type=Path, default=Path())
     _ = p.add_argument("--dist-dir", type=Path, default=Path("dist"))
