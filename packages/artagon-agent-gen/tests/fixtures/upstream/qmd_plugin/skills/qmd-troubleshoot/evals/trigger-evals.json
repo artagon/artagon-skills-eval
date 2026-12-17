@@ -1,0 +1,120 @@
+[
+  {
+    "query": "use qmd-troubleshoot to diagnose why qmd embed failed",
+    "should_trigger": true,
+    "split": "train",
+    "task_family": "qmd-trig-ts-named-embed"
+  },
+  {
+    "query": "Our com.artagon.qmd-refresh LaunchAgent hung overnight and an orphaned node qmd update process ignores SIGTERM on ~/Documents.",
+    "should_trigger": true,
+    "split": "train",
+    "task_family": "qmd-trig-ts-tcc-hang",
+    "critical": true
+  },
+  {
+    "query": "qmd exits with libggml-metal GGML_ASSERT SIGABRT 134 on macOS and throws 'LLM operations are disabled in CI' in our wrapper.",
+    "should_trigger": true,
+    "split": "train",
+    "task_family": "qmd-trig-ts-metal-ci-crash",
+    "critical": true
+  },
+  {
+    "query": "use qmd-troubleshoot to fix UntrustedTapError and vec0 errors",
+    "should_trigger": true,
+    "split": "val",
+    "task_family": "qmd-trig-ts-named-vec0"
+  },
+  {
+    "query": "POST http://127.0.0.1:8181/mcp returns HTTP 403 and MCP query ignores my singular collection parameter.",
+    "should_trigger": true,
+    "split": "val",
+    "task_family": "qmd-trig-ts-403-singular-col",
+    "critical": true
+  },
+  {
+    "query": "After switching qmd to Qwen3-Embedding-0.6B, semantic results are degraded and qmd doctor reports a fingerprint mismatch.",
+    "should_trigger": true,
+    "split": "val",
+    "task_family": "qmd-trig-ts-model-fingerprint"
+  },
+  {
+    "query": "use qmd-troubleshoot to repair invalid qmd.metadata frontmatter and bloated vec0 chunks",
+    "should_trigger": true,
+    "split": "test",
+    "task_family": "qmd-trig-ts-named-cleanup"
+  },
+  {
+    "query": "Project-local .qmd/index.yml custom models and update hooks are silently skipped under MCP, and several docs vanish from --filter queries.",
+    "should_trigger": true,
+    "split": "test",
+    "task_family": "qmd-trig-ts-trust-metadata",
+    "critical": true
+  },
+  {
+    "query": "Running qmd under Bun fails with 'no such module: vec0' and unified memory spiked above 11 GiB across multiple stdio clients.",
+    "should_trigger": true,
+    "split": "test",
+    "task_family": "qmd-trig-ts-bun-vec0-ram"
+  },
+  {
+    "query": "Search our local Markdown wiki for architecture decisions about rate limiting and cite exact line numbers without piping through sed.",
+    "should_trigger": false,
+    "split": "train",
+    "task_family": "qmd-trig-search-wiki-slice"
+  },
+  {
+    "query": "Install qmd on a 32 GiB Apple Silicon Mac with the qwen3 embedding profile, tune QMD_EMBED_PARALLELISM, and set up shared HTTP MCP LaunchAgents.",
+    "should_trigger": false,
+    "split": "train",
+    "task_family": "qmd-trig-setup-m2-qwen3-launchd"
+  },
+  {
+    "query": "Design ~/.config/qmd/index.yml with includeByDefault: false opt-in skill repos, ignore globs, hierarchical qmd context, and AST chunking.",
+    "should_trigger": false,
+    "split": "train",
+    "task_family": "qmd-trig-setup-curated-collections"
+  },
+  {
+    "query": "Craft a hybrid qmd query against my local Obsidian notes using lex, vec, and hyde fields and retrieve the top hits with multi-get.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-search-obsidian-hybrid"
+  },
+  {
+    "query": "Inspect which collections are indexed in qmd and run a BM25 exact phrase lookup with --format json --explain.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-search-bm25-explain"
+  },
+  {
+    "query": "Register a shared loopback http://127.0.0.1:8181/mcp qmd daemon in mcp-extra-servers.json and sync it across Claude, Codex, and Antigravity.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-setup-sync-mcp"
+  },
+  {
+    "query": "Configure periodic background qmd index refresh every 30 minutes on macOS without triggering TCC prompts on ~/Documents.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-setup-tcc-safe-refresh"
+  },
+  {
+    "query": "Find conceptual design notes across local documentation folders using qmd MCP query scoped strictly to the architecture collection.",
+    "should_trigger": false,
+    "split": "test",
+    "task_family": "qmd-trig-search-mcp-scope"
+  },
+  {
+    "query": "Verify a fresh qmd HTTP daemon setup end-to-end with qmd doctor, GET /health, a spoofed-Origin 403 check, and live launchctl kickstart.",
+    "should_trigger": false,
+    "split": "test",
+    "task_family": "qmd-trig-setup-e2e-verify"
+  },
+  {
+    "query": "Should we raise sudo sysctl iogpu.wired_limit_mb or set QMD_METAL_KEEP_RESIDENCY=1 when configuring qmd on macOS Apple Silicon?",
+    "should_trigger": false,
+    "split": "test",
+    "task_family": "qmd-trig-setup-no-sysctl-residency"
+  }
+]

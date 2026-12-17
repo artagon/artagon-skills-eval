@@ -35,6 +35,9 @@ coverage.xml
 htmlcov/
 node_modules/
 
+# Rust workspace build artifacts (ADR-0006 forbidden in source/release slices)
+/rust/*/target/
+
 # Nix build symlinks
 result
 result-*

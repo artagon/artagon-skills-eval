@@ -1,0 +1,73 @@
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+deny = [
+    # Crypto / TLS / unmaintained lockfile / HTTP / RPC / FFI / glob / YAML / sandbox bans
+    { crate = "aws-lc-rs", reason = "Standardize on ring TLS 1.3 only" },
+    { crate = "aws-lc-sys", reason = "Standardize on ring TLS 1.3 only" },
+    { crate = "fs2", reason = "Unmaintained since 2018; use std::fs::File::try_lock() on Rust >= 1.89" },
+    { crate = "tiny_http", reason = "Use hyper/axum in hook-server only" },
+    { crate = "jsonrpsee", reason = "Use bounded NDJSON stdio/UDS lines codec" },
+    { crate = "rama", reason = "Use hyper/axum in hook-server only" },
+    { crate = "reqwest", reason = "Banned HTTP client stack; use opt-in ureq or hyper-client" },
+    { crate = "tonic", reason = "Banned gRPC stack; use http-proto + hyper-client for opt-in OTLP" },
+    { crate = "pyo3", reason = "Standalone Rust binaries only; zero CPython/GIL coupling" },
+    { crate = "globset", reason = "Mismatch on a/** semantics; use first-party PathGlob" },
+    { crate = "serde_yaml", reason = "Deprecated YAML parser; Rust hooks consume hook-policy/v1 JSON IR only" },
+    { crate = "serde_yml", reason = "RUSTSEC-2025-0068 unsoundness; banned" },
+    { crate = "cap-std", reason = "Use rustix openat(O_DIRECTORY | O_NOFOLLOW) confined roots" },
+    { crate = "interprocess", reason = "Use native UnixStream + tokio/rustix/nix peer_cred" },
+    { crate = "uds", reason = "Unmaintained; use std/tokio UnixStream + rustix/nix" },
+    { crate = "destructive_command_guard", reason = "Non-standard license rider" },
+
+    # All rejected third-party coding-agent hook crates
+    { crate = "agent-hooks-sdk", reason = "Use first-party hook-policy crate" },
+    { crate = "agent-control-spec", reason = "Use first-party hook-policy crate" },
+    { crate = "claude-agent-sdk-rs", reason = "Use first-party hook-policy crate" },
+    { crate = "claude-codes", reason = "Use first-party hook-policy crate" },
+    { crate = "claude-code-agent-sdk", reason = "Use first-party hook-policy crate" },
+    { crate = "agent-config", reason = "Use first-party hook-policy crate" },
+    { crate = "agent-adapt", reason = "Use first-party hook-policy crate" },
+    { crate = "agentgear", reason = "Use first-party hook-policy crate" },
+    { crate = "ai-agents-hooks", reason = "Use first-party hook-policy crate" },
+    { crate = "longline", reason = "Use first-party hook-policy crate" },
+    { crate = "agent-harness-adapter-core", reason = "Use first-party hook-policy crate" },
+    { crate = "claude-hook-advisor", reason = "Use first-party hook-policy crate" },
+    { crate = "rightkit-hooks", reason = "Use first-party hook-policy crate" },
+    { crate = "conclaude", reason = "Use first-party hook-policy crate" },
+    { crate = "cc-toolgate", reason = "Use first-party hook-policy crate" },
+    { crate = "claude-hooks", reason = "Use first-party hook-policy crate" },
+    { crate = "hooktop-core", reason = "Use first-party hook-policy crate" },
+]
+
+features = [
+    { crate = "rustls", deny = ["tls12", "aws_lc_rs", "aws-lc-rs"] },
+    { crate = "tokio-rustls", deny = ["tls12", "aws_lc_rs", "aws-lc-rs"] },
+    { crate = "serde_json", deny = ["arbitrary_precision", "unbounded_depth"] },
+    # opentelemetry-otlp 0.33.x has no `reqwest-rustls-webpki-roots` feature; the
+    # `reqwest` crate itself is banned above, so every reqwest edge stays denied.
+    { crate = "opentelemetry-otlp", deny = [
+        "grpc-tonic",
+        "reqwest-client",
+        "reqwest-blocking-client",
+        "reqwest-rustls",
+    ] },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

@@ -8,12 +8,15 @@ import shlex
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final, cast
 
 _BATCH_SIZE: Final[int] = 100
 _AST_TRIGGERS: Final[tuple[str, ...]] = ("sgconfig.yml", "rules/", "rule-tests/")
+_RUST_HOOKS_PREFIX: Final[str] = "rust/agent-gen-hooks-rs/"
+_RUST_MANIFEST: Final[str] = "rust/agent-gen-hooks-rs/Cargo.toml"
+_RUST_DENY_POLICY: Final[str] = "rust/agent-gen-hooks-rs/deny.toml"
 
 
 def _run_cmd(argv: Sequence[str], *, cwd: Path) -> int:
@@ -174,12 +177,48 @@ def _safe_pytest_target(path: str) -> str:
     return path if path.startswith(("./", "../", "/")) else f"./{path}"
 
 
+def _run_rust_checks(root: Path, touched: Sequence[str], uv_prefix: Sequence[str]) -> int:
+    if not any(p.startswith(_RUST_HOOKS_PREFIX) for p in touched):
+        return 0
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        _ = sys.stderr.write("FAIL check-diff: cargo not found on PATH\n")
+        return 127
+    for cmd in (
+        (cargo, "fmt", "--manifest-path", _RUST_MANIFEST, "--all", "--", "--check"),
+        (
+            cargo,
+            "clippy",
+            "--manifest-path",
+            _RUST_MANIFEST,
+            "--workspace",
+            "--all-targets",
+            "--locked",
+            "--",
+            "-D",
+            "warnings",
+        ),
+        (
+            *uv_prefix,
+            "python",
+            "scripts/run_cargo_deny.py",
+            "--manifest",
+            _RUST_MANIFEST,
+            "--policy",
+            _RUST_DENY_POLICY,
+            "--mode",
+            "offline",
+        ),
+    ):
+        if (rc := _run_cmd(cmd, cwd=root)) != 0:
+            return rc
+    return 0
+
+
 def _dispatch_pytest(
     root: Path, tool: str, files: Sequence[str], extra: Sequence[str], uv_prefix: Sequence[str]
 ) -> int:
-    has_conftest = (root / "tests/conftest.py").exists() and "tests/conftest.py" not in files
-    raw_targets = (("tests/conftest.py", *files) if has_conftest else tuple(files)) if files else ()
-    targets = tuple(_safe_pytest_target(p) for p in raw_targets)
+    targets = tuple(_safe_pytest_target(p) for p in files)
     tail = ("--", *targets) if targets else ()
     if tool == "pytest-prop":
         argv = (*uv_prefix, "pytest", "-m", "property", "--fail-on-skip", "-q", *extra, *tail)
@@ -193,16 +232,7 @@ def _dispatch_pytest(
     return _run_cmd(argv, cwd=root)
 
 
-def _run_diff_mode(root: Path, base: str | None, uv_prefix: Sequence[str]) -> int:
-    existing, touched, err = collect_changed_paths(root, base)
-    if err is not None or existing is None or touched is None:
-        _ = sys.stderr.write(f"FAIL check-diff: {err}\n")
-        return 2
-    py_files = tuple(p for p in existing if p.endswith(".py"))
-    if (rc := _run_python_checks(root, py_files, uv_prefix)) != 0:
-        return rc
-    if (rc := _run_ast_rule_checks(root, touched)) != 0:
-        return rc
+def _run_repo_scripts(root: Path, uv_prefix: Sequence[str]) -> int:
     for script_args in (
         ("scripts/check_repo_rules.py", "--check", "all"),
         ("scripts/check_doc_links.py",),
@@ -211,6 +241,24 @@ def _run_diff_mode(root: Path, base: str | None, uv_prefix: Sequence[str]) -> in
         ("scripts/check_codex_rules.py", "--codex-engine"),
     ):
         if (rc := _run_cmd((*uv_prefix, "python", *script_args), cwd=root)) != 0:
+            return rc
+    return 0
+
+
+def _run_diff_mode(root: Path, base: str | None, uv_prefix: Sequence[str]) -> int:
+    existing, touched, err = collect_changed_paths(root, base)
+    if err is not None or existing is None or touched is None:
+        _ = sys.stderr.write(f"FAIL check-diff: {err}\n")
+        return 2
+    py_files = tuple(p for p in existing if p.endswith(".py"))
+    steps: tuple[Callable[[], int], ...] = (
+        lambda: _run_python_checks(root, py_files, uv_prefix),
+        lambda: _run_ast_rule_checks(root, touched),
+        lambda: _run_rust_checks(root, touched, uv_prefix),
+        lambda: _run_repo_scripts(root, uv_prefix),
+    )
+    for step in steps:
+        if (rc := step()) != 0:
             return rc
     return 0
 

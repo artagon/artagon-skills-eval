@@ -1,0 +1,80 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/hook-policy",
+    "crates/hook-ipc",
+    "crates/hook-server",
+]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "deny"
+
+[workspace.lints.clippy]
+disallowed_methods = "deny"
+disallowed_types = "deny"
+dbg_macro = "deny"
+expect_used = "deny"
+panic = "deny"
+unwrap_used = "deny"
+
+[profile.release]
+panic = "unwind"
+
+[workspace.dependencies]
+# Internal workspace crates
+hook-policy = { path = "crates/hook-policy", version = "0.1.0" }
+hook-ipc = { path = "crates/hook-ipc", version = "0.1.0" }
+
+# L1: hook-policy pure zero-I/O dependencies (verified against crates.io & MSRV 1.89)
+serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+regex = { version = "1.13.2" }
+sha2 = { version = "0.11.3" }
+hex = { version = "0.4.3" }
+subtle = { version = "2.6.1" }
+secrecy = { version = "0.10.3" }
+zeroize = { version = "1.9.2" }
+toml_edit = { version = "=0.22.27" }
+thiserror = { version = "2.0.21" }
+
+# L2: hook-ipc synchronous POSIX IPC & confined FS dependencies
+rustix = { version = "1.1.6", default-features = false, features = ["fs", "net", "process", "std"] }
+nix = { version = "0.32.0", default-features = false, features = ["socket"] }
+signal-hook = { version = "0.3.18" }
+ureq = { version = "3.5.2", default-features = false, features = ["rustls-no-provider"] }
+
+# L3: hook-server async multi-transport daemon & CLI dependencies
+tokio = { version = "1.54.1", default-features = false, features = ["rt", "rt-multi-thread", "net", "io-util", "time", "sync", "signal"] }
+tokio-util = { version = "0.7.20", default-features = false, features = ["codec"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+hyper = { version = "1.13.0", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["http1", "server", "tokio", "service"] }
+http-body-util = { version = "0.1.5" }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "ring", "pem", "zeroize"] }
+ring = { version = "0.17.14" }
+arc-swap = { version = "1.9.5" }
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+anstream = { version = "1.0.1" }
+tracing = { version = "0.1.44" }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "json", "env-filter"] }
+tracing-appender = { version = "0.2.5" }
+
+# Optional OTLP telemetry dependencies (hook-server/otlp feature only)
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "metrics"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "rt-tokio"] }
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["http-proto", "hyper-client", "trace", "metrics"] }
+tracing-opentelemetry = { version = "0.34.0", default-features = false }
+
+# Dev / property-testing dependencies
+proptest = { version = "1.12.0" }

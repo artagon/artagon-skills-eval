@@ -1,0 +1,12 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+servers:
+  dual-auth:
+    transport: http
+    url: https://api.example.invalid/mcp
+    bearer_token_env_var: API_TOKEN
+    headers:
+      Authorization:
+        kind: env_ref
+        env_var: OTHER_TOKEN

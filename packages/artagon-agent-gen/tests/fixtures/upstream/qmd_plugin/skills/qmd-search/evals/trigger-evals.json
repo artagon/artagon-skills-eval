@@ -1,0 +1,123 @@
+[
+  {
+    "query": "use qmd-search to run a structured query with intent, lex, vec, and hyde fields",
+    "should_trigger": true,
+    "split": "train",
+    "task_family": "qmd-trig-search-named-structured"
+  },
+  {
+    "query": "Search our local Markdown wiki for architecture decisions about rate limiting and cite exact line numbers without piping through sed.",
+    "should_trigger": true,
+    "split": "train",
+    "task_family": "qmd-trig-search-wiki-slice",
+    "critical": true
+  },
+  {
+    "query": "Discover YAML qmd.metadata keys on the docs collection and filter published security notes with a JSON AST predicate.",
+    "should_trigger": true,
+    "split": "train",
+    "task_family": "qmd-trig-search-metadata-ast",
+    "critical": true
+  },
+  {
+    "query": "use qmd-search to query an opt-in collection over MCP",
+    "should_trigger": true,
+    "split": "val",
+    "task_family": "qmd-trig-search-named-mcp"
+  },
+  {
+    "query": "Craft a hybrid qmd query against my local Obsidian notes using lex, vec, and hyde fields and retrieve the top hits with multi-get.",
+    "should_trigger": true,
+    "split": "val",
+    "task_family": "qmd-trig-search-obsidian-hybrid",
+    "critical": true
+  },
+  {
+    "query": "Inspect which collections are indexed in qmd and run a BM25 exact phrase lookup with --format json --explain.",
+    "should_trigger": true,
+    "split": "val",
+    "task_family": "qmd-trig-search-bm25-explain"
+  },
+  {
+    "query": "use qmd-search to get lines 120 to 160 of a docid with full path",
+    "should_trigger": true,
+    "split": "test",
+    "task_family": "qmd-trig-search-named-get"
+  },
+  {
+    "query": "Find conceptual design notes across local documentation folders using qmd MCP query scoped strictly to the architecture collection.",
+    "should_trigger": true,
+    "split": "test",
+    "task_family": "qmd-trig-search-mcp-scope",
+    "critical": true
+  },
+  {
+    "query": "Compare raw vector KNN via qmd query vec --no-rerank against full hybrid reranking for local markdown runbooks.",
+    "should_trigger": true,
+    "split": "test",
+    "task_family": "qmd-trig-search-vsearch-vs-hybrid"
+  },
+  {
+    "query": "Install qmd on a 32 GiB Apple Silicon Mac with the qwen3 embedding profile, tune QMD_EMBED_PARALLELISM, and set up shared HTTP MCP LaunchAgents.",
+    "should_trigger": false,
+    "split": "train",
+    "task_family": "qmd-trig-setup-m2-qwen3-launchd"
+  },
+  {
+    "query": "Our com.artagon.qmd-refresh LaunchAgent hung overnight and an orphaned node qmd update process ignores SIGTERM on ~/Documents.",
+    "should_trigger": false,
+    "split": "train",
+    "task_family": "qmd-trig-ts-tcc-hang"
+  },
+  {
+    "query": "Find every Go function in src/ that calls RetryPolicy and trace its transitive blast radius.",
+    "should_trigger": false,
+    "split": "train",
+    "task_family": "qmd-trig-neg-code-ripwire",
+    "critical": true
+  },
+  {
+    "query": "Register a shared loopback http://127.0.0.1:8181/mcp qmd daemon in mcp-extra-servers.json and sync it across Claude, Codex, and Antigravity.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-setup-sync-mcp"
+  },
+  {
+    "query": "POST http://127.0.0.1:8181/mcp returns HTTP 403 and MCP query ignores my singular collection parameter.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-ts-403-singular-col"
+  },
+  {
+    "query": "After switching qmd to Qwen3-Embedding-0.6B, semantic results are degraded and qmd doctor reports a fingerprint mismatch.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-ts-model-fingerprint"
+  },
+  {
+    "query": "Run a semantic concept search across Rust and Python source code files using ck --hybrid.",
+    "should_trigger": false,
+    "split": "val",
+    "task_family": "qmd-trig-neg-code-ck",
+    "critical": true
+  },
+  {
+    "query": "Verify a fresh qmd HTTP daemon setup end-to-end with qmd doctor, GET /health, a spoofed-Origin 403 check, and live launchctl kickstart.",
+    "should_trigger": false,
+    "split": "test",
+    "task_family": "qmd-trig-setup-e2e-verify"
+  },
+  {
+    "query": "Project-local .qmd/index.yml custom models and update hooks are silently skipped under MCP, and several docs vanish from --filter queries.",
+    "should_trigger": false,
+    "split": "test",
+    "task_family": "qmd-trig-ts-trust-metadata"
+  },
+  {
+    "query": "Create and edit a new daily note inside my live Obsidian vault and update its backlinks.",
+    "should_trigger": false,
+    "split": "test",
+    "task_family": "qmd-trig-neg-obsidian-write",
+    "critical": true
+  }
+]

@@ -1,0 +1,2213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude Code hook configuration",
+  "description": "Derived wrapper covering all 30 documented runtime/plugin hook events. Handler-specific fields beyond the documented common fields remain runtime-validated.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "guidance.md §8",
+  "type": "object",
+  "required": [
+    "hooks"
+  ],
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "SessionStart": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "Setup": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "UserPromptSubmit": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "UserPromptExpansion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PreToolUse": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PermissionRequest": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PermissionDenied": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PostToolUse": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PostToolUseFailure": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PostToolBatch": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "Notification": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "MessageDisplay": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "SubagentStart": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "SubagentStop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "TaskCreated": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "TaskCompleted": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "Stop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "StopFailure": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "TeammateIdle": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "InstructionsLoaded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ConfigChange": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "CwdChanged": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "FileChanged": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "WorktreeCreate": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "WorktreeRemove": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PreCompact": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "PostCompact": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "Elicitation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "ElicitationResult": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "SessionEnd": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "http",
+                        "mcp_tool",
+                        "prompt",
+                        "agent"
+                      ]
+                    },
+                    "if": {},
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "once": {
+                      "type": "boolean"
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "tool": {
+                      "type": "string"
+                    },
+                    "prompt": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                },
+                "minItems": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

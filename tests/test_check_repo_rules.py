@@ -351,7 +351,6 @@ def test_check_diff_tool_dispatch_handles_literal_paths_and_conftest(
 ) -> None:
     diff_mod = _load_script("check_diff")
     (tmp_path / "tests").mkdir()
-    (tmp_path / "tests/conftest.py").write_text("", encoding="utf-8")
     tricky = tmp_path / "tests/test it's.py"
     tricky.write_text("def test_ok(): pass\n", encoding="utf-8")
     captured: list[tuple[str, ...]] = []
@@ -375,7 +374,6 @@ def test_check_diff_tool_dispatch_handles_literal_paths_and_conftest(
             "-k",
             "ok",
             "--",
-            "./tests/conftest.py",
             "./tests/test it's.py",
         )
     ]
@@ -385,7 +383,23 @@ def test_check_diff_tool_dispatch_handles_literal_paths_and_conftest(
     monkeypatch.setenv("MAKE_FILES", "@at_test.py::test_ok")
     monkeypatch.setenv("MAKE_PYTEST_ARGS", "")
     assert diff_mod._dispatch_make_tool(tmp_path, "pytest-fast", ("uv", "run", "--frozen")) == 0
-    assert captured[0][-2:] == ("./tests/conftest.py", "./@at_test.py::test_ok")
+    assert captured[0][-2:] == ("--", "./@at_test.py::test_ok")
+
+    # Rust workspace changes route through fmt, clippy, and scripts/run_cargo_deny.py --mode offline.
+    captured.clear()
+    monkeypatch.setattr(diff_mod.shutil, "which", lambda name: f"/usr/bin/{name}")
+    rc_rust = diff_mod._run_rust_checks(
+        tmp_path,
+        ("rust/agent-gen-hooks-rs/crates/hook-policy/src/lib.rs",),
+        ("uv", "run", "--frozen"),
+    )
+    assert rc_rust == 0
+    assert len(captured) == 3
+    assert "fmt" in captured[0]
+    assert "clippy" in captured[1]
+    assert "scripts/run_cargo_deny.py" in captured[2]
+    assert "--mode" in captured[2]
+    assert "offline" in captured[2]
 
 
 @pytest.mark.property

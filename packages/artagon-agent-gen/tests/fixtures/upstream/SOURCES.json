@@ -1,0 +1,505 @@
+{
+  "excluded_holdouts": [
+    "plugins/artagon-qmd/skills/qmd-search/evals/eval.holdout.yaml",
+    "plugins/artagon-qmd/skills/qmd-search/evals/trigger_tests.holdout.yaml",
+    "plugins/artagon-qmd/skills/qmd-setup/evals/eval.holdout.yaml",
+    "plugins/artagon-qmd/skills/qmd-setup/evals/trigger_tests.holdout.yaml",
+    "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/eval.holdout.yaml",
+    "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/trigger_tests.holdout.yaml"
+  ],
+  "files": [
+    {
+      "fixture_path": "agent_skill_plugin/apm.exports.json",
+      "origin_path": "plugins/artagon-agent-skill/apm.exports.json",
+      "sha256": "a66b3d8b672c6fe70742a04b5472600fbf7ba03d8df6a9e4e4a8d020e03ef20e"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/apm.lock.yaml",
+      "origin_path": "plugins/artagon-agent-skill/apm.lock.yaml",
+      "sha256": "fe2957407c82dd6611902b296d4f475db19effc8726c683884c33a94245acb8a"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/apm.yml",
+      "origin_path": "plugins/artagon-agent-skill/apm.yml",
+      "sha256": "0870d2748b7e65507586075a5357b4157cb12d26e01f2f20bd26373fc9e108a4"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/SKILL.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/SKILL.md",
+      "sha256": "a5f3be541ee2929a7a868051b71fea6c69f5caef1d7d373dc362bc51623da472"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/assets/plugin-readme-template.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/assets/plugin-readme-template.md",
+      "sha256": "d2a385cb74f74eaa421f2a14dcd2cb50477e170bf75221c3b7edda1d87bc8555"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/assets/skill-template.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/assets/skill-template.md",
+      "sha256": "fcbbaf29bd4515f97cbed790fbbb0cb7525550f432f3510853daf1e7ae066a6f"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/eval.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/eval.yaml",
+      "sha256": "9e1f78e156104958143c5611471d61890751da90c16105ddd1ce6902856d1af4"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/evals.json",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/evals.json",
+      "sha256": "b73abb95ac9610e96f154f40790676f6bc6faac10ca254455dd9c04fed5d689e"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/tasks.skillopt.json",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks.skillopt.json",
+      "sha256": "fd33aaeb74ccf2879f8fdadff4ae0f6007a29693d2c70a0b3fe6d357f064fc03"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-01.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-01.yaml",
+      "sha256": "cc72238770a167cd7af98b47da68a90bf67badb5a24f67c504378179166344a0"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-02.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-02.yaml",
+      "sha256": "5c2e96746482d8118fe42fd993b0391404bc63ce5615aab5a47255902a3e9280"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-03.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-03.yaml",
+      "sha256": "02e2f9c43d0c09010e60617b8d1983f5d982499a598ecbcc570207192774ecf3"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-04.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-04.yaml",
+      "sha256": "33b07d4e6dc577e1b2a601e12efaa0fc146e73b9c657403099f86243412c61dc"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-05.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-05.yaml",
+      "sha256": "197ad145719b2b35b865f3fbacb6340a600e13a0bb5f5e0c5b02c4337e581dac"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/trigger-evals.json",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/trigger-evals.json",
+      "sha256": "018b0176bb4c015ef9886970f0b51b3375baf628693f51c965601924faaf919d"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/evals/trigger_tests.yaml",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/trigger_tests.yaml",
+      "sha256": "14b179415b98df8209b23bf1bde999daf7c0372e8919d68073f864b0c3d37bba"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/authoring.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/authoring.md",
+      "sha256": "e095e5864b000020457e385f94296b44a65c07827e913ed61ad00e52888031f1"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/evals.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/evals.md",
+      "sha256": "bbad6db85e50b0e1bd60543a73bde8f80ea093d01d9781b395bcaa4d58b5839d"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/harness-matrix.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/harness-matrix.md",
+      "sha256": "c0accc55d3534de0a33e0a9c78dc9823dcba4d3d530739f08adc0c75c62be448"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/mcp-bundling.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/mcp-bundling.md",
+      "sha256": "3839325e6fc84738e38c829e4c55c2f98d5cbf9d0e133dee4ea1745016b3418b"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/packaging.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/packaging.md",
+      "sha256": "f14e34ab33fb6204da5616ed0bf3f567398858fb903c1f8636866a77ca83ee4f"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/security.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/security.md",
+      "sha256": "0516858a20b30d28bb25066fdb6a59253dec52a84b41fb019b85a6eec6f14ba8"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/references/sources.md",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/sources.md",
+      "sha256": "41c8b015b8e93caac2296848cb765f6bd5b785b8c0601632faf67e84dbb2fa62"
+    },
+    {
+      "fixture_path": "agent_skill_plugin/skills/artagon-agent-skill/scripts/lint_skill.py",
+      "origin_path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/scripts/lint_skill.py",
+      "sha256": "2ed2a31f29ea46a30e52757700480143da5111fb42e3b0e69c6df956a870a76d"
+    },
+    {
+      "fixture_path": "cao_plugin/skills/cao-agents/agents/openai.yaml",
+      "origin_path": "plugins/artagon-cao/skills/cao-agents/agents/openai.yaml",
+      "sha256": "966596de7e58fe72453add6d92f09dc7548818c0f6d4f75c9efffcba83d028c4"
+    },
+    {
+      "fixture_path": "marketplaces/claude-marketplace.json",
+      "origin_path": ".claude-plugin/marketplace.json",
+      "sha256": "09d4082cfe37211bec74de6452d10ebafd059eff96a45b5d2eb3eaeb6a5205ff"
+    },
+    {
+      "fixture_path": "marketplaces/codex-marketplace.json",
+      "origin_path": ".agents/plugins/marketplace.json",
+      "sha256": "b2edec9cfe31d242cda7c1213ea0cb7fec874f98d7f8644521a909ebe663da84"
+    },
+    {
+      "fixture_path": "mcp-tool-groups.json",
+      "origin_path": "configs/mcp-tool-groups.json",
+      "sha256": "39f97675dadfeb573f772e8f01e9c4aab8f24875136a84daf72c689d20c48556"
+    },
+    {
+      "fixture_path": "ntm_personas_vectors.json",
+      "origin_path": "scripts/lib/ntm_personas.py",
+      "sha256": "e84d8392082cd08f4c9c1d6dee8f74ee17899245afce1f7952dc561487b95815"
+    },
+    {
+      "fixture_path": "qmd_plugin/.claude-plugin/plugin.json",
+      "origin_path": "plugins/artagon-qmd/.claude-plugin/plugin.json",
+      "sha256": "4e6b7f90cdb8a6f187206b2779d77a3ba16f7cdf04cdac214a60c02d45b9886a"
+    },
+    {
+      "fixture_path": "qmd_plugin/.codex-plugin/plugin.json",
+      "origin_path": "plugins/artagon-qmd/.codex-plugin/plugin.json",
+      "sha256": "096a655d96fe907d294629f011454d3426b53afb6afe72e69c63c87e180a59c6"
+    },
+    {
+      "fixture_path": "qmd_plugin/.copilot-plugin/plugin.json",
+      "origin_path": "plugins/artagon-qmd/.copilot-plugin/plugin.json",
+      "sha256": "2633cc292c88cf8cdce507abc6a39fea02ba731b3b84bf21779350a15702faa6"
+    },
+    {
+      "fixture_path": "qmd_plugin/.kimi-plugin/plugin.json",
+      "origin_path": "plugins/artagon-qmd/.kimi-plugin/plugin.json",
+      "sha256": "8321f25d500a09564cbd879be35ec6d22f34b7f04339d7b3f64d2b80dced4ff2"
+    },
+    {
+      "fixture_path": "qmd_plugin/.plugin/plugin.json",
+      "origin_path": "plugins/artagon-qmd/.plugin/plugin.json",
+      "sha256": "fa05db4b1f53da47f10fec3c6b4e8b0e2abf961c0cd72bd81e12e9879b28eed3"
+    },
+    {
+      "fixture_path": "qmd_plugin/EXTENSION.md",
+      "origin_path": "plugins/artagon-qmd/EXTENSION.md",
+      "sha256": "25c072cad8b5da39090d54f2502d754364b9575f4da39bb93444a7369214e171"
+    },
+    {
+      "fixture_path": "qmd_plugin/LICENSE",
+      "origin_path": "plugins/artagon-qmd/LICENSE",
+      "sha256": "40746114296b95c40884cb0ee3dcb5efbee3a9e6f876aff3a67d42f3f2a4c8aa"
+    },
+    {
+      "fixture_path": "qmd_plugin/NOTICE",
+      "origin_path": "plugins/artagon-qmd/NOTICE",
+      "sha256": "8371fb73425771a217690ce0df0d5c71271da7bbdd9c599849edc3e947cbd78d"
+    },
+    {
+      "fixture_path": "qmd_plugin/README.md",
+      "origin_path": "plugins/artagon-qmd/README.md",
+      "sha256": "bd582364e9f2a55fb17390ed8cdec577cf538b83ca9942c0fc783bfd9e1c4b04"
+    },
+    {
+      "fixture_path": "qmd_plugin/agent-gen/agents.yaml",
+      "origin_path": "plugins/artagon-qmd/agent-gen/agents.yaml",
+      "sha256": "a7eaf33b01359a4c1eb19bf4f375595e1395ecd6074cbd36e52dbdbaafaf155b"
+    },
+    {
+      "fixture_path": "qmd_plugin/agents/qmd-researcher.md",
+      "origin_path": "plugins/artagon-qmd/agents/qmd-researcher.md",
+      "sha256": "86b89333026eb7819ca07b81bb6a2fd81d915c852337e81300bec01ea841139f"
+    },
+    {
+      "fixture_path": "qmd_plugin/agents/qmd-troubleshooter.md",
+      "origin_path": "plugins/artagon-qmd/agents/qmd-troubleshooter.md",
+      "sha256": "e9cbd5e9038141377232be90fce32de5c72a4a157b02dc793ab94f586987af42"
+    },
+    {
+      "fixture_path": "qmd_plugin/apm.exports.json",
+      "origin_path": "plugins/artagon-qmd/apm.exports.json",
+      "sha256": "4fa33428037f7f31fa8a2e04b7d833f6bb2b853c22694d19fd0042c1e8fd801b"
+    },
+    {
+      "fixture_path": "qmd_plugin/apm.lock.yaml",
+      "origin_path": "plugins/artagon-qmd/apm.lock.yaml",
+      "sha256": "3f5db9a40ed67cb3f4cbfe8db53f150d1871b22e6f3f43c93cf6c476805d357c"
+    },
+    {
+      "fixture_path": "qmd_plugin/apm.yml",
+      "origin_path": "plugins/artagon-qmd/apm.yml",
+      "sha256": "0d72b7bbb8689733a462d9f82c59a75aea3dccc6dabd9005ae380df8a5edc7f7"
+    },
+    {
+      "fixture_path": "qmd_plugin/assets/personas/qmd-researcher.md",
+      "origin_path": "plugins/artagon-qmd/assets/personas/qmd-researcher.md",
+      "sha256": "bd89701d371d314c3ff0d1d9e00c45ce20f20da8cbb971ec21873e22ede13338"
+    },
+    {
+      "fixture_path": "qmd_plugin/assets/personas/qmd-troubleshooter.md",
+      "origin_path": "plugins/artagon-qmd/assets/personas/qmd-troubleshooter.md",
+      "sha256": "7b5c267ef979fabe5f77138fc4715ecb006194d1025ab1b59ee40534a59155d0"
+    },
+    {
+      "fixture_path": "qmd_plugin/cao-profiles/qmd-researcher.md",
+      "origin_path": "plugins/artagon-qmd/cao-profiles/qmd-researcher.md",
+      "sha256": "ea6ec00af5f662cc18239fceaef5bb7f133db09c818c5fc26220904803d34965"
+    },
+    {
+      "fixture_path": "qmd_plugin/cao-profiles/qmd-troubleshooter.md",
+      "origin_path": "plugins/artagon-qmd/cao-profiles/qmd-troubleshooter.md",
+      "sha256": "2649f0a063d308f0c538a5b99868fa4b96ea1ca9b5ede979908398d0749e6990"
+    },
+    {
+      "fixture_path": "qmd_plugin/claude/agents/qmd-researcher.md",
+      "origin_path": "plugins/artagon-qmd/claude/agents/qmd-researcher.md",
+      "sha256": "b3cfa0a02a49535433950eea6d1460e95307ccfbdb1c60b8044f5bec8c3ab01f"
+    },
+    {
+      "fixture_path": "qmd_plugin/claude/agents/qmd-troubleshooter.md",
+      "origin_path": "plugins/artagon-qmd/claude/agents/qmd-troubleshooter.md",
+      "sha256": "64dfa9833821b3e3f26391662abf50bcb7afc43dae71cbfb727f8e1ac4140ada"
+    },
+    {
+      "fixture_path": "qmd_plugin/codex/agents/qmd-researcher.toml",
+      "origin_path": "plugins/artagon-qmd/codex/agents/qmd-researcher.toml",
+      "sha256": "a7c1f120cb476dee69be7b3789cf1ea37714991f1f40d6d35ba958adacabd612"
+    },
+    {
+      "fixture_path": "qmd_plugin/codex/agents/qmd-troubleshooter.toml",
+      "origin_path": "plugins/artagon-qmd/codex/agents/qmd-troubleshooter.toml",
+      "sha256": "9f5d5b7b5b61973374672375d9c940e37ac24ae1e3c7a187cf4ec2be5dba20de"
+    },
+    {
+      "fixture_path": "qmd_plugin/com.github.copilot/agents/qmd-researcher.agent.md",
+      "origin_path": "plugins/artagon-qmd/com.github.copilot/agents/qmd-researcher.agent.md",
+      "sha256": "d25b735f5b060de2c5dc85fb2818117a1290853dfde1c3356e57055749a3efdb"
+    },
+    {
+      "fixture_path": "qmd_plugin/com.github.copilot/agents/qmd-troubleshooter.agent.md",
+      "origin_path": "plugins/artagon-qmd/com.github.copilot/agents/qmd-troubleshooter.agent.md",
+      "sha256": "a7a34b5f66b3f43e77d5e7d17503d4388dec0792f2e6544b11ca29b412639929"
+    },
+    {
+      "fixture_path": "qmd_plugin/docs/install-harnesses.md",
+      "origin_path": "plugins/artagon-qmd/docs/install-harnesses.md",
+      "sha256": "010f19097daa2a4c3c21a6098e798ffae1abdc45ba6573736732da5cbb2fe31f"
+    },
+    {
+      "fixture_path": "qmd_plugin/kimi.plugin.json",
+      "origin_path": "plugins/artagon-qmd/kimi.plugin.json",
+      "sha256": "c8e98c85d1abbb86e2e2df04e90347278140e186a3ebc5319b0cf92221c80c64"
+    },
+    {
+      "fixture_path": "qmd_plugin/ntm/personas.toml",
+      "origin_path": "plugins/artagon-qmd/ntm/personas.toml",
+      "sha256": "13fc2a52a94235d7cafd261a78233e5c8cf1483a95805588032bfbaa32fc8b00"
+    },
+    {
+      "fixture_path": "qmd_plugin/plugin.json",
+      "origin_path": "plugins/artagon-qmd/plugin.json",
+      "sha256": "ea3be138416f91e9304a8f76c24afc768fa8e1e0333e38dc9925eebc10c7e251"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/SKILL.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/SKILL.md",
+      "sha256": "36d452b517ec5c15a07dec51bd2d872922d51edcaf8799eb430f1e15c78f7ff2"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/agents/openai.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/agents/openai.yaml",
+      "sha256": "fe3a15bcc28377648a965bd677c8a0c0c7c17f5fe768f71c58a971867f72d4d2"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/eval.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/eval.yaml",
+      "sha256": "b5701b5112d19cde07ed5c0ed2877d351a8556e20c0cda054346bbef0f66f676"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/evals.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/evals.json",
+      "sha256": "0a77781afda3f9a7a25ce8f82eb510d4bf25417b24767046681c8ccac813cd37"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/tasks.skillopt.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks.skillopt.json",
+      "sha256": "3a8bd752186558a65e62a0f2d5fb28f7dc4231816dbf20dcbc78ce8e4021d5ef"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/tasks/qmd-search-01.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-01.yaml",
+      "sha256": "5a8e34ad771e9dbc32cd5deab7eb35293a9b527a8496a5fefeee79b95ffd21fc"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/tasks/qmd-search-02.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-02.yaml",
+      "sha256": "11910a985c5811d813a42b420793f9ffadd36a3cf29d21e3e95e438f423b44f8"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/tasks/qmd-search-03.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-03.yaml",
+      "sha256": "233a2440ec82c036e08218068b19a24e43ff2bdca1e1f8b5be1ff46fe2288ff5"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/tasks/qmd-search-04.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-04.yaml",
+      "sha256": "93c16653d54f45a944ae19f435a75182f309ec59788c5eded094741cf7f1f74e"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/trigger-evals.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/trigger-evals.json",
+      "sha256": "b03f23aedb8063077dcc00f95b832f747e47df93d0569da71606621355c38ce1"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/evals/trigger_tests.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/evals/trigger_tests.yaml",
+      "sha256": "1653d6b73663d93d95e7f95d767362cf7d5fa101627c0852028e1fccc1449922"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-search/references/search-and-mcp.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-search/references/search-and-mcp.md",
+      "sha256": "6047d654af91c68d0e8aa68a95e4170304737a20964e501c82454fb4e5ecffb4"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/SKILL.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/SKILL.md",
+      "sha256": "a234b398e909f015a0f8e426df13f16551c2a9c69640f3717df7f8eabcae4048"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/agents/openai.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/agents/openai.yaml",
+      "sha256": "c2eb264863824af6efdb94797650c2d99d2bb1c4ebfa111dec96b576be348a5f"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/eval.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/eval.yaml",
+      "sha256": "3248b7ebfa423f605ec6a2223bcdc570bc0dfb413a0391cc597fb31c7bcb129b"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/evals.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/evals.json",
+      "sha256": "33b4d258560b044762bc5f200cb75f1ec89b2804d924e64f93bc04a7d7b6ad38"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/tasks.skillopt.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks.skillopt.json",
+      "sha256": "d8cc023cf9cce600f1cc9efdc55f7e5a4d8a651520f82881a81410875d9d0368"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/tasks/qmd-setup-01.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-01.yaml",
+      "sha256": "0633a2d41a86e855391562ef181a061126e3a2f04821028e2a52f0ee2ef3af92"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/tasks/qmd-setup-02.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-02.yaml",
+      "sha256": "ba8fe0548cbad0c429fda47396150a474cfee5b79777cad3c83dd867186eef1a"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/tasks/qmd-setup-03.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-03.yaml",
+      "sha256": "a35c21bd1948d3219d678598b683215b2a493a90939385a861114894d8daaa8e"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/tasks/qmd-setup-04.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-04.yaml",
+      "sha256": "c736f99de6bf605fb831e4104b8ab65c40f4d1190114c2a1be37e5e7df1719f0"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/trigger-evals.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/trigger-evals.json",
+      "sha256": "d209eb613591f3a68aadfe9cf88aaf74c56135e39ac044bda640e7ac73553bca"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/evals/trigger_tests.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/evals/trigger_tests.yaml",
+      "sha256": "0bddfea8b8c7093cc52d244bad7201581bf72eaafd98873d0d35caf3a80c35d2"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/references/install-harnesses.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/references/install-harnesses.md",
+      "sha256": "010f19097daa2a4c3c21a6098e798ffae1abdc45ba6573736732da5cbb2fe31f"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/references/setup-and-tuning.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/references/setup-and-tuning.md",
+      "sha256": "2daf953f681ecdfd8202fe1ac7a79bc75443ff475448e56b4113f1d63d2b9010"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-setup/scripts/qmd-doctor.sh",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-setup/scripts/qmd-doctor.sh",
+      "sha256": "f5add78a58d3e555958a5827a2ed79f5528fd8757f26e87009264989a18184c2"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/SKILL.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/SKILL.md",
+      "sha256": "a4a8d4532904749f12d8c0b8e2703afa8d7ba78cdb21d2c2fca3de3df2d4fb5c"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/agents/openai.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/agents/openai.yaml",
+      "sha256": "dc39b2b81938504af5a9c24c96b534208c8af7bc1e025f4f0d517794f175417e"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/eval.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/eval.yaml",
+      "sha256": "e2d29672b940765449b7419f59312a1f24ca0f0b519857b5ffaa2f5150371996"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/evals.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/evals.json",
+      "sha256": "c26a937a4dad777d45cc431479b41d96bbec57a723e40e0cb317cf13b147bd9d"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/tasks.skillopt.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks.skillopt.json",
+      "sha256": "5e988eab760dd97b124b8db4ee4e870a8d3f5281581260bb4a6a1c79ab2e9e44"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-01.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-01.yaml",
+      "sha256": "062c6c2ce6f75ceaa17b0a2078b0dbd2a7933119eee92278d1b364c7c8fca966"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-02.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-02.yaml",
+      "sha256": "0a40140d1b5d801d2659462621b533e12c916abc090867ac9ff740f1133f7788"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-03.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-03.yaml",
+      "sha256": "f4e02684d9ab4dd73779590d531290095854f0891f59155f552635a1b3513d6d"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-04.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-04.yaml",
+      "sha256": "eb9ef1805a35b4dcb2f6160f323ccc8e2e3d57b43e6551499f7489dfa212bdcd"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/trigger-evals.json",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/trigger-evals.json",
+      "sha256": "dc95b960dabda611cda881d14afb872928491eb9ad45000507583c1901e741aa"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/evals/trigger_tests.yaml",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/trigger_tests.yaml",
+      "sha256": "93165d6c9a0077a41f780b0942b6e1816e56808440a55b93e270307f385909cf"
+    },
+    {
+      "fixture_path": "qmd_plugin/skills/qmd-troubleshoot/references/troubleshoot.md",
+      "origin_path": "plugins/artagon-qmd/skills/qmd-troubleshoot/references/troubleshoot.md",
+      "sha256": "44ecbcf1b613804b52e38d706a63480e0ef8c11c65223098d14377853db5e95c"
+    },
+    {
+      "fixture_path": "qmd_plugin/tests/qmd_doctor.bats",
+      "origin_path": "plugins/artagon-qmd/tests/qmd_doctor.bats",
+      "sha256": "4626705fe48de84388e09873f3898e478c78a58500dda6f06c951e7950e8b1f2"
+    },
+    {
+      "fixture_path": "qmd_plugin/tests/test_package.py",
+      "origin_path": "plugins/artagon-qmd/tests/test_package.py",
+      "sha256": "8d575368a0e859ba66d0fcc20b0783bcf8999a5b9ef8dd4e5549e67fe62ca631"
+    }
+  ],
+  "origin_commit": "02361f63286e6022cafbd6ae6eceaa93dfe24286",
+  "origin_repo": "github.com/artagon/artagon-scripts",
+  "schema_version": "upstream-fixture-sources/v1"
+}

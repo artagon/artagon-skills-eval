@@ -1,0 +1,10 @@
+{
+  "name": "artagon-qmd",
+  "version": "0.1.0",
+  "description": "Local Markdown knowledge-base hybrid search, Apple Silicon Metal setup, shared HTTP MCP daemon configuration, and troubleshooting for qmd v2.9.0+.",
+  "author": {
+    "name": "Artagon"
+  },
+  "repository": "https://github.com/artagon/artagon-scripts",
+  "skills": "./skills/"
+}

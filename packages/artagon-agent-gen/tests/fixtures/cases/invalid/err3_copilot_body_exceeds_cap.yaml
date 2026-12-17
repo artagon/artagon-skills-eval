@@ -1,0 +1,22 @@
+schema_version: agent-gen/v2
+name: inv-copilot-cap
+agents:
+- slug: long-copilot
+  description: Copilot agent whose rendered body exceeds max_body_chars.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - copilot
+  overrides:
+    copilot:
+      max_body_chars: 100
+  body:
+    kind: markdown
+    markdown: '# long-copilot
+
+
+      This rendered body intentionally exceeds the configured one hundred character body cap to trigger PolicyViolationError with normative exit code 3.
+
+      '

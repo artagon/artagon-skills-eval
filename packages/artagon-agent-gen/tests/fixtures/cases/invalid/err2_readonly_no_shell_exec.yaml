@@ -1,0 +1,16 @@
+schema_version: agent-gen/v2
+name: inv-ro-noshell
+agents:
+- slug: no-shell-reader
+  description: Read-only agent forbidding shell yet declaring shell_exec.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: shell_exec
+    mode: read_only
+  targets:
+  - claude
+  body:
+    kind: markdown
+    markdown: Read only without shell.

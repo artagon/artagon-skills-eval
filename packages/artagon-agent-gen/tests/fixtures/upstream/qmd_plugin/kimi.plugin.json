@@ -1,0 +1,6 @@
+{
+  "name": "artagon-qmd",
+  "version": "0.1.0",
+  "description": "Kimi Code plugin entry point: Local Markdown knowledge-base hybrid search, Apple Silicon Metal setup, shared HTTP MCP daemon configuration, and troubleshooting for qmd v2.9.0+.",
+  "skills": "./skills/"
+}

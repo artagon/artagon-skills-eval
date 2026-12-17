@@ -51,7 +51,8 @@ jobs:
           set -euo pipefail
           python scripts/check_release_versions.py \
             --mode versions \
-            --expected-python-packages 9 \
+            --expected-python-packages 10 \
+            --expect-agent-gen \
             --github-ref "$GITHUB_REF" \
             --github-output "$GITHUB_OUTPUT"
           epoch="$(git log -1 --format=%ct "$GITHUB_SHA")"
@@ -84,7 +85,8 @@ jobs:
           python scripts/check_release_versions.py \
             --mode dist \
             --dist-dir dist \
-            --expected-python-packages 9 \
+            --expected-python-packages 10 \
+            --expect-agent-gen \
             --require-schemas \
             --require-checksums
       - name: Upload release bundle

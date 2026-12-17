@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon:kimi:agent-frontmatter.derived",
+  "title": "Kimi Code custom agent frontmatter (derived from official docs, 2026-07-29, baseline 0.30.0)",
+  "description": "Derived local validation aid; not a vendor-published schema. Body is the system prompt (supports ${base_prompt}, ${agents_md}, ${skills}, ${cwd}, ${os}). Unknown fields are ignored by the runtime (Claude Code/OpenCode compatibility).",
+  "type": "object",
+  "required": ["description"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "description": { "type": "string" },
+    "whenToUse": { "type": "string" },
+    "override": { "type": "boolean" },
+    "model_preference": { "type": "string", "enum": ["primary", "secondary"] },
+    "tools": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Allowlist; exact built-in names or mcp__server__* globs; [] disables all tools."
+    },
+    "disallowedTools": { "type": "array", "items": { "type": "string" } },
+    "subagents": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

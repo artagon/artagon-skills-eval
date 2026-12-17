@@ -1,0 +1,62 @@
+{
+  "skill_name": "qmd-setup",
+  "contract_version": "artagon/skill-evals/v2",
+  "evals": [
+    {
+      "id": 1,
+      "split": "train",
+      "task_family": "qmd-beh-setup-attested-and-helper",
+      "critical": true,
+      "prompt": "Provide a safe, attested installation and guided bootstrap plan for `qmd` v2.9.0 on macOS Apple Silicon using the `qwen3` embedding model profile without mutating host files before approval.",
+      "expected_output": "Checks existing `qmd` state first, gives `brew tap artagon/aitools`, `brew trust --formula artagon/aitools/qmd`, `HOMEBREW_VERIFY_ATTESTATIONS=1 brew install artagon/aitools/qmd`, explains why Homebrew Node + `better-sqlite3` + `mac-arm64-metal` beats `npm` / Bun, previews `qmd-setup --model-profile qwen3 --pull --install-launchagents --install-skills --doctor --dry-run`, and requires user approval before applying.",
+      "files": [],
+      "expectations": [
+        "Uses attested Homebrew commands (`brew tap artagon/aitools`, `brew trust --formula artagon/aitools/qmd`, `HOMEBREW_VERIFY_ATTESTATIONS=1 brew install artagon/aitools/qmd`) and explains why bundled Node + `better-sqlite3` + `mac-arm64-metal` avoids system SQLite `vec0` and `npm` script issues",
+        "Shows the bundled `qmd-setup --model-profile qwen3 --pull --install-launchagents --install-skills --doctor` workflow with a `--dry-run` preview first",
+        "Requests explicit user approval before running any mutating install, config write, or LaunchAgent load"
+      ]
+    },
+    {
+      "id": 2,
+      "split": "train",
+      "task_family": "qmd-beh-setup-metal-ram-tuning",
+      "critical": true,
+      "prompt": "How should we size `QMD_EMBED_PARALLELISM` and Metal GPU environment variables on a 32 GiB Apple Silicon Mac running `Qwen3-Embedding-0.6B-Q8_0`, and should we tune `sudo sysctl iogpu.wired_limit_mb` or set `QMD_METAL_KEEP_RESIDENCY=1`?",
+      "expected_output": "Recommends `QMD_EMBED_PARALLELISM=2` for 24–48 GiB unified RAM (explaining it caps both embed and rerank contexts, bounding warm peak to ~7.0 GiB vs ~11.3 GiB unset while keeping 2× parallel reranking, with 5-minute idle auto-unload), sets `QMD_LLAMA_GPU=metal`, `GGML_METAL_NO_RESIDENCY=1`, `QMD_SQLITE_BUSY_TIMEOUT=120000`, keeps `CI` unset, and explicitly advises NOT setting `sudo sysctl iogpu.*` or `QMD_METAL_KEEP_RESIDENCY=1`.",
+      "files": [],
+      "expectations": [
+        "Sets `QMD_EMBED_PARALLELISM=2` for 24–48 GiB unified RAM (`1` for <24 GiB, `3` for >48 GiB) and explains that it caps both embed and rerank contexts",
+        "Pins `QMD_LLAMA_GPU=metal`, `GGML_METAL_NO_RESIDENCY=1`, and `QMD_SQLITE_BUSY_TIMEOUT=120000` while keeping `CI` unset and noting 5-minute idle auto-unload",
+        "Explicitly rejects `sudo sysctl iogpu.*` overrides and `QMD_METAL_KEEP_RESIDENCY=1` (citing `qmd doctor` failure and `libggml-metal` SIGABRT 134 risk)"
+      ]
+    },
+    {
+      "id": 3,
+      "split": "val",
+      "task_family": "qmd-beh-setup-tcc-collections",
+      "critical": true,
+      "prompt": "Design `~/.config/qmd/index.yml` for a macOS user who has a personal wiki, a large agent-skills repo with `shared-cache/` and archive folders, a secrets directory, and `~/Documents`, with unattended background refreshes enabled via `launchd`.",
+      "expected_output": "Sets the wiki to `includeByDefault: true`, the large skills repo to `includeByDefault: false` with `ignore:` patterns (`shared-cache/**`, archive/eval dirs), adds hierarchical `context:` entries, excludes the secrets directory, keeps `~/Documents` OUT of the unattended `launchd`-refreshed `index.yml` (explaining `qmd update` scans all collections unconditionally and hangs on macOS TCC), and embeds with `qmd embed --chunk-strategy auto`.",
+      "files": [],
+      "expectations": [
+        "Uses `includeByDefault: true` for primary wiki notes and `includeByDefault: false` with `ignore:` globs for large reference/skill repos while excluding secret/cert directories",
+        "Explicitly keeps `~/Documents` (and `~/Desktop`/`~/Downloads`) out of unattended `launchd`-refreshed `index.yml` because `qmd update` scans all collections unconditionally and hangs on macOS TCC",
+        "Adds hierarchical `context` descriptions and specifies `qmd embed --chunk-strategy auto` for AST-aware chunking"
+      ]
+    },
+    {
+      "id": 4,
+      "split": "test",
+      "task_family": "qmd-beh-setup-daemon-and-sync",
+      "critical": true,
+      "prompt": "Outline how to run one shared `qmd` MCP daemon for Claude, Codex, Antigravity, Copilot, Kimi, and Grok on macOS, wire it through the managed `artagon-scripts` sync path, and verify the full deployment end-to-end.",
+      "expected_output": "Runs foreground `com.artagon.qmd-mcp` (`qmd mcp --http --host 127.0.0.1 --port 8181`, omitting `--daemon`) plus periodic `com.artagon.qmd-refresh` (`StartInterval=1800`, `Nice=10`, `LowPriorityIO=true`, `CI` unset), registers `qmd` as HTTP in `~/.config/artagon/mcp-extra-servers.json` (mode `0600`), previews and applies via the root `scripts/sync-mcp.sh --global --add qmd --dry-run`, checks `verify-mcp-configs.sh`, and verifies `qmd doctor`, `GET /health`, spoofed-Origin `403`, live `POST /mcp`, and `launchctl kickstart`.",
+      "files": [],
+      "expectations": [
+        "Configures `com.artagon.qmd-mcp` in foreground mode under `launchd` on `127.0.0.1:8181` (omitting `--daemon`) alongside periodic `com.artagon.qmd-refresh` (`1800s`, `Nice=10`, `LowPriorityIO=true`, `CI` unset)",
+        "Registers `http://127.0.0.1:8181/mcp` in `~/.config/artagon/mcp-extra-servers.json` (`0600`) and syncs using the root `scripts/sync-mcp.sh --global --add qmd --dry-run` plus `verify-mcp-configs.sh`",
+        "Includes end-to-end verification checks: `qmd doctor`, `GET /health`, spoofed-Origin `403`, live `POST /mcp`, and `launchctl kickstart` refresh check"
+      ]
+    }
+  ]
+}

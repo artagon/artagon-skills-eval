@@ -1,0 +1,417 @@
+{
+  "apm_version": "0.29.0",
+  "format_version": 1,
+  "includes": [
+    "skills"
+  ],
+  "native_references": [
+    {
+      "mode": "0644",
+      "normalized_sha256": "b2edec9cfe31d242cda7c1213ea0cb7fec874f98d7f8644521a909ebe663da84",
+      "path": ".agents/plugins/marketplace.json",
+      "role": "marketplace",
+      "sha256": "b2edec9cfe31d242cda7c1213ea0cb7fec874f98d7f8644521a909ebe663da84"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "09d4082cfe37211bec74de6452d10ebafd059eff96a45b5d2eb3eaeb6a5205ff",
+      "path": ".claude-plugin/marketplace.json",
+      "role": "marketplace",
+      "sha256": "09d4082cfe37211bec74de6452d10ebafd059eff96a45b5d2eb3eaeb6a5205ff"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "4e6b7f90cdb8a6f187206b2779d77a3ba16f7cdf04cdac214a60c02d45b9886a",
+      "path": "plugins/artagon-qmd/.claude-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "4e6b7f90cdb8a6f187206b2779d77a3ba16f7cdf04cdac214a60c02d45b9886a"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "096a655d96fe907d294629f011454d3426b53afb6afe72e69c63c87e180a59c6",
+      "path": "plugins/artagon-qmd/.codex-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "096a655d96fe907d294629f011454d3426b53afb6afe72e69c63c87e180a59c6"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "2633cc292c88cf8cdce507abc6a39fea02ba731b3b84bf21779350a15702faa6",
+      "path": "plugins/artagon-qmd/.copilot-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "2633cc292c88cf8cdce507abc6a39fea02ba731b3b84bf21779350a15702faa6"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "8321f25d500a09564cbd879be35ec6d22f34b7f04339d7b3f64d2b80dced4ff2",
+      "path": "plugins/artagon-qmd/.kimi-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "8321f25d500a09564cbd879be35ec6d22f34b7f04339d7b3f64d2b80dced4ff2"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "fa05db4b1f53da47f10fec3c6b4e8b0e2abf961c0cd72bd81e12e9879b28eed3",
+      "path": "plugins/artagon-qmd/.plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "fa05db4b1f53da47f10fec3c6b4e8b0e2abf961c0cd72bd81e12e9879b28eed3"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "c8e98c85d1abbb86e2e2df04e90347278140e186a3ebc5319b0cf92221c80c64",
+      "path": "plugins/artagon-qmd/kimi.plugin.json",
+      "role": "native-manifest",
+      "sha256": "c8e98c85d1abbb86e2e2df04e90347278140e186a3ebc5319b0cf92221c80c64"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "ea3be138416f91e9304a8f76c24afc768fa8e1e0333e38dc9925eebc10c7e251",
+      "path": "plugins/artagon-qmd/plugin.json",
+      "role": "native-manifest",
+      "sha256": "ea3be138416f91e9304a8f76c24afc768fa8e1e0333e38dc9925eebc10c7e251"
+    }
+  ],
+  "package": {
+    "name": "artagon-qmd",
+    "version": "0.1.0"
+  },
+  "package_files": [
+    {
+      "mode": "0644",
+      "normalized_sha256": "36d452b517ec5c15a07dec51bd2d872922d51edcaf8799eb430f1e15c78f7ff2",
+      "path": "plugins/artagon-qmd/skills/qmd-search/SKILL.md",
+      "role": "skill",
+      "sha256": "36d452b517ec5c15a07dec51bd2d872922d51edcaf8799eb430f1e15c78f7ff2"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "fe3a15bcc28377648a965bd677c8a0c0c7c17f5fe768f71c58a971867f72d4d2",
+      "path": "plugins/artagon-qmd/skills/qmd-search/agents/openai.yaml",
+      "role": "skill",
+      "sha256": "fe3a15bcc28377648a965bd677c8a0c0c7c17f5fe768f71c58a971867f72d4d2"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "bb3f94b8f1197b7aa1d0e0f563da8a7503c120f7ce2aa98c103b01f38e41813f",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/eval.holdout.yaml",
+      "role": "skill",
+      "sha256": "bb3f94b8f1197b7aa1d0e0f563da8a7503c120f7ce2aa98c103b01f38e41813f"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "b5701b5112d19cde07ed5c0ed2877d351a8556e20c0cda054346bbef0f66f676",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/eval.yaml",
+      "role": "skill",
+      "sha256": "b5701b5112d19cde07ed5c0ed2877d351a8556e20c0cda054346bbef0f66f676"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "0a77781afda3f9a7a25ce8f82eb510d4bf25417b24767046681c8ccac813cd37",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/evals.json",
+      "role": "skill",
+      "sha256": "0a77781afda3f9a7a25ce8f82eb510d4bf25417b24767046681c8ccac813cd37"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "3a8bd752186558a65e62a0f2d5fb28f7dc4231816dbf20dcbc78ce8e4021d5ef",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks.skillopt.json",
+      "role": "skill",
+      "sha256": "3a8bd752186558a65e62a0f2d5fb28f7dc4231816dbf20dcbc78ce8e4021d5ef"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "5a8e34ad771e9dbc32cd5deab7eb35293a9b527a8496a5fefeee79b95ffd21fc",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-01.yaml",
+      "role": "skill",
+      "sha256": "5a8e34ad771e9dbc32cd5deab7eb35293a9b527a8496a5fefeee79b95ffd21fc"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "11910a985c5811d813a42b420793f9ffadd36a3cf29d21e3e95e438f423b44f8",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-02.yaml",
+      "role": "skill",
+      "sha256": "11910a985c5811d813a42b420793f9ffadd36a3cf29d21e3e95e438f423b44f8"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "233a2440ec82c036e08218068b19a24e43ff2bdca1e1f8b5be1ff46fe2288ff5",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-03.yaml",
+      "role": "skill",
+      "sha256": "233a2440ec82c036e08218068b19a24e43ff2bdca1e1f8b5be1ff46fe2288ff5"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "93c16653d54f45a944ae19f435a75182f309ec59788c5eded094741cf7f1f74e",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/tasks/qmd-search-04.yaml",
+      "role": "skill",
+      "sha256": "93c16653d54f45a944ae19f435a75182f309ec59788c5eded094741cf7f1f74e"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "b03f23aedb8063077dcc00f95b832f747e47df93d0569da71606621355c38ce1",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/trigger-evals.json",
+      "role": "skill",
+      "sha256": "b03f23aedb8063077dcc00f95b832f747e47df93d0569da71606621355c38ce1"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "b3aa816f79eb1e0b24b766c143aff63ccec61063f55f4ebe7cc2ef60e4da7d98",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/trigger_tests.holdout.yaml",
+      "role": "skill",
+      "sha256": "b3aa816f79eb1e0b24b766c143aff63ccec61063f55f4ebe7cc2ef60e4da7d98"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "1653d6b73663d93d95e7f95d767362cf7d5fa101627c0852028e1fccc1449922",
+      "path": "plugins/artagon-qmd/skills/qmd-search/evals/trigger_tests.yaml",
+      "role": "skill",
+      "sha256": "1653d6b73663d93d95e7f95d767362cf7d5fa101627c0852028e1fccc1449922"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "6047d654af91c68d0e8aa68a95e4170304737a20964e501c82454fb4e5ecffb4",
+      "path": "plugins/artagon-qmd/skills/qmd-search/references/search-and-mcp.md",
+      "role": "skill",
+      "sha256": "6047d654af91c68d0e8aa68a95e4170304737a20964e501c82454fb4e5ecffb4"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "a234b398e909f015a0f8e426df13f16551c2a9c69640f3717df7f8eabcae4048",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/SKILL.md",
+      "role": "skill",
+      "sha256": "a234b398e909f015a0f8e426df13f16551c2a9c69640f3717df7f8eabcae4048"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "c2eb264863824af6efdb94797650c2d99d2bb1c4ebfa111dec96b576be348a5f",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/agents/openai.yaml",
+      "role": "skill",
+      "sha256": "c2eb264863824af6efdb94797650c2d99d2bb1c4ebfa111dec96b576be348a5f"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "4626c6f866ddc17c493ddbbc0d119c78a04cde0acce83bc2b4061033788552bc",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/eval.holdout.yaml",
+      "role": "skill",
+      "sha256": "4626c6f866ddc17c493ddbbc0d119c78a04cde0acce83bc2b4061033788552bc"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "3248b7ebfa423f605ec6a2223bcdc570bc0dfb413a0391cc597fb31c7bcb129b",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/eval.yaml",
+      "role": "skill",
+      "sha256": "3248b7ebfa423f605ec6a2223bcdc570bc0dfb413a0391cc597fb31c7bcb129b"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "33b4d258560b044762bc5f200cb75f1ec89b2804d924e64f93bc04a7d7b6ad38",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/evals.json",
+      "role": "skill",
+      "sha256": "33b4d258560b044762bc5f200cb75f1ec89b2804d924e64f93bc04a7d7b6ad38"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "d8cc023cf9cce600f1cc9efdc55f7e5a4d8a651520f82881a81410875d9d0368",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks.skillopt.json",
+      "role": "skill",
+      "sha256": "d8cc023cf9cce600f1cc9efdc55f7e5a4d8a651520f82881a81410875d9d0368"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "0633a2d41a86e855391562ef181a061126e3a2f04821028e2a52f0ee2ef3af92",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-01.yaml",
+      "role": "skill",
+      "sha256": "0633a2d41a86e855391562ef181a061126e3a2f04821028e2a52f0ee2ef3af92"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "ba8fe0548cbad0c429fda47396150a474cfee5b79777cad3c83dd867186eef1a",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-02.yaml",
+      "role": "skill",
+      "sha256": "ba8fe0548cbad0c429fda47396150a474cfee5b79777cad3c83dd867186eef1a"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "a35c21bd1948d3219d678598b683215b2a493a90939385a861114894d8daaa8e",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-03.yaml",
+      "role": "skill",
+      "sha256": "a35c21bd1948d3219d678598b683215b2a493a90939385a861114894d8daaa8e"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "c736f99de6bf605fb831e4104b8ab65c40f4d1190114c2a1be37e5e7df1719f0",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/tasks/qmd-setup-04.yaml",
+      "role": "skill",
+      "sha256": "c736f99de6bf605fb831e4104b8ab65c40f4d1190114c2a1be37e5e7df1719f0"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "d209eb613591f3a68aadfe9cf88aaf74c56135e39ac044bda640e7ac73553bca",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/trigger-evals.json",
+      "role": "skill",
+      "sha256": "d209eb613591f3a68aadfe9cf88aaf74c56135e39ac044bda640e7ac73553bca"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "a1e346c340f17bfdc9becede872ad9cfd346634ebf91306c3d15139fe8e8605a",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/trigger_tests.holdout.yaml",
+      "role": "skill",
+      "sha256": "a1e346c340f17bfdc9becede872ad9cfd346634ebf91306c3d15139fe8e8605a"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "0bddfea8b8c7093cc52d244bad7201581bf72eaafd98873d0d35caf3a80c35d2",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/evals/trigger_tests.yaml",
+      "role": "skill",
+      "sha256": "0bddfea8b8c7093cc52d244bad7201581bf72eaafd98873d0d35caf3a80c35d2"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "010f19097daa2a4c3c21a6098e798ffae1abdc45ba6573736732da5cbb2fe31f",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/references/install-harnesses.md",
+      "role": "skill",
+      "sha256": "010f19097daa2a4c3c21a6098e798ffae1abdc45ba6573736732da5cbb2fe31f"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "2daf953f681ecdfd8202fe1ac7a79bc75443ff475448e56b4113f1d63d2b9010",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/references/setup-and-tuning.md",
+      "role": "skill",
+      "sha256": "2daf953f681ecdfd8202fe1ac7a79bc75443ff475448e56b4113f1d63d2b9010"
+    },
+    {
+      "mode": "0755",
+      "normalized_sha256": "f5add78a58d3e555958a5827a2ed79f5528fd8757f26e87009264989a18184c2",
+      "path": "plugins/artagon-qmd/skills/qmd-setup/scripts/qmd-doctor.sh",
+      "role": "skill",
+      "sha256": "f5add78a58d3e555958a5827a2ed79f5528fd8757f26e87009264989a18184c2"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "a4a8d4532904749f12d8c0b8e2703afa8d7ba78cdb21d2c2fca3de3df2d4fb5c",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/SKILL.md",
+      "role": "skill",
+      "sha256": "a4a8d4532904749f12d8c0b8e2703afa8d7ba78cdb21d2c2fca3de3df2d4fb5c"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "dc39b2b81938504af5a9c24c96b534208c8af7bc1e025f4f0d517794f175417e",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/agents/openai.yaml",
+      "role": "skill",
+      "sha256": "dc39b2b81938504af5a9c24c96b534208c8af7bc1e025f4f0d517794f175417e"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "cb28b369fb49ec82938f94b37507852340c73ea274d658104b42bd1a67346265",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/eval.holdout.yaml",
+      "role": "skill",
+      "sha256": "cb28b369fb49ec82938f94b37507852340c73ea274d658104b42bd1a67346265"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "e2d29672b940765449b7419f59312a1f24ca0f0b519857b5ffaa2f5150371996",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/eval.yaml",
+      "role": "skill",
+      "sha256": "e2d29672b940765449b7419f59312a1f24ca0f0b519857b5ffaa2f5150371996"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "c26a937a4dad777d45cc431479b41d96bbec57a723e40e0cb317cf13b147bd9d",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/evals.json",
+      "role": "skill",
+      "sha256": "c26a937a4dad777d45cc431479b41d96bbec57a723e40e0cb317cf13b147bd9d"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "5e988eab760dd97b124b8db4ee4e870a8d3f5281581260bb4a6a1c79ab2e9e44",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks.skillopt.json",
+      "role": "skill",
+      "sha256": "5e988eab760dd97b124b8db4ee4e870a8d3f5281581260bb4a6a1c79ab2e9e44"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "062c6c2ce6f75ceaa17b0a2078b0dbd2a7933119eee92278d1b364c7c8fca966",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-01.yaml",
+      "role": "skill",
+      "sha256": "062c6c2ce6f75ceaa17b0a2078b0dbd2a7933119eee92278d1b364c7c8fca966"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "0a40140d1b5d801d2659462621b533e12c916abc090867ac9ff740f1133f7788",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-02.yaml",
+      "role": "skill",
+      "sha256": "0a40140d1b5d801d2659462621b533e12c916abc090867ac9ff740f1133f7788"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "f4e02684d9ab4dd73779590d531290095854f0891f59155f552635a1b3513d6d",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-03.yaml",
+      "role": "skill",
+      "sha256": "f4e02684d9ab4dd73779590d531290095854f0891f59155f552635a1b3513d6d"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "eb9ef1805a35b4dcb2f6160f323ccc8e2e3d57b43e6551499f7489dfa212bdcd",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/tasks/qmd-troubleshoot-04.yaml",
+      "role": "skill",
+      "sha256": "eb9ef1805a35b4dcb2f6160f323ccc8e2e3d57b43e6551499f7489dfa212bdcd"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "dc95b960dabda611cda881d14afb872928491eb9ad45000507583c1901e741aa",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/trigger-evals.json",
+      "role": "skill",
+      "sha256": "dc95b960dabda611cda881d14afb872928491eb9ad45000507583c1901e741aa"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "dff2f899e09abafb75030f873f3eaf749f81f498956b85f4680a0171f1c7cc0b",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/trigger_tests.holdout.yaml",
+      "role": "skill",
+      "sha256": "dff2f899e09abafb75030f873f3eaf749f81f498956b85f4680a0171f1c7cc0b"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "93165d6c9a0077a41f780b0942b6e1816e56808440a55b93e270307f385909cf",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/evals/trigger_tests.yaml",
+      "role": "skill",
+      "sha256": "93165d6c9a0077a41f780b0942b6e1816e56808440a55b93e270307f385909cf"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "44ecbcf1b613804b52e38d706a63480e0ef8c11c65223098d14377853db5e95c",
+      "path": "plugins/artagon-qmd/skills/qmd-troubleshoot/references/troubleshoot.md",
+      "role": "skill",
+      "sha256": "44ecbcf1b613804b52e38d706a63480e0ef8c11c65223098d14377853db5e95c"
+    }
+  ],
+  "provenance_files": [
+    {
+      "mode": "0644",
+      "normalized_sha256": "0d72b7bbb8689733a462d9f82c59a75aea3dccc6dabd9005ae380df8a5edc7f7",
+      "path": "plugins/artagon-qmd/apm.yml",
+      "role": "manifest",
+      "sha256": "0d72b7bbb8689733a462d9f82c59a75aea3dccc6dabd9005ae380df8a5edc7f7"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "3f5db9a40ed67cb3f4cbfe8db53f150d1871b22e6f3f43c93cf6c476805d357c",
+      "path": "plugins/artagon-qmd/apm.lock.yaml",
+      "role": "lock",
+      "sha256": "3f5db9a40ed67cb3f4cbfe8db53f150d1871b22e6f3f43c93cf6c476805d357c"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "325e04963f33cefffe7acc21eacbb66a49e26d4cb4ea52d4d231adff9c86dc56",
+      "path": "configs/apm-plugin-adapters.json",
+      "role": "adapter-map",
+      "sha256": "325e04963f33cefffe7acc21eacbb66a49e26d4cb4ea52d4d231adff9c86dc56"
+    }
+  ],
+  "skills": [
+    "qmd-search",
+    "qmd-setup",
+    "qmd-troubleshoot"
+  ],
+  "targets": [
+    "agent-skills"
+  ]
+}

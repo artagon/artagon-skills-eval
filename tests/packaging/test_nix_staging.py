@@ -45,14 +45,25 @@ _DIRECTORIES = (
     ),
     "packages/artagon-eval-core/tests",
     "packages/artagon-eval-skills/tests",
+    "packages/artagon-agent-gen/src",
+    "packages/artagon-agent-gen/tests",
+    "rust/agent-gen-hooks-rs/schemas",
+    "rust/agent-gen-hooks-rs/crates",
     "tests",
 )
 _FILES = (
+    "conftest.py",
     "flake.nix",
     "flake.lock",
     "pyproject.toml",
     "README.md",
     "nix/locked-versions.json",
+    "packages/artagon-agent-gen/pyproject.toml",
+    "packages/artagon-agent-gen/README.md",
+    "packages/artagon-agent-gen/scripts/agent-gen.py",
+    "rust/agent-gen-hooks-rs/Cargo.toml",
+    "rust/agent-gen-hooks-rs/Cargo.lock",
+    "rust/agent-gen-hooks-rs/deny.toml",
     *(
         f"packages/artagon-eval-{name}/pyproject.toml"
         for name in (
@@ -190,6 +201,10 @@ def test_stage_real_workspace_keeps_holdout_hash_and_drops_skill_holdouts(
     skills_root = target / "skills"
     assert [p for p in skills_root.rglob("*") if "holdout" in p.name.lower()] == []
     assert not any(path.split("/")[0] in FORBIDDEN_ROOT_NAMES for path in staged)
+    assert not any("target" in path.split("/") for path in staged)
+    assert "packages/artagon-agent-gen/pyproject.toml" in staged
+    assert "rust/agent-gen-hooks-rs/Cargo.toml" in staged
+    assert "conftest.py" in staged
 
 
 @pytest.mark.parametrize(
@@ -283,6 +298,11 @@ def test_stage_rejects_hardlink_to_unlisted_file(source: Path) -> None:
         ("artagon_eval_core/a.py", "import artagon_eval_waza", "core and skills adapter isolation"),
         ("artagon_eval_waza/a.py", "import artagon_eval_dspy", "adapter independence"),
         ("artagon_eval_skills/a.py", "import skills_ref", "skills-ref isolation"),
+        ("artagon_agent_gen/domain/a.py", "import subprocess", "agent-gen pure domain"),
+        ("artagon_agent_gen/shims/a.py", "import pydantic", "agent-gen pure shims"),
+        ("artagon_agent_gen/cli/app.py", "import pydantic", "agent-gen CLI cold-start"),
+        ("artagon_agent_gen/a.py", "import artagon_eval_core", "agent-gen eval sibling isolation"),
+        ("artagon_eval_core/a.py", "import artagon_agent_gen", "eval agent-gen sibling isolation"),
     ],
 )
 def test_boundary_contracts(tmp_path: Path, module: str, statement: str, contract: str) -> None:
@@ -291,6 +311,14 @@ def test_boundary_contracts(tmp_path: Path, module: str, statement: str, contrac
     path.parent.mkdir(parents=True)
     path.write_text(statement, encoding="utf-8")
     assert any(contract in finding for finding in check_workspace_boundaries(tmp_path))
+
+
+def test_boundary_rejects_missing_package_root(tmp_path: Path) -> None:
+    core_init = tmp_path / "packages/artagon-eval-core/src/artagon_eval_core/__init__.py"
+    core_init.parent.mkdir(parents=True)
+    core_init.touch()
+    findings = check_workspace_boundaries(tmp_path)
+    assert any("missing Python package root (artagon_agent_gen)" in f for f in findings)
 
 
 def test_boundary_follows_relative_and_transitive_imports(tmp_path: Path) -> None:
@@ -308,7 +336,20 @@ def selfcheck_root(tmp_path: Path) -> Path:
     shutil.copytree(_WORKSPACE / data, tmp_path / data)
     (tmp_path / "nix").mkdir()
     shutil.copy2(_WORKSPACE / "nix/locked-versions.json", tmp_path / "nix/locked-versions.json")
-    (tmp_path / data.parent / "__init__.py").touch()
+    for pkg in (
+        "artagon_eval_core",
+        "artagon_eval_skills",
+        "artagon_eval_waza",
+        "artagon_eval_dspy",
+        "artagon_eval_skillopt",
+        "artagon_eval_evoskill",
+        "artagon_eval_skillspec",
+        "artagon_eval_observability",
+        "artagon_agent_gen",
+    ):
+        init_py = tmp_path / "packages" / pkg.replace("_", "-") / "src" / pkg / "__init__.py"
+        init_py.parent.mkdir(parents=True, exist_ok=True)
+        init_py.touch()
     return tmp_path
 
 

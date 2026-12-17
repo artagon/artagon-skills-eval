@@ -1,0 +1,19 @@
+schema_version: agent-gen/v2
+name: inv-copilot-model-list
+agents:
+- slug: bad-copilot-model
+  description: Copilot agent passing array model instead of schema-required string.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - copilot
+  overrides:
+    copilot:
+      model:
+      - gpt-5
+      - claude-sonnet-4
+  body:
+    kind: markdown
+    markdown: Read only.

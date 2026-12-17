@@ -1,0 +1,14 @@
+schema_version: agent-gen/v2
+name: inv-ntm-transport
+agents:
+- slug: bad-ntm-body
+  description: NTM agent embedding forbidden transport token inside shared role body.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - ntm
+  body:
+    kind: markdown
+    markdown: Call send_message to report findings back to the lead.

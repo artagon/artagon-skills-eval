@@ -25,6 +25,7 @@
         "holdouts"
         "private"
         "auth"
+        "target"
       ];
       rootEntries = builtins.attrNames (builtins.readDir ./.);
       forbiddenHits = builtins.filter (name: builtins.elem name forbiddenRootNames) rootEntries;
@@ -152,9 +153,31 @@
             ];
           };
 
+          agentGenSrc = fs.toSource {
+            root = ./packages/artagon-agent-gen;
+            fileset = fs.unions [
+              ./packages/artagon-agent-gen/pyproject.toml
+              ./packages/artagon-agent-gen/README.md
+              ./packages/artagon-agent-gen/scripts/agent-gen.py
+              ./packages/artagon-agent-gen/src
+            ];
+          };
+
+          agentGenHooksRsSrc = fs.toSource {
+            root = ./rust/agent-gen-hooks-rs;
+            fileset = fs.unions [
+              ./rust/agent-gen-hooks-rs/Cargo.toml
+              ./rust/agent-gen-hooks-rs/Cargo.lock
+              ./rust/agent-gen-hooks-rs/deny.toml
+              ./rust/agent-gen-hooks-rs/schemas
+              ./rust/agent-gen-hooks-rs/crates
+            ];
+          };
+
           offlineTestSrc = fs.toSource {
             root = ./.;
             fileset = fs.unions [
+              ./conftest.py
               ./pyproject.toml
               ./README.md
               ./flake.nix
@@ -182,6 +205,16 @@
               ./packages/artagon-eval-skillspec/pyproject.toml
               ./packages/artagon-eval-observability/src
               ./packages/artagon-eval-observability/pyproject.toml
+              ./packages/artagon-agent-gen/pyproject.toml
+              ./packages/artagon-agent-gen/README.md
+              ./packages/artagon-agent-gen/scripts/agent-gen.py
+              ./packages/artagon-agent-gen/src
+              ./packages/artagon-agent-gen/tests
+              ./rust/agent-gen-hooks-rs/Cargo.toml
+              ./rust/agent-gen-hooks-rs/Cargo.lock
+              ./rust/agent-gen-hooks-rs/deny.toml
+              ./rust/agent-gen-hooks-rs/schemas
+              ./rust/agent-gen-hooks-rs/crates
               ./tests
             ];
           };
@@ -298,6 +331,22 @@
           allCoreRuntimeDeps = coreRuntimeDeps ++ skillsRuntimeDeps;
           skilloptAllCoreRuntimeDeps = skilloptCoreRuntimeDeps ++ skillsRuntimeDeps;
 
+          agentGenRuntimeDeps = (with py; [
+            jinja2
+            jsonschema
+            markdown-it-py
+            pydantic
+            pyyaml
+            referencing
+            rich
+            rpds-py
+            structlog
+            tomlkit
+          ]) ++ [
+            expressionPkg
+            typerPkg
+          ];
+
           # -----------------------------------------------------------------
           # 3. Workspace Member Builds (artagon-eval-core -> skills -> umbrella)
           # -----------------------------------------------------------------
@@ -383,6 +432,34 @@
             pythonImportsCheck = [ "artagon_eval_skillopt" ];
           };
 
+          agentGenPkg = py.buildPythonPackage {
+            pname = "artagon-agent-gen";
+            version = "2.1.0";
+            pyproject = true;
+            src = agentGenSrc;
+            build-system = [ py.hatchling ];
+            pythonRelaxDeps = true;
+            dependencies = agentGenRuntimeDeps;
+            doCheck = false;
+            pythonImportsCheck = [
+              "artagon_agent_gen"
+              "artagon_agent_gen.cli.app"
+            ];
+          };
+
+          agentGenHooksRsPkg = pkgs.rustPlatform.buildRustPackage {
+            pname = "agent-gen-hooks";
+            version = "0.1.0";
+            src = agentGenHooksRsSrc;
+            cargoLock.lockFile = ./rust/agent-gen-hooks-rs/Cargo.lock;
+            __darwinAllowLocalNetworking = true;
+            doCheck = true;
+            meta = {
+              description = "Deterministic Rust hook-policy evaluator and IPC/HTTP server for artagon-agent-gen";
+              license = pkgs.lib.licenses.mit;
+            };
+          };
+
           # -----------------------------------------------------------------
           # 4. Python Environments & System Runtime Toolchains
           # -----------------------------------------------------------------
@@ -395,10 +472,34 @@
             ps.pytest
           ]);
 
-          devPythonEnv = python.withPackages (ps: allCoreRuntimeDeps ++ [
+          agentGenRuntimeEnv = python.withPackages (_: agentGenRuntimeDeps ++ [
+            agentGenPkg
+          ]);
+
+          agentGenTestEnv = python.withPackages (ps: agentGenRuntimeDeps ++ [
+            agentGenPkg
+            ps.hatchling
+            ps.hypothesis
+            ps.packaging
+            ps.pytest
+          ]);
+
+          workspaceTestEnv = python.withPackages (ps: allCoreRuntimeDeps ++ agentGenRuntimeDeps ++ [
             evalCorePkg
             evalSkillsPkg
             umbrellaPkg
+            agentGenPkg
+            ps.hatchling
+            ps.hypothesis
+            ps.packaging
+            ps.pytest
+          ]);
+
+          devPythonEnv = python.withPackages (ps: allCoreRuntimeDeps ++ agentGenRuntimeDeps ++ [
+            evalCorePkg
+            evalSkillsPkg
+            umbrellaPkg
+            agentGenPkg
             ps.hatchling
             ps.hypothesis
             ps.pytest
@@ -437,8 +538,11 @@
             devPythonEnv
             pkgs.ast-grep
             pkgs.basedpyright
+            pkgs.cargo
+            pkgs.cargo-deny
             pkgs.mypy
             pkgs.ruff
+            pkgs.rustc
             pkgs.uv
           ] ++ baseSystemTools;
 
@@ -471,6 +575,7 @@
               "pydantic-settings" = py.pydantic-settings.version;
               pytest = py.pytest.version;
               pyyaml = py.pyyaml.version;
+              referencing = py.referencing.version;
               rfc8785 = py.rfc8785.version;
               "rpds-py" = py.rpds-py.version;
               "skills-ref" = skillsRefPkg.version;
@@ -530,6 +635,19 @@
           skillEvalApp = mkWrappedBin "skill-eval" umbrellaPkg runtimeTools;
           skillLintApp = mkWrappedBin "skill-lint" umbrellaPkg runtimeTools;
           nixCheckApp = mkWrappedBin "harness-eval-nix-check" umbrellaPkg runtimeTools;
+          agentGenApp = pkgs.writeTextFile {
+            name = "agent-gen";
+            destination = "/bin/agent-gen";
+            executable = true;
+            text = ''
+              #!${pkgs.runtimeShell}
+              set -eu
+              export PYTHONNOUSERSITE=1
+              export PYTHONDONTWRITEBYTECODE=1
+              export PATH="${pkgs.lib.makeBinPath ([ agentGenRuntimeEnv ] ++ baseSystemTools)}:$PATH"
+              exec ${agentGenRuntimeEnv}/bin/agent-gen "$@"
+            '';
+          };
           skilloptRunnerApp = pkgs.writeShellApplication {
             name = "skillopt-runner";
             runtimeInputs = skilloptRuntimeTools;
@@ -593,7 +711,7 @@
             assert lockedReceipt.nixpkgs_narHash == flakeLock.nodes.nixpkgs.locked.narHash
               || builtins.throw "nix/locked-versions.json nixpkgs_narHash does not match flake.lock";
             pkgs.runCommand "artagon-skills-eval-offline-check" {
-              nativeBuildInputs = runtimeTools;
+              nativeBuildInputs = runtimeTools ++ [ agentGenHooksRsPkg ];
               passAsFile = [ "actualVersionsJson" ];
               inherit actualVersionsJson;
             } ''
@@ -608,19 +726,21 @@
               chmod -R u+w source
               cd source
               export HARNESS_EVAL_REQUIRE_NIX_DEPS=1
-              export PYTHONPATH="${evalCorePkg}/${python.sitePackages}:${evalSkillsPkg}/${python.sitePackages}:${umbrellaPkg}/${python.sitePackages}''${PYTHONPATH:+:$PYTHONPATH}"
 
               test -d "${evalCorePkg}/${python.sitePackages}/artagon_eval_core"
               test -d "${evalSkillsPkg}/${python.sitePackages}/artagon_eval_skills"
+              test -d "${agentGenPkg}/${python.sitePackages}/artagon_agent_gen"
 
-              python - "$actualVersionsJsonPath" nix/locked-versions.json <<'PY'
-              import importlib.metadata as meta, json, sys
+              # 1. Verify locked-versions receipt and per-closure single markdown-it-py
+              env -u PYTHONPATH ${evalPythonEnv}/bin/python - "$actualVersionsJsonPath" nix/locked-versions.json <<'PY'
+              import importlib.metadata as meta, importlib.util, json, sys
               actual = json.load(open(sys.argv[1], encoding="utf-8"))
               committed = json.load(open(sys.argv[2], encoding="utf-8"))
               for key in ("nixpkgs_rev", "nixpkgs_narHash", "python", "packages", "tools", "closures"):
                   assert committed[key] == actual[key], (key, committed[key], actual[key])
               md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
               assert md_dists == [committed["closures"]["agent_gen"]["markdown-it-py"]], md_dists
+              assert importlib.util.find_spec("artagon_agent_gen") is None, "agent-gen leaked into evalPythonEnv"
               PY
 
               env -u PYTHONPATH ${skilloptPythonEnv}/bin/python - nix/locked-versions.json <<'PY'
@@ -630,13 +750,47 @@
               assert md_dists == [committed["closures"]["skillopt"]["markdown-it-py"]], md_dists
               PY
 
-              python -m artagon_eval_core.packaging.boundary_check .
-              python -m artagon_eval_core.packaging.nix_check --offline
-
-              python -m pytest -q -p no:cacheprovider --import-mode=importlib \
+              # 2. Isolated evalPythonEnv suite (agent-gen absent)
+              env -u PYTHONPATH ${evalPythonEnv}/bin/python -m pytest -q -p no:cacheprovider --import-mode=importlib \
                 --fail-on-skip \
                 packages/artagon-eval-core/tests \
-                packages/artagon-eval-skills/tests \
+                packages/artagon-eval-skills/tests
+
+              # 3. Isolated agentGenTestEnv suite (eval/duckdb/pyarrow absent, python.withPackages -I worker)
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python - nix/locked-versions.json <<'PY'
+              import importlib.metadata as meta, importlib.util, json, sys
+              committed = json.load(open(sys.argv[1], encoding="utf-8"))
+              for forbidden in ("artagon_eval_core", "artagon_eval_skills", "duckdb", "pyarrow"):
+                  assert importlib.util.find_spec(forbidden) is None, f"Forbidden module present: {forbidden}"
+              md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
+              assert md_dists == [committed["closures"]["agent_gen"]["markdown-it-py"]], md_dists
+              PY
+
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python -m pytest -v -p no:cacheprovider --import-mode=importlib \
+                -m "not typing and not rust_e2e" --fail-on-skip \
+                packages/artagon-agent-gen/tests | tee "$TMPDIR/agent-gen-pytest.log"
+
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python - "$TMPDIR/agent-gen-pytest.log" <<'PY'
+              import pathlib, sys
+              log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+              required = (
+                  "packages/artagon-agent-gen/tests/test_spdx_license_policy.py::test_spdx_boolean_evaluator_precedence_and_denylist[simple-mit] PASSED",
+                  "packages/artagon-agent-gen/tests/test_spdx_license_policy.py::test_resolve_distribution_license_accepts_step1_step2_and_step3_permissive PASSED",
+                  "packages/artagon-agent-gen/tests/test_spdx_license_policy.py::test_core_dev_manual_overrides_are_forbidden PASSED",
+              )
+              for node in required:
+                  assert node in log, f"Expected SPDX policy node did not execute: {node}"
+              PY
+
+              # 4. Offline Rust binaries built & tested (doCheck = true)
+              ${agentGenHooksRsPkg}/bin/agent-gen-hooks --version
+              ${agentGenHooksRsPkg}/bin/agent-gen-hook-dispatch --version
+
+              # 5. Combined workspaceTestEnv: boundaries, nix self-check, packaging & parity tests
+              env -u PYTHONPATH ${workspaceTestEnv}/bin/python -m artagon_eval_core.packaging.boundary_check .
+              env -u PYTHONPATH ${workspaceTestEnv}/bin/python -m artagon_eval_core.packaging.nix_check --offline
+              env -u PYTHONPATH ${workspaceTestEnv}/bin/python -m pytest -q -p no:cacheprovider --import-mode=importlib \
+                --fail-on-skip \
                 tests/test_fail_on_skip_plugin.py \
                 tests/packaging \
                 tests/integration
@@ -652,10 +806,17 @@
             };
             dev = pkgs.mkShell {
               name = "artagon-skills-eval-dev-shell";
-              packages = devTools ++ [ harnessEvalApp skillEvalApp skillLintApp nixCheckApp ];
+              packages = devTools ++ [
+                harnessEvalApp
+                skillEvalApp
+                skillLintApp
+                nixCheckApp
+                agentGenApp
+                agentGenHooksRsPkg
+              ];
               shellHook = evalShellHook + ''
-                printf '[artagon-skills-eval nix-shell:dev] ruff=%s mypy=%s basedpyright=%s uv=%s\n' \
-                  "$(ruff --version)" "$(mypy --version)" "$(basedpyright --version)" "$(uv --version)" >&2
+                printf '[artagon-skills-eval nix-shell:dev] ruff=%s mypy=%s basedpyright=%s uv=%s rustc=%s cargo-deny=%s\n' \
+                  "$(ruff --version)" "$(mypy --version)" "$(basedpyright --version)" "$(uv --version)" "$(rustc --version)" "$(cargo-deny --version)" >&2
               '';
             };
             skillopt = pkgs.mkShell {
@@ -682,6 +843,9 @@
             harness-eval-nix-check = nixCheckApp;
             skillopt = evalSkilloptPkg;
             skillopt-runner = skilloptRunnerApp;
+            artagon-agent-gen = agentGenPkg;
+            agent-gen = agentGenApp;
+            agent-gen-hooks = agentGenHooksRsPkg;
           };
 
           apps = {
@@ -691,6 +855,7 @@
             skill-lint = { type = "app"; program = "${skillLintApp}/bin/skill-lint"; };
             harness-eval-nix-check = { type = "app"; program = "${nixCheckApp}/bin/harness-eval-nix-check"; };
             skillopt-runner = { type = "app"; program = "${skilloptRunnerApp}/bin/skillopt-runner"; };
+            agent-gen = { type = "app"; program = "${agentGenApp}/bin/agent-gen"; };
           };
         };
     in

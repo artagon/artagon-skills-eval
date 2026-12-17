@@ -1,0 +1,19 @@
+schema_version: agent-gen/v2
+name: inv-agy-noshell-auto
+agents:
+- slug: bad-agy-noshell
+  description: Read-only no-shell Antigravity agent attempting auto commandExecutionPolicy.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - antigravity
+  overrides:
+    antigravity:
+      scope: workspace
+      commandExecutionPolicy: auto
+  body:
+    kind: markdown
+    markdown: Read only without shell.

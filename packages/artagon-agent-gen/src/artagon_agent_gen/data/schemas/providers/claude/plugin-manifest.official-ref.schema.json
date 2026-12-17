@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude Code plugin manifest - bundled official/runtime subset",
+  "description": "Offline subset of the official SchemaStore contract for generated fields; claude plugin validate --strict remains the complete runtime authority.",
+  "x-schema-status": "official-snapshot-runtime-validated-subset",
+  "x-source": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "type": "object",
+  "required": ["name"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "name": {"type": "string", "minLength": 1},
+    "version": {"type": "string"},
+    "description": {"type": "string"},
+    "author": {
+      "oneOf": [
+        {"type": "string"},
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {"type": "string"},
+            "email": {"type": "string"},
+            "url": {"type": "string"}
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "repository": {"type": "string"},
+    "homepage": {"type": "string"},
+    "license": {"type": "string"},
+    "keywords": {"type": "array", "items": {"type": "string"}},
+    "commands": {"$ref": "#/$defs/pathOrPaths"},
+    "agents": {"$ref": "#/$defs/pathOrPaths"},
+    "skills": {"$ref": "#/$defs/pathOrPaths"},
+    "hooks": {"$ref": "#/$defs/pathOrObject"},
+    "mcpServers": {"$ref": "#/$defs/pathOrObject"},
+    "lspServers": {"$ref": "#/$defs/pathOrObject"},
+    "outputStyles": {"$ref": "#/$defs/pathOrPaths"},
+    "settings": {"$ref": "#/$defs/pathOrObject"}
+  },
+  "$defs": {
+    "pathOrPaths": {
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "array", "items": {"type": "string", "minLength": 1}}
+      ]
+    },
+    "pathOrObject": {
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "object"}
+      ]
+    }
+  },
+  "additionalProperties": true
+}

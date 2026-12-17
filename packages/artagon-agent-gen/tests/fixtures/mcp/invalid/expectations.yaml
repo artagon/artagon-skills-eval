@@ -1,0 +1,51 @@
+cases:
+  - file: err2_global_forbids_serena.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_global_forbids_idea_include.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_stdio_forbids_url.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_http_forbids_command.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_non_loopback_http_rejected.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_personal_path_rejected.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_disabled_fleet_server_rejected.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_strict_bool_timeout_rejected.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_dual_auth_header_rejected.yaml
+    kind: bundle
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP bundle specification
+  - file: err2_unknown_policy_key.json
+    kind: policy
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid MCP policy specification

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Copilot command frontmatter",
+  "description": "Common commands/*.md metadata.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "copilot.md §11",
+  "type": "object",
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "argument-hint": {
+      "type": "string"
+    },
+    "allowed-tools": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "disable-model-invocation": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": true
+}

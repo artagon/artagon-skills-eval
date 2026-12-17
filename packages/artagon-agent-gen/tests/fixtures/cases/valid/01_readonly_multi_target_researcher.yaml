@@ -1,0 +1,147 @@
+schema_version: agent-gen/v2
+name: ro-research-kit
+description: Multi-target read-only researcher exercising plugin scopes and sidecar generation.
+manifest_sync:
+  claude_plugin_json: .claude-plugin/plugin.json
+  generic_plugin_json: .plugin/plugin.json
+  copilot_plugin_json: .copilot-plugin/plugin.json
+  copilot_agents_dir: ./com.github.copilot/agents/
+ntm_native_toml_path: ntm/personas.toml
+ntm_include_swarm_member_base: true
+ntm_persona_sets:
+- name: research-team
+  description: Read-only multi-harness research personas
+  personas:
+  - swarm-kb-researcher
+agents:
+- slug: kb-researcher
+  description: Read-only knowledge-base researcher with cited answers. Use for local docs synthesis; never mutate files.
+  policy:
+    allow_read_only_shell: true
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: dir_list
+  - kind: file_glob
+  - kind: file_search
+  - kind: shell_exec
+    mode: read_only
+    allowed_commands:
+    - qmd
+  - kind: web_search
+  - kind: web_fetch
+  - kind: subagent_spawn
+    allowed_agents:
+    - docs-helper
+  - kind: user_prompt
+  - kind: mcp_tool
+    server: qmd
+    tool_or_glob: query
+    access: read
+  - kind: mcp_tool
+    server: qmd
+    tool_or_glob: status
+    access: read
+  - kind: native_tool
+    harness: claude
+    raw_name: LSP
+    access: read
+    reason: Read-only symbol lookup in Claude Code
+  skills:
+  - qmd-search
+  targets:
+  - antigravity
+  - claude
+  - copilot
+  - codex
+  - kimi
+  - opencode
+  - gemini
+  - ntm
+  - cao
+  overrides:
+    antigravity:
+      scope: plugin
+      model: inherit
+    claude:
+      scope: plugin
+      model: sonnet
+      effort: medium
+      maxTurns: 12
+      color: blue
+      background: false
+    copilot:
+      scope: plugin
+      target: github-copilot
+      model: auto
+      disable-model-invocation: false
+      user-invocable: true
+      metadata:
+        owner: docs-platform
+    codex:
+      scope: plugin_staged
+      model_reasoning_effort: medium
+      nickname_candidates:
+      - Archivist
+      - Librarian
+      emit_skill_sidecar: true
+      skill_sidecar:
+        display_name: KB Researcher
+        short_description: Read-only cited Markdown synthesis
+        default_prompt: Search the local knowledge base and cite exact line numbers.
+        allow_implicit_invocation: true
+        tool_dependencies:
+        - type: mcp
+          value: qmd
+          description: Local Markdown hybrid search MCP server
+          transport: streamable_http
+          url: http://127.0.0.1:8181/mcp
+      permissions:
+        kind: sandbox
+        sandbox_mode: read-only
+    kimi:
+      emit_standalone_md: true
+      whenToUse: Read-only Markdown knowledge search
+      model_preference: primary
+    opencode:
+      mode: subagent
+      steps: 12
+      color: info
+    gemini:
+      model: inherit
+      max_turns: 12
+      timeout_mins: 5
+    ntm:
+      emit_part: true
+      emit_native_toml: true
+      extends: swarm-member
+      tags:
+      - swarm
+      - research
+      persona_sets:
+      - research-team
+    cao:
+      provider: claude_code
+      role: reviewer
+      permissionMode: plan
+      claudeConfig:
+        effort: medium
+      capabilities:
+      - kb-search
+      - read-only
+      tags:
+      - research
+      - read_only
+      transport_appendix: 'Return cited findings and mutations=none via send_message to the supervisor.
+
+        '
+  body:
+    template: '# {{ agent.slug }}
+
+
+      Search Markdown notes using {{ mcp_tool("qmd", "query") }} and {{ skill_ref("qmd-search") }}.
+
+      Operate strictly read-only and cite exact line numbers.
+
+      '
+    kind: template

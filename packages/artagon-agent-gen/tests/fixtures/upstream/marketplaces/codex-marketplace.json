@@ -1,0 +1,432 @@
+{
+  "name": "artagon-scripts-local",
+  "interface": {
+    "displayName": "Artagon Scripts Local"
+  },
+  "plugins": [
+    {
+      "name": "artagon-cli-mcp",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-cli-mcp"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "artagon-deepresearch",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-deepresearch"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Research"
+    },
+    {
+      "name": "artagon-hcom",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-hcom"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "artagon-mcp-tooling",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-mcp-tooling"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "artagon-ste",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-ste"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Documentation"
+    },
+    {
+      "name": "artagon-ntm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-ntm"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "General NTM setup, configuration, custom agent templates (Kimi and Copilot), launch-mode wrapper, and installation diagnostics for Claude, Codex, Antigravity, Copilot, Kimi, and Grok."
+    },
+    {
+      "name": "artagon-ntm-swarm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-ntm-swarm"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Unified NTM agentic swarm orchestration, pane lifecycle, screen-verified dialogs, protocol tools, task-bound workers, and Agent Mail coordination via scripts/ntm-swarm.sh."
+    },
+    {
+      "name": "artagon-herdr",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-herdr"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Herdr setup, configuration, and owned agent swarms with messaging and tracking for Claude, Codex, Antigravity, Kimi, and Grok."
+    },
+    {
+      "name": "artagon-tgrep",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-tgrep"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Indexed tgrep search guidance, index refresh hooks, setup, doctor, and troubleshooting."
+    },
+    {
+      "name": "artagon-desktop-mcp",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-desktop-mcp"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Grok Bot Desktop local execution, MCP tool policies, Tailscale Serve + mcp-tailnet-bridge setup, and troubleshooting."
+    },
+    {
+      "name": "artagon-playwright-cli",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-playwright-cli"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Microsoft Playwright CLI skill, a launcher that runs the latest @playwright/cli, and basic slash commands with a doctor check."
+    },
+    {
+      "name": "artagon-ast-grep",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-ast-grep"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Structural code search, outlines, lint rules, and setup with ast-grep and its MCP server."
+    },
+    {
+      "name": "artagon-ck",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-ck"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Concept-level code search with ck: search, setup, and troubleshooting."
+    },
+    {
+      "name": "artagon-fff",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-fff"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Ranked file finding with the fff MCP server: search and setup."
+    },
+    {
+      "name": "artagon-agent-skill",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-agent-skill"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Portable Agent Skill and MCP authoring, audit, and packaging workflows for Claude, Codex, Copilot, Agy, and Kimi."
+    },
+    {
+      "name": "artagon-ripwire",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-ripwire"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Portable Ripwire code orientation, navigation, change analysis, quality and review workflows with pinned upstream resources."
+    },
+    {
+      "name": "artagon-entire-graph",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-entire-graph"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Portable Entire Graph code search, symbol relations, blast-radius impact, semantic Git diffs, opt-in setup, and session token-savings analytics."
+    },
+    {
+      "name": "artagon-shell",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-shell"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Shell authoring, defensive patterns, Bats testing, linting, and an advisory shell quality gate."
+    },
+    {
+      "name": "artagon-python",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-python"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Python 3.12-3.14 functional ADT architecture, 18 orthogonal py-* skills, 76 CI-pinned ast-grep rules, quality tooling, and verified read-only code review: frozen Pydantic v2 ADTs, PEP 695-749 types, FCIS, Typer + Rich CLIs, pydantic-settings, security, structlog/OTel, async/durable jobs, performance, FastAPI, SQLAlchemy/PostgreSQL, Hypothesis/mutmut, uv packaging, and Stop-hook gates."
+    },
+    {
+      "name": "artagon-typescript",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-typescript"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "TypeScript 7.0 and modern JavaScript (Node >=22.18) functional ADT architecture, 14 orthogonal ts-* skills, 28 CI-pinned ast-grep rules, quality tooling, and verified read-only code review: branded types, Standard Schema/Zod 4.6 ADTs, FCIS, native Result, opt-in Effect 4.2, async/streams, pino/OTel CLIs, security, Hono/Fastify, Drizzle/Kysely, Vitest 5/fast-check/StrykerJS/MSW 3, Detect-First Oxc/TS packaging, and Stop-hook gates."
+    },
+    {
+      "name": "artagon-cao",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-cao"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Launch, message, monitor, inspect output, and shut down CAO agent sessions through the existing local CAO Ops MCP endpoint, with Claude, Codex, and Antigravity provider profiles."
+    },
+    {
+      "name": "artagon-dspy",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-dspy"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "DSPy 3.4.1 skills: GEPA, MIPROv2, and SIMBA optimizers, evaluation, RAG, ReAct agents, fine-tuning, and Haystack integration."
+    },
+    {
+      "name": "artagon-swarm",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-swarm"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "The art-swarm skill and bundled runtime: one agentic CLI for agent swarms on NTM, CAO, HCOM, and Herdr, for Claude, Codex, Antigravity, Kimi, and Grok."
+    },
+    {
+      "name": "artagon-memory-stack",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-memory-stack"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Coordinator runtime and portable setup skill for the scoped layered agent memory stack."
+    },
+    {
+      "name": "artagon-basic-memory",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-basic-memory"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Scoped canonical Markdown memory store integration and portable guidance for Basic Memory."
+    },
+    {
+      "name": "artagon-squeez",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-squeez"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Isolated per-session generated-context compression workflows and RTK coexistence guidance for squeez."
+    },
+    {
+      "name": "artagon-hindsight",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-hindsight"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Derived recall bank facade, two-note lineage invalidation, and local-model egress policy for Hindsight."
+    },
+    {
+      "name": "artagon-minijinja",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-minijinja"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Portable MiniJinja 3.1 and Jinja2 3.1.6 workflows: Rust crates and 3.0 migration, minijinja-cli rendering and CI flags, and Python minijinja/jinja2 template authoring, sandboxing, and LLM chat templates."
+    },
+    {
+      "name": "artagon-qmd",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-qmd"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Local Markdown knowledge-base hybrid search, Apple Silicon Metal setup, shared HTTP MCP daemon configuration, and troubleshooting for qmd v2.9.0+."
+    },
+    {
+      "name": "artagon-sdlc",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-sdlc"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "OpenSpec and SDLC governance plugin shipping the artagon-sdlc umbrella skill (27 workflows), 8 specialist agents (7 strictly read-only, 1 read-only command runner), handoff schemas, and Bash 3.2 validation gates."
+    },
+    {
+      "name": "artagon-eng-docs",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-eng-docs"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Documentation",
+      "description": "Engineering documents, editable diagrams, evidence checks, and scoped drift review."
+    },
+    {
+      "name": "artagon-worktrunk",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-worktrunk"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "Portable Worktrunk (wt v0.83.0) Git worktree workflows: parallel branches, canonical hooks, .worktreeinclude CoW copying, Caddy dev subdomains, isolated DBs, and parallel coding agents."
+    },
+    {
+      "name": "artagon-rtk",
+      "source": {
+        "source": "local",
+        "path": "./plugins/artagon-rtk"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "description": "RTK (rtk-ai token-filter proxy) configuration engineering: bootstrap .rtk/filters.toml, wire per-agent hooks (Claude, Codex, Antigravity, Gemini, Kimi, Cursor, Copilot), and audit token-savings telemetry."
+    }
+  ]
+}

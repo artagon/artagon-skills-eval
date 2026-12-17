@@ -18,54 +18,13 @@ from expression import Error, Ok
 from artagon_eval_core.domain.errors import EvalResult, IsolationTamperError
 from artagon_eval_core.domain.primitives import static_redacted_literal
 from artagon_eval_core.domain.types import FrozenModel
+from artagon_eval_core.packaging._staging_policy import (
+    CACHE_NAMES as _CACHE_NAMES,
+    FORBIDDEN_ROOT_NAMES as FORBIDDEN_ROOT_NAMES,
+    PUBLIC_SOURCE_ALLOWLIST as PUBLIC_SOURCE_ALLOWLIST,
+    STAGE_MANIFEST_NAME as STAGE_MANIFEST_NAME,
+)
 
-FORBIDDEN_ROOT_NAMES: Final[frozenset[str]] = frozenset(
-    {
-        ".env",
-        ".venv",
-        ".beads",
-        ".ntm",
-        "scratch",
-        "logs",
-        "candidates",
-        "results",
-        "holdouts",
-        "private",
-        "auth",
-    }
-)
-STAGE_MANIFEST_NAME: Final[str] = "stage-manifest.json"
-PUBLIC_SOURCE_ALLOWLIST: Final[tuple[str, ...]] = (
-    "flake.nix",
-    "flake.lock",
-    "pyproject.toml",
-    "README.md",
-    "examples",
-    "scripts",
-    "skills",
-    "src",
-    "nix/locked-versions.json",
-    *(
-        f"packages/artagon-eval-{name}/{part}"
-        for name in (
-            "core",
-            "skills",
-            "waza",
-            "dspy",
-            "skillopt",
-            "evoskill",
-            "skillspec",
-            "observability",
-        )
-        for part in ("pyproject.toml", "src")
-    ),
-    "packages/artagon-eval-core/tests",
-    "packages/artagon-eval-skills/tests",
-    "tests",
-)
-_CACHE_NAMES: Final[frozenset[str]] = frozenset(
-    {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".hypothesis"}
-)
 _DIR_FLAGS: Final[int] = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 

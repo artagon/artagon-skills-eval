@@ -140,7 +140,7 @@ def test_release_versions_9_python_baseline_passes(tmp_path: Path) -> None:
     )
     assert rc_dist == 0
 
-    if (REPO_ROOT / "plugin.json").is_file() and not (
+    if (REPO_ROOT / "plugin.json").is_file() and (
         REPO_ROOT / "packages/artagon-agent-gen/pyproject.toml"
     ).is_file():
         assert (
@@ -151,11 +151,73 @@ def test_release_versions_9_python_baseline_passes(tmp_path: Path) -> None:
                     "--repo-root",
                     str(REPO_ROOT),
                     "--expected-python-packages",
-                    "9",
+                    "10",
+                    "--expect-agent-gen",
                 ]
             )
             == 0
         )
+
+
+def test_release_versions_10_python_packages_with_agent_gen_passes(tmp_path: Path) -> None:
+    mod = _load_mod()
+    _seed_workspace(tmp_path)
+    ag_dir = tmp_path / "packages" / "artagon-agent-gen"
+    ag_dir.mkdir(parents=True)
+    (ag_dir / "pyproject.toml").write_text(
+        '[project]\nname = "artagon-agent-gen"\nversion = "2.1.0"\n',
+        encoding="utf-8",
+    )
+    dist = _seed_dist(tmp_path)
+    _write_clean_whl(
+        dist / "artagon_agent_gen-2.1.0-py3-none-any.whl",
+        {"artagon_agent_gen/__init__.py": b""},
+    )
+    _write_clean_tgz(
+        dist / "artagon_agent_gen-2.1.0.tar.gz",
+        {"artagon_agent_gen-2.1.0/README.md": b"ok"},
+    )
+    _write_checksums(dist)
+    out = tmp_path / "gh_out10.txt"
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "versions",
+                "--repo-root",
+                str(tmp_path),
+                "--expected-python-packages",
+                "10",
+                "--expect-agent-gen",
+                "--github-ref",
+                "refs/tags/v0.2.0",
+                "--github-output",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    rendered = out.read_text(encoding="utf-8")
+    assert "version=0.2.0" in rendered
+    assert "agent_gen_version=2.1.0" in rendered
+    assert (
+        mod.main(
+            [
+                "--mode",
+                "dist",
+                "--repo-root",
+                str(tmp_path),
+                "--dist-dir",
+                str(dist),
+                "--expected-python-packages",
+                "10",
+                "--expect-agent-gen",
+                "--require-schemas",
+                "--require-checksums",
+            ]
+        )
+        == 0
+    )
 
 
 def test_release_versions_rejects_tag_and_manifest_drift(tmp_path: Path) -> None:

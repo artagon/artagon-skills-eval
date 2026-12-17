@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "presets": {
+    "strict": {
+      "description": "Prompt for all MCP tools by default; always deny destructive tools.",
+      "default": "ask",
+      "servers": {}
+    },
+    "read-only": {
+      "description": "Auto-allow verified read-only tools; prompt on writes; deny destructive tools.",
+      "default": "read-only",
+      "servers": {}
+    },
+    "developer": {
+      "description": "Read-only by default across code/docs/search servers; full swarm mail; prompt on paid research and browser actions.",
+      "default": "read-only",
+      "servers": {
+        "agent-mail": "full",
+        "claude-agent": "ask",
+        "codex-agent": "ask",
+        "deep-research-mcp": "ask",
+        "playwright": "ask"
+      }
+    },
+    "research": {
+      "description": "Auto-allow docs, web, arXiv, and vault reads; prompt on paid deep research and mutating tools.",
+      "default": "read-only",
+      "servers": {
+        "claude-agent": "ask",
+        "codex-agent": "ask",
+        "deep-research-mcp": "ask",
+        "github": "ask",
+        "playwright": "ask"
+      }
+    },
+    "autonomous": {
+      "description": "Auto-allow read and write tools in trusted workspaces while still denying destructive never-allow tools.",
+      "default": "full",
+      "servers": {
+        "deep-research-mcp": "ask"
+      }
+    }
+  },
+  "servers": {
+    "agent-mail": {
+      "read": [
+        "check_file_reservation_conflicts",
+        "fetch_inbox",
+        "fetch_inbox_events",
+        "fetch_topic",
+        "health_check",
+        "list_agents",
+        "list_contacts",
+        "search_messages",
+        "summarize_thread",
+        "whois"
+      ],
+      "write": [
+        "acknowledge_message",
+        "ensure_project",
+        "file_reservation_paths",
+        "mark_message_read",
+        "register_agent",
+        "release_file_reservations",
+        "renew_file_reservations",
+        "reply_message",
+        "request_contact",
+        "respond_contact",
+        "send_message"
+      ],
+      "never": [
+        "deregister_agent",
+        "force_release_file_reservation",
+        "uninstall_precommit_guard"
+      ]
+    },
+    "arxiv": {
+      "read": ["download_paper", "list_papers", "read_paper", "search_papers"],
+      "write": [],
+      "never": []
+    },
+    "ast-grep": {
+      "read": ["dump_syntax_tree", "find_code", "find_code_by_rule", "test_match_code_rule"],
+      "write": [],
+      "never": []
+    },
+    "cao-ops": {
+      "read": [
+        "cao_ops_observe",
+        "cao_ops_output",
+        "cao_ops_overview",
+        "get_profile_details",
+        "get_session_info",
+        "get_terminal_output",
+        "get_terminal_status",
+        "list_profiles",
+        "list_sessions",
+        "read_session_output",
+        "receive_messages"
+      ],
+      "write": [
+        "ack_messages",
+        "cao_ops_act",
+        "cao_ops_session",
+        "cao_ops_terminal",
+        "install_profile",
+        "launch_session",
+        "register_peer",
+        "send_session_message",
+        "send_terminal_input",
+        "send_terminal_key"
+      ],
+      "never": ["shutdown_session"]
+    },
+    "claude-agent": {
+      "read": [],
+      "write": [],
+      "never": []
+    },
+    "claude-code-docs": {
+      "read": ["query_docs_filesystem_claude_code_docs", "search_claude_code_docs"],
+      "write": [],
+      "never": []
+    },
+    "codex-agent": {
+      "read": [],
+      "write": ["codex", "codex-reply"],
+      "never": []
+    },
+    "context7": {
+      "read": ["query-docs", "resolve-library-id"],
+      "write": [],
+      "never": []
+    },
+    "deep-research-mcp": {
+      "read": ["research_status"],
+      "write": ["deep_research"],
+      "never": []
+    },
+    "duckduckgo": {
+      "read": ["fetch_content", "search"],
+      "write": [],
+      "never": []
+    },
+    "exa": {
+      "read": ["web_fetch_exa", "web_search_exa"],
+      "write": ["agent_run"],
+      "never": []
+    },
+    "fff": {
+      "read": ["find_files", "grep", "multi_grep"],
+      "write": [],
+      "never": []
+    },
+    "gemini-search": {
+      "read": ["google_search"],
+      "write": [],
+      "never": []
+    },
+    "github": {
+      "read": [
+        "get_file_contents",
+        "get_issue",
+        "issue_read",
+        "list_commits",
+        "list_issues",
+        "list_pull_requests",
+        "pull_request_read",
+        "search_code",
+        "search_issues",
+        "search_repositories"
+      ],
+      "write": [
+        "add_issue_comment",
+        "create_branch",
+        "create_issue",
+        "create_or_update_file",
+        "create_pull_request",
+        "issue_write",
+        "push_files"
+      ],
+      "never": ["delete_file", "delete_repository", "merge_pull_request"]
+    },
+    "github-docs": {
+      "read": ["github_support_docs_search"],
+      "write": [],
+      "never": []
+    },
+    "idea": {
+      "read": [
+        "get_file_problems",
+        "get_file_text_by_path",
+        "get_project_modules",
+        "get_symbol_info",
+        "list_directory_tree",
+        "search_in_files_by_text"
+      ],
+      "write": ["reformat_file", "rename_refactoring", "replace_text_in_file"],
+      "never": ["execute_terminal_command"]
+    },
+    "obsidian": {
+      "read": [
+        "note_read",
+        "search_metadata",
+        "search_regex",
+        "search_text",
+        "vault_info",
+        "vault_list"
+      ],
+      "write": [
+        "frontmatter",
+        "note_create",
+        "note_insert",
+        "note_move",
+        "note_patch",
+        "note_write",
+        "periodic"
+      ],
+      "never": ["note_delete"]
+    },
+    "openai-docs": {
+      "read": [
+        "fetch_openai_doc",
+        "get_openapi_spec",
+        "list_api_endpoints",
+        "list_openai_docs",
+        "search_openai_docs"
+      ],
+      "write": [],
+      "never": []
+    },
+    "playwright": {
+      "read": [
+        "browser_console_messages",
+        "browser_network_requests",
+        "browser_snapshot",
+        "browser_tabs",
+        "browser_take_screenshot"
+      ],
+      "write": [
+        "browser_click",
+        "browser_close",
+        "browser_fill_form",
+        "browser_navigate",
+        "browser_press_key",
+        "browser_select_option",
+        "browser_type"
+      ],
+      "never": ["browser_evaluate", "browser_run_code", "browser_run_code_unsafe"]
+    },
+    "qmd": {
+      "read": ["get", "metadata", "multi_get", "query", "status"],
+      "write": [],
+      "never": []
+    },
+    "serena": {
+      "read": [
+        "find_file",
+        "find_referencing_symbols",
+        "find_symbol",
+        "get_symbols_overview",
+        "list_dir",
+        "list_memories",
+        "read_file",
+        "read_memory",
+        "search_for_pattern"
+      ],
+      "write": [
+        "create_text_file",
+        "edit_memory",
+        "insert_after_symbol",
+        "insert_at_line",
+        "insert_before_symbol",
+        "rename_memory",
+        "rename_symbol",
+        "replace_content",
+        "replace_in_files",
+        "replace_lines",
+        "replace_symbol_body",
+        "write_memory"
+      ],
+      "never": [
+        "delete_lines",
+        "delete_memory",
+        "execute_shell_command",
+        "safe_delete_symbol",
+        "serena_repl"
+      ]
+    },
+    "tavily": {
+      "read": ["tavily_extract", "tavily_map", "tavily_search"],
+      "write": ["tavily_crawl", "tavily_research"],
+      "never": []
+    }
+  }
+}

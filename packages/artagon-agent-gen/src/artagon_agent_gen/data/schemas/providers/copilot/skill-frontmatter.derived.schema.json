@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Copilot Agent Skill frontmatter",
+  "description": "Copilot-recognized SKILL.md metadata.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "copilot.md §10",
+  "type": "object",
+  "required": [
+    "name",
+    "description"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9-]+$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1024
+    },
+    "argument-hint": {
+      "type": "string"
+    },
+    "allowed-tools": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "user-invocable": {
+      "type": "boolean",
+      "default": true
+    },
+    "disable-model-invocation": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "additionalProperties": true
+}

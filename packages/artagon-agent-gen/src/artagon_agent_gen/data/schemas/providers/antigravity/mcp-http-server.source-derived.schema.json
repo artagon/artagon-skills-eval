@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity McpStreamableHttpServer",
+  "description": "Source-derived fallback; regenerate from installed Pydantic model.",
+  "x-schema-status": "source-derived-fallback",
+  "x-source": "agy.md §14.4",
+  "type": "object",
+  "required": [
+    "name",
+    "url"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "type": {
+      "const": "http",
+      "default": "http"
+    },
+    "headers": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "timeout": {
+      "type": "number",
+      "default": 30.0
+    },
+    "sse_read_timeout": {
+      "type": "number",
+      "default": 300.0
+    },
+    "terminate_on_close": {
+      "type": "boolean",
+      "default": true
+    },
+    "enabled_tools": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "disabled_tools": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "timeout_seconds": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "not": {
+        "required": [
+          "enabled_tools",
+          "disabled_tools"
+        ]
+      }
+    }
+  ]
+}

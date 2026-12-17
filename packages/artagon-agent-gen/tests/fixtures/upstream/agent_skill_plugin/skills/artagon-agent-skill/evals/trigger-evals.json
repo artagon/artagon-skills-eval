@@ -1,0 +1,23 @@
+[
+  {"query": "write a SKILL.md for our jwks rotation runbook so codex and claude code can both pick it up", "should_trigger": true},
+  {"query": "the description on plugins/artagon-ste/skills/ste-linter is 1,400 chars and codex keeps truncating it, can you tighten it", "should_trigger": true},
+  {"query": "audit plugins/artagon-herdr skills for spec problems before we pack them with apm", "should_trigger": true},
+  {"query": "how do I ship the linear MCP server together with my skill so it works in copilot cli and antigravity", "should_trigger": true},
+  {"query": "add a dependencies.mcp entry to apm.yml for the github mcp server, only repos and issues tools", "should_trigger": true},
+  {"query": "my skill keeps loading when people ask about TLS certs, it should only trigger for JWKS rotation", "should_trigger": true},
+  {"query": "generate the per-harness install docs for this plugin: claude code, codex, copilot cloud agent, agy", "should_trigger": true},
+  {"query": "make the deploy skill explicit-only in both claude and codex, it should never auto-trigger", "should_trigger": true},
+  {"query": "turn this onboarding checklist into a portable agent skill with evals", "should_trigger": true},
+  {"query": "is it ok to put disable-model-invocation in the frontmatter if we also upload to the openai skills api?", "should_trigger": true},
+  {"query": "migrate our plugin skill evals from behavior-evals.json to the canonical waza-skillopt layout and check lint_skill.py", "should_trigger": true},
+  {"query": "write the rust code for an MCP server that exposes our postgres schema as tools", "should_trigger": false},
+  {"query": "the mcp proxy on 8090 is down, restart it and check context7", "should_trigger": false},
+  {"query": "sync the MCP stanzas to codex and claude with sync-mcp.sh", "should_trigger": false},
+  {"query": "rewrite docs/apm-operations.md in simplified technical english", "should_trigger": false},
+  {"query": "run the herdr skill evals in ntm panes across five models and aggregate the scores", "should_trigger": false},
+  {"query": "search the repo with tgrep for every use of dotenv::load", "should_trigger": false},
+  {"query": "explain what OAuth DCR is and how it differs from a pre-registered client", "should_trigger": false},
+  {"query": "build me an MCP app with an interactive dashboard widget in typescript", "should_trigger": false},
+  {"query": "review this shell script in scripts/lib/mcp.sh for quoting bugs", "should_trigger": false},
+  {"query": "install the tgrep refresh hook for codex in this project", "should_trigger": false}
+]

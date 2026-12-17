@@ -13,7 +13,7 @@ import pytest
 
 
 def _load_conftest_module() -> ModuleType:
-    conftest_src = Path(__file__).resolve().with_name("conftest.py")
+    conftest_src = Path(__file__).resolve().parents[1] / "conftest.py"
     spec = importlib.util.spec_from_file_location("workspace_conftest_under_test", conftest_src)
     assert spec is not None
     assert spec.loader is not None
@@ -23,7 +23,7 @@ def _load_conftest_module() -> ModuleType:
 
 
 def _prepare_isolated_suite(tmp_path: Path) -> list[str]:
-    conftest_src = Path(__file__).resolve().with_name("conftest.py")
+    conftest_src = Path(__file__).resolve().parents[1] / "conftest.py"
     _ = shutil.copyfile(conftest_src, tmp_path / "conftest.py")
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.pytest.ini_options]\ntestpaths = ["."]\n',

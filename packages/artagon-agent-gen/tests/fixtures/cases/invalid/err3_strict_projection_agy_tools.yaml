@@ -1,0 +1,14 @@
+schema_version: agent-gen/v2
+name: inv-strict-proj
+agents:
+- slug: strict-agy
+  description: Antigravity plugin agent with capabilities under --strict-projections.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - antigravity
+  body:
+    kind: markdown
+    markdown: Read only.

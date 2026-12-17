@@ -108,7 +108,7 @@ make typecheck           # mypy --strict + basedpyright --strict
 make test-prop           # deterministic Hypothesis suite (ci profile, --fail-on-skip)
 ```
 
-For pre-release or deep property testing, run the `thorough` profile (`1000` examples, configured in [tests/conftest.py](tests/conftest.py)):
+For pre-release or deep property testing, run the `thorough` profile (`1000` examples, configured in [conftest.py](conftest.py)):
 
 ```bash
 make test-prop HYPOTHESIS_PROFILE=thorough

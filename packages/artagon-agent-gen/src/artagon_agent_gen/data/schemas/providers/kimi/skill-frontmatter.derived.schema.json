@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon:kimi:skill-frontmatter.derived",
+  "title": "Kimi Code Agent Skill frontmatter (derived from official docs, 2026-07-29, baseline 0.30.0)",
+  "description": "Derived local validation aid; not a vendor-published schema. Directory form skills/<name>/SKILL.md requires name and description; flat <name>.md derives name from filename.",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "type": { "type": "string", "enum": ["prompt", "inline", "flow"], "default": "prompt" },
+    "whenToUse": { "type": "string" },
+    "disableModelInvocation": { "type": "boolean" },
+    "arguments": {
+      "description": "Named argument declarations exposed as $<name> placeholders; see docs for shape.",
+      "type": ["array", "object"]
+    }
+  },
+  "additionalProperties": true
+}

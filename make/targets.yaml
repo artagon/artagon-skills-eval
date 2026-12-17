@@ -438,13 +438,13 @@ targets:
     variables:
       - name: FILES
         default: ""
-        description: Optional test files or directories (`tests/conftest.py` is prepended automatically).
+        description: Optional test files or directories (root `conftest.py` is auto-discovered by pytest).
       - name: PYTEST_ARGS
         default: ""
         description: Optional extra pytest flags such as `-k expr` or `-vv`.
       - name: HYPOTHESIS_PROFILE
         default: ci
-        description: Hypothesis profile (`dev`, `ci`, or `thorough`).
+        description: Hypothesis profile (`dev`, `ci`, `thorough`, or `nightly`).
     steps:
       - Dispatch `uv run --frozen pytest -m property --fail-on-skip -q` via `scripts/check_diff.py --tool pytest-prop`.
     exit_codes:
@@ -474,14 +474,14 @@ targets:
 
   test-fast:
     group: testing
-    summary: Run fast non-slow unit tests (auto-prepends `tests/conftest.py` when `FILES` is set).
+    summary: Run fast non-slow unit tests (scoped to `FILES` when set).
     mutates: none
     when_to_use: Rapid targeted unit testing during implementation before running the full suite.
     do_not_use_when: Performing final pre-PR sign-off; use `make gate` instead.
     variables:
       - name: FILES
         default: ""
-        description: Optional test file/directory paths (`tests/conftest.py` prepended automatically; `./` added for `@`-prefixed names).
+        description: Optional test file/directory paths (`./` added for `@`-prefixed names; root `conftest.py` auto-discovered).
       - name: PYTEST_ARGS
         default: ""
         description: Optional extra pytest flags such as `-k expr`.

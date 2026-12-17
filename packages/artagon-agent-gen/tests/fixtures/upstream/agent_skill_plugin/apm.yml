@@ -1,0 +1,13 @@
+name: artagon-agent-skill
+version: 0.1.0
+description: Authoring, audit, and packaging workflows for portable Agent Skills and their bundled MCP servers.
+author: Artagon
+license: MIT
+targets:
+  - agent-skills
+dependencies:
+  apm: []
+  mcp: []
+  lsp: []
+includes:
+  - skills

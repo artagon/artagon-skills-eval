@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Codex custom agent TOML object",
+  "description": "Validates the JSON-equivalent object after parsing a .codex/agents/*.toml file. Normal config fields may be added.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "codex.md §11 and official config schema",
+  "type": "object",
+  "required": [
+    "name",
+    "description",
+    "developer_instructions"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "developer_instructions": {
+      "type": "string"
+    },
+    "nickname_candidates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "model": {
+      "type": "string"
+    },
+    "model_reasoning_effort": {
+      "type": "string"
+    },
+    "sandbox_mode": {
+      "type": "string"
+    },
+    "mcp_servers": {
+      "type": "object"
+    },
+    "skills": {
+      "type": [
+        "object",
+        "array"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

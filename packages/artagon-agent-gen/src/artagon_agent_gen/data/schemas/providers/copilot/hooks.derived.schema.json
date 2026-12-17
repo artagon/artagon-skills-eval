@@ -1,0 +1,3144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GitHub Copilot hook configuration",
+  "description": "Derived version-1 hook wrapper supporting native camelCase and compatible PascalCase event names.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "copilot.md §13",
+  "type": "object",
+  "required": [
+    "version",
+    "hooks"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "sessionStart": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "sessionEnd": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "userPromptSubmitted": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "preToolUse": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "permissionRequest": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "postToolUse": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "postToolUseFailure": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "notification": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "preCompact": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "subagentStart": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "subagentStop": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "agentStop": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "errorOccurred": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "SessionStart": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "SessionEnd": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "UserPromptSubmitted": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "PreToolUse": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "PermissionRequest": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "PostToolUse": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "PostToolUseFailure": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "Notification": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "PreCompact": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "SubagentStart": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "SubagentStop": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "AgentStop": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "ErrorOccurred": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "command"
+                    ]
+                  },
+                  "bash": {
+                    "type": "string"
+                  },
+                  "powershell": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "bash"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "powershell"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "command"
+                    ]
+                  }
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "http"
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "headers": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "allowedEnvVars": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "timeoutSec": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "timeout": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "matcher": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "prompt"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "prompt"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

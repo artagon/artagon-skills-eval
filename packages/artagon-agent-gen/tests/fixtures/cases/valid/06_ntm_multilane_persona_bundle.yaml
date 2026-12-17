@@ -1,0 +1,118 @@
+schema_version: agent-gen/v2
+name: ntm-swarm-kit
+description: Multi-lane NTM persona bundle emitting Stage-1 parts and native personas.toml.
+ntm_native_toml_path: ntm/personas.toml
+ntm_include_swarm_member_base: true
+ntm_persona_sets:
+- name: core-swarm
+  description: Planner, reviewer, and standalone QA auditor lanes
+  personas:
+  - swarm-planner
+  - swarm-reviewer
+  - standalone-qa
+agents:
+- slug: planner
+  description: Read-only planner producing dependency-ordered steps and owned file slices.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_search
+  targets:
+  - ntm
+  overrides:
+    ntm:
+      emit_part: true
+      emit_native_toml: true
+      extends: swarm-member
+      agent_type: claude
+      model: opus
+      tags:
+      - swarm
+      - planning
+      temperature: 0.2
+      reasoning_effort: high
+      context_files:
+      - AGENTS.md
+      focus_patterns:
+      - src/**
+      - tests/**
+      persona_sets:
+      - core-swarm
+      lanes_defaults:
+        key: cc
+        count: 1
+        model: opus
+        vars:
+          scope: architecture
+  body:
+    kind: markdown
+    markdown: '# Role: planner
+
+
+      Inspect repository structure read-only and return dependency-ordered steps with owned files and risks.
+
+      '
+- slug: reviewer
+  description: Read-only adversarial reviewer verifying correctness, security, and tests.
+  policy:
+    allow_read_only_shell: true
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_search
+  - kind: shell_exec
+    mode: read_only
+  targets:
+  - ntm
+  overrides:
+    ntm:
+      emit_part: true
+      emit_native_toml: true
+      extends: swarm-member
+      agent_type: codex
+      model: gpt-5.4
+      tags:
+      - swarm
+      - review
+      reasoning_effort: high
+      persona_sets:
+      - core-swarm
+  body:
+    kind: markdown
+    markdown: '# Role: reviewer
+
+
+      Inspect diffs read-only for logic, security, and test-coverage defects without mutating files.
+
+      '
+- slug: qa-auditor
+  description: Independent NTM QA auditor without swarm-member inheritance.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - ntm
+  overrides:
+    ntm:
+      emit_part: true
+      emit_native_toml: true
+      extends: null
+      native_name: standalone-qa
+      agent_type: agy
+      tags:
+      - qa
+      - audit
+      persona_sets:
+      - core-swarm
+  body:
+    kind: markdown
+    markdown: '# Role: qa-auditor
+
+
+      Verify acceptance criteria and edge cases read-only with evidence-backed checklists.
+
+      '

@@ -1,6 +1,6 @@
 # Python Architecture Rules Index (`artagon-skills-eval`)
 
-All enforceable Python, Shell, configuration, and workspace architecture rules are externalized into native rule files for **Antigravity** (`.agents/rules/`), **Claude Code** (`.claude/rules/`), and **OpenAI Codex** (`AGENTS.md`, `packages/AGENTS.md`, `rules/AGENTS.md`, `.codex/rules/`), plus mechanical `ast-grep` checks in [`rules/python/`](../rules/python/). All existing ADRs ([`docs/adr/`](adr/)) and all six `import-linter` contracts in [`pyproject.toml`](../pyproject.toml) remain authoritative.
+All enforceable Python, Shell, configuration, and workspace architecture rules are externalized into native rule files for **Antigravity** (`.agents/rules/`), **Claude Code** (`.claude/rules/`), and **OpenAI Codex** (`AGENTS.md`, `packages/AGENTS.md`, `rules/AGENTS.md`, `rust/AGENTS.md`, `.codex/rules/`), plus mechanical `ast-grep` checks in [`rules/python/`](../rules/python/). All existing ADRs ([`docs/adr/`](adr/)) and all thirteen `import-linter` contracts in [`pyproject.toml`](../pyproject.toml) remain authoritative.
 
 ## Native Rule Files
 
@@ -31,9 +31,9 @@ Configured in [`pyproject.toml`](../pyproject.toml), [`sgconfig.yml`](../sgconfi
 | **Ruff** | `E, F, I, B, UP, SIM, RUF, C90, PT, RET, ARG, BLE, TRY, T20, S` (`ignore = ["E501"]`), McCabe `max-complexity = 8`. | `make lint fmt-check` |
 | **Radon & LOC** | Zero Grade-C+ functions (`CC > 10`) and `<= 300` lines across `src`, `packages/*/src`, and `scripts/check_*.py`. | `make complexity loc-check` |
 | **mypy & basedpyright** | Dual strict mode (`pydantic.mypy`, `exhaustive-match`, `reportAny`/`reportUnusedCallResult = "error"`, zero `# type: ignore` in `src/`). | `make typecheck` |
-| **Architecture & AST** | All 6 `import-linter` contracts + `boundary_check` and all 13 `ast-grep` rules (`5` baseline + `5` generic `py_rule_*` + `3` project `ase_rule_*`). | `make arch` |
+| **Architecture & AST** | All 13 `import-linter` contracts + `boundary_check` and all 19 `ast-grep` rules (`5` baseline + `11` generic `py_rule_*` + `3` project `ase_rule_*`). | `make arch` |
 | **Native Rules & Policies** | Claude/Agy schema & body parity, Codex `AGENTS.md` chain `< 32 KiB`, relative links, `ast-grep` IDs, and `.codex/rules/*.rules`. | `make rules-check` |
-| **pytest + Hypothesis** | Unit, `@pytest.mark.property` (`dev`/`ci`/`thorough` in [`tests/conftest.py`](../tests/conftest.py)), hot-path, and negative typing suites (`--fail-on-skip`). | `make test-prop && make test` |
+| **pytest + Hypothesis** | Unit, `@pytest.mark.property` (`dev`/`ci`/`thorough`/`nightly` in [`conftest.py`](../conftest.py)), hot-path, and negative typing suites (`--fail-on-skip`). | `make test-prop && make test` |
 
 ## Cross-Repository Reference Mapping
 

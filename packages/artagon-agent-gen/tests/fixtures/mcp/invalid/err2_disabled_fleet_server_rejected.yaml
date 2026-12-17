@@ -1,0 +1,7 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: user
+servers:
+  gemini-search:
+    transport: http
+    url: http://127.0.0.1:8090/servers/gemini-search/mcp

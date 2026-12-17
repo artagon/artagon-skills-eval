@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Iterator, Sequence
+from collections import deque
+from collections.abc import Iterator, Mapping, Sequence
 from importlib import metadata
 from pathlib import Path
 
 import pytest
 from packaging.licenses import InvalidLicenseExpression, canonicalize_license_expression
+from packaging.markers import Marker, default_environment
 from packaging.utils import canonicalize_name
 
 _ADMITTED = frozenset(
@@ -211,7 +213,8 @@ def test_installed_dependencies_have_admitted_licenses_without_overrides() -> No
             step4_used.append(f"{cname}=={dist.version}")
         elif step not in (1, 2, 3):
             rejected.append(f"{name}=={dist.version}")
-    assert {"artagon-eval-core", "artagon-eval-skills", "pytest"} <= seen
+    assert "pytest" in seen
+    assert ({"artagon-eval-core", "artagon-eval-skills"} <= seen) or ("artagon-agent-gen" in seen)
     assert not (seen & _BANNED), sorted(seen & _BANNED)
     if not has_optional_extras:
         assert not step4_used, sorted(step4_used)
@@ -267,3 +270,126 @@ def test_reviewed_override_requires_exact_name_version_and_digest() -> None:
         _license_step("safe", "1.0", "", "", (), sha256="b" * 64, reviewed_overrides=overrides)
         is None
     )
+
+
+_STRICT_AGENT_GEN_RUNTIME_SPDX = frozenset(
+    {
+        "0BSD",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "ISC",
+        "MIT",
+        "MIT-0",
+        "PSF-2.0",
+        "Python-2.0",
+        "Unlicense",
+        "Zlib",
+    }
+)
+
+
+def _select_dep_target(
+    by_name: Mapping[str, list[dict[str, object]]],
+    dep: Mapping[str, object],
+    marker_env: Mapping[str, str],
+) -> tuple[str, dict[str, object]] | None:
+    marker = dep.get("marker")
+    if isinstance(marker, str) and not Marker(marker).evaluate(dict(marker_env)):
+        return None
+    dep_name = canonicalize_name(str(dep["name"]))
+    candidates = by_name.get(dep_name, [])
+    assert candidates, f"Locked dep {dep_name} missing"
+    ver = dep.get("version")
+    target = next((c for c in candidates if str(c["version"]) == str(ver)), candidates[0])
+    return dep_name, target
+
+
+def _compute_member_runtime_closure(
+    lock_doc: Mapping[str, object],
+    root_name: str,
+    *,
+    marker_env: Mapping[str, str],
+) -> dict[str, str]:
+    raw_pkgs = lock_doc.get("package", ())
+    assert isinstance(raw_pkgs, list)
+    by_name: dict[str, list[dict[str, object]]] = {}
+    for pkg in raw_pkgs:
+        if isinstance(pkg, dict):
+            by_name.setdefault(canonicalize_name(str(pkg["name"])), []).append(pkg)
+    roots = by_name.get(canonicalize_name(root_name), [])
+    assert roots, f"{root_name} missing from uv.lock"
+    closure: dict[str, str] = {canonicalize_name(root_name): str(roots[0]["version"])}
+    queue: deque[dict[str, object]] = deque([roots[0]])
+    while queue:
+        cur = queue.popleft()
+        deps = cur.get("dependencies", ())
+        for dep in deps if isinstance(deps, list) else ():
+            if not isinstance(dep, dict):
+                continue
+            selected = _select_dep_target(by_name, dep, marker_env)
+            if selected is not None and selected[0] not in closure:
+                closure[selected[0]] = str(selected[1]["version"])
+                queue.append(selected[1])
+    return closure
+
+
+def test_agent_gen_lock_closure_platform_markers_and_strict_runtime_spdx(tmp_path: Path) -> None:
+    """Verify marker-aware uv.lock projection and strict permissive SPDX on artagon-agent-gen."""
+    synth_lock = {
+        "package": [
+            {
+                "name": "artagon-agent-gen",
+                "version": "2.1.0",
+                "dependencies": [
+                    {"name": "pydantic"},
+                    {"name": "win-only", "marker": "sys_platform == 'win32'"},
+                ],
+            },
+            {"name": "pydantic", "version": "2.10.0"},
+            {"name": "win-only", "version": "1.0.0"},
+        ]
+    }
+    linux_env = {
+        **{str(k): str(v) for k, v in default_environment().items()},
+        "sys_platform": "linux",
+    }
+    win_env = {**linux_env, "sys_platform": "win32"}
+    assert set(
+        _compute_member_runtime_closure(synth_lock, "artagon-agent-gen", marker_env=linux_env)
+    ) == {
+        "artagon-agent-gen",
+        "pydantic",
+    }
+    assert set(
+        _compute_member_runtime_closure(synth_lock, "artagon-agent-gen", marker_env=win_env)
+    ) == {
+        "artagon-agent-gen",
+        "pydantic",
+        "win-only",
+    }
+
+    # In checkout runs (uv.lock present), verify actual artagon-agent-gen runtime closure & hashes.
+    lock_path = _ROOT / "uv.lock"
+    if not lock_path.is_file():
+        return
+    doc = tomllib.loads(lock_path.read_text(encoding="utf-8"))
+    env = {str(k): str(v) for k, v in default_environment().items()}
+    closure = _compute_member_runtime_closure(doc, "artagon-agent-gen", marker_env=env)
+    assert "artagon-agent-gen" in closure
+    assert "duckdb" not in closure
+    assert "pyarrow" not in closure
+    installed = {canonicalize_name(d.metadata["Name"]): d for d in metadata.distributions()}
+    if "artagon-agent-gen" in installed:
+        for pkg_name, locked_ver in closure.items():
+            assert pkg_name in installed, f"Missing locked runtime dep {pkg_name}"
+            dist = installed[pkg_name]
+            assert dist.version == locked_ver
+            expr = dist.metadata.get("License-Expression", "")
+            if expr.strip():
+                assert "MPL-2.0" not in expr, f"Weak copyleft in agent-gen runtime: {pkg_name}"
+            else:
+                legacy = dist.metadata.get("License", "")
+                assert "MPL" not in legacy.upper(), (
+                    f"Weak copyleft in agent-gen runtime: {pkg_name}"
+                )

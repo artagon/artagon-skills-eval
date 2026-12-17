@@ -1,0 +1,195 @@
+[mcp_servers.agent-mail]
+url = "http://127.0.0.1:8765/mcp/"
+bearer_token_env_var = "AGENT_MAIL_TOKEN"
+startup_timeout_sec = 30
+
+[mcp_servers.claude-code-docs]
+url = "https://code.claude.com/docs/mcp"
+
+[mcp_servers.context7]
+url = "http://127.0.0.1:8090/servers/context7/mcp"
+startup_timeout_sec = 120
+tool_timeout_sec = 60
+
+[mcp_servers.github]
+command = "github-mcp-server"
+args = ["stdio"]
+tool_timeout_sec = 45
+[mcp_servers.github.env]
+GITHUB_TOKEN = "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+
+[mcp_servers.github-docs]
+url = "https://api.githubcopilot.com/mcp/readonly"
+
+[mcp_servers.openai-docs]
+url = "https://developers.openai.com/mcp"
+
+# BEGIN ARTAGON MCP PERMISSIONS
+[mcp_servers.agent-mail.tools.acknowledge_message]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.check_file_reservation_conflicts]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.deregister_agent]
+approval_mode = "prompt"
+# policy: deny (add "deregister_agent" to disabled_tools in [mcp_servers.agent-mail])
+
+[mcp_servers.agent-mail.tools.ensure_project]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.fetch_inbox]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.fetch_inbox_events]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.fetch_topic]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.file_reservation_paths]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.force_release_file_reservation]
+approval_mode = "prompt"
+# policy: deny (add "force_release_file_reservation" to disabled_tools in [mcp_servers.agent-mail])
+
+[mcp_servers.agent-mail.tools.health_check]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.list_agents]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.list_contacts]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.mark_message_read]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.register_agent]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.release_file_reservations]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.renew_file_reservations]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.reply_message]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.request_contact]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.respond_contact]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.search_messages]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.send_message]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.summarize_thread]
+approval_mode = "approve"
+
+[mcp_servers.agent-mail.tools.uninstall_precommit_guard]
+approval_mode = "prompt"
+# policy: deny (add "uninstall_precommit_guard" to disabled_tools in [mcp_servers.agent-mail])
+
+[mcp_servers.agent-mail.tools.whois]
+approval_mode = "approve"
+
+[mcp_servers.claude-code-docs.tools.query_docs_filesystem_claude_code_docs]
+approval_mode = "approve"
+
+[mcp_servers.claude-code-docs.tools.search_claude_code_docs]
+approval_mode = "approve"
+
+[mcp_servers.context7.tools.query-docs]
+approval_mode = "prompt"
+
+[mcp_servers.context7.tools.resolve-library-id]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.add_issue_comment]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_branch]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_issue]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_or_update_file]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_pull_request]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.delete_file]
+approval_mode = "prompt"
+# policy: deny (add "delete_file" to disabled_tools in [mcp_servers.github])
+
+[mcp_servers.github.tools.delete_repository]
+approval_mode = "prompt"
+# policy: deny (add "delete_repository" to disabled_tools in [mcp_servers.github])
+
+[mcp_servers.github.tools.get_file_contents]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.get_issue]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.issue_read]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.issue_write]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.list_commits]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.list_issues]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.list_pull_requests]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.merge_pull_request]
+approval_mode = "prompt"
+# policy: deny (add "merge_pull_request" to disabled_tools in [mcp_servers.github])
+
+[mcp_servers.github.tools.pull_request_read]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.push_files]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.search_code]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.search_issues]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.search_repositories]
+approval_mode = "approve"
+
+[mcp_servers.github-docs.tools.github_support_docs_search]
+approval_mode = "approve"
+
+[mcp_servers.openai-docs.tools.fetch_openai_doc]
+approval_mode = "approve"
+
+[mcp_servers.openai-docs.tools.get_openapi_spec]
+approval_mode = "approve"
+
+[mcp_servers.openai-docs.tools.list_api_endpoints]
+approval_mode = "approve"
+
+[mcp_servers.openai-docs.tools.list_openai_docs]
+approval_mode = "approve"
+
+[mcp_servers.openai-docs.tools.search_openai_docs]
+approval_mode = "approve"
+# END ARTAGON MCP PERMISSIONS

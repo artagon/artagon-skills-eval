@@ -1,0 +1,240 @@
+{
+  "apm_version": "0.29.0",
+  "format_version": 1,
+  "includes": [
+    "skills"
+  ],
+  "native_references": [
+    {
+      "mode": "0644",
+      "normalized_sha256": "b2edec9cfe31d242cda7c1213ea0cb7fec874f98d7f8644521a909ebe663da84",
+      "path": ".agents/plugins/marketplace.json",
+      "role": "marketplace",
+      "sha256": "b2edec9cfe31d242cda7c1213ea0cb7fec874f98d7f8644521a909ebe663da84"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "09d4082cfe37211bec74de6452d10ebafd059eff96a45b5d2eb3eaeb6a5205ff",
+      "path": ".claude-plugin/marketplace.json",
+      "role": "marketplace",
+      "sha256": "09d4082cfe37211bec74de6452d10ebafd059eff96a45b5d2eb3eaeb6a5205ff"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "10b6e425461e2a186066e2783e8617219c04212323131c045b41453be53cb09d",
+      "path": "plugins/artagon-agent-skill/.claude-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "10b6e425461e2a186066e2783e8617219c04212323131c045b41453be53cb09d"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "a17e29aa53853d6ef54304a71e92ba9865669669b9b4f0ea4c1602d7bc97c5b7",
+      "path": "plugins/artagon-agent-skill/.codex-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "a17e29aa53853d6ef54304a71e92ba9865669669b9b4f0ea4c1602d7bc97c5b7"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "d5a0bb713d0cae532551a1fb494f2c9f2c5c0bb757bf8402d1f7fd9fe33d369a",
+      "path": "plugins/artagon-agent-skill/.kimi-plugin/plugin.json",
+      "role": "native-manifest",
+      "sha256": "d5a0bb713d0cae532551a1fb494f2c9f2c5c0bb757bf8402d1f7fd9fe33d369a"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "2bd6e6b4e659e3c0e333c192e8c96cc55d12a15788f7c357934050d8f80c154d",
+      "path": "plugins/artagon-agent-skill/kimi.plugin.json",
+      "role": "native-manifest",
+      "sha256": "2bd6e6b4e659e3c0e333c192e8c96cc55d12a15788f7c357934050d8f80c154d"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "e07cc064e88d116a52f69c75d7e25b7bfd165bd3e543f3a7083d2a3df1aad911",
+      "path": "plugins/artagon-agent-skill/plugin.json",
+      "role": "native-manifest",
+      "sha256": "e07cc064e88d116a52f69c75d7e25b7bfd165bd3e543f3a7083d2a3df1aad911"
+    }
+  ],
+  "package": {
+    "name": "artagon-agent-skill",
+    "version": "0.1.0"
+  },
+  "package_files": [
+    {
+      "mode": "0644",
+      "normalized_sha256": "a5f3be541ee2929a7a868051b71fea6c69f5caef1d7d373dc362bc51623da472",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/SKILL.md",
+      "role": "skill",
+      "sha256": "a5f3be541ee2929a7a868051b71fea6c69f5caef1d7d373dc362bc51623da472"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "d2a385cb74f74eaa421f2a14dcd2cb50477e170bf75221c3b7edda1d87bc8555",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/assets/plugin-readme-template.md",
+      "role": "skill",
+      "sha256": "d2a385cb74f74eaa421f2a14dcd2cb50477e170bf75221c3b7edda1d87bc8555"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "fcbbaf29bd4515f97cbed790fbbb0cb7525550f432f3510853daf1e7ae066a6f",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/assets/skill-template.md",
+      "role": "skill",
+      "sha256": "fcbbaf29bd4515f97cbed790fbbb0cb7525550f432f3510853daf1e7ae066a6f"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "9e1f78e156104958143c5611471d61890751da90c16105ddd1ce6902856d1af4",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/eval.yaml",
+      "role": "skill",
+      "sha256": "9e1f78e156104958143c5611471d61890751da90c16105ddd1ce6902856d1af4"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "b73abb95ac9610e96f154f40790676f6bc6faac10ca254455dd9c04fed5d689e",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/evals.json",
+      "role": "skill",
+      "sha256": "b73abb95ac9610e96f154f40790676f6bc6faac10ca254455dd9c04fed5d689e"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "fd33aaeb74ccf2879f8fdadff4ae0f6007a29693d2c70a0b3fe6d357f064fc03",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks.skillopt.json",
+      "role": "skill",
+      "sha256": "fd33aaeb74ccf2879f8fdadff4ae0f6007a29693d2c70a0b3fe6d357f064fc03"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "cc72238770a167cd7af98b47da68a90bf67badb5a24f67c504378179166344a0",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-01.yaml",
+      "role": "skill",
+      "sha256": "cc72238770a167cd7af98b47da68a90bf67badb5a24f67c504378179166344a0"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "5c2e96746482d8118fe42fd993b0391404bc63ce5615aab5a47255902a3e9280",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-02.yaml",
+      "role": "skill",
+      "sha256": "5c2e96746482d8118fe42fd993b0391404bc63ce5615aab5a47255902a3e9280"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "02e2f9c43d0c09010e60617b8d1983f5d982499a598ecbcc570207192774ecf3",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-03.yaml",
+      "role": "skill",
+      "sha256": "02e2f9c43d0c09010e60617b8d1983f5d982499a598ecbcc570207192774ecf3"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "33b07d4e6dc577e1b2a601e12efaa0fc146e73b9c657403099f86243412c61dc",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-04.yaml",
+      "role": "skill",
+      "sha256": "33b07d4e6dc577e1b2a601e12efaa0fc146e73b9c657403099f86243412c61dc"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "197ad145719b2b35b865f3fbacb6340a600e13a0bb5f5e0c5b02c4337e581dac",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/tasks/artagon-agent-skill-05.yaml",
+      "role": "skill",
+      "sha256": "197ad145719b2b35b865f3fbacb6340a600e13a0bb5f5e0c5b02c4337e581dac"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "018b0176bb4c015ef9886970f0b51b3375baf628693f51c965601924faaf919d",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/trigger-evals.json",
+      "role": "skill",
+      "sha256": "018b0176bb4c015ef9886970f0b51b3375baf628693f51c965601924faaf919d"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "14b179415b98df8209b23bf1bde999daf7c0372e8919d68073f864b0c3d37bba",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/evals/trigger_tests.yaml",
+      "role": "skill",
+      "sha256": "14b179415b98df8209b23bf1bde999daf7c0372e8919d68073f864b0c3d37bba"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "e095e5864b000020457e385f94296b44a65c07827e913ed61ad00e52888031f1",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/authoring.md",
+      "role": "skill",
+      "sha256": "e095e5864b000020457e385f94296b44a65c07827e913ed61ad00e52888031f1"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "bbad6db85e50b0e1bd60543a73bde8f80ea093d01d9781b395bcaa4d58b5839d",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/evals.md",
+      "role": "skill",
+      "sha256": "bbad6db85e50b0e1bd60543a73bde8f80ea093d01d9781b395bcaa4d58b5839d"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "c0accc55d3534de0a33e0a9c78dc9823dcba4d3d530739f08adc0c75c62be448",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/harness-matrix.md",
+      "role": "skill",
+      "sha256": "c0accc55d3534de0a33e0a9c78dc9823dcba4d3d530739f08adc0c75c62be448"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "3839325e6fc84738e38c829e4c55c2f98d5cbf9d0e133dee4ea1745016b3418b",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/mcp-bundling.md",
+      "role": "skill",
+      "sha256": "3839325e6fc84738e38c829e4c55c2f98d5cbf9d0e133dee4ea1745016b3418b"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "f14e34ab33fb6204da5616ed0bf3f567398858fb903c1f8636866a77ca83ee4f",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/packaging.md",
+      "role": "skill",
+      "sha256": "f14e34ab33fb6204da5616ed0bf3f567398858fb903c1f8636866a77ca83ee4f"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "0516858a20b30d28bb25066fdb6a59253dec52a84b41fb019b85a6eec6f14ba8",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/security.md",
+      "role": "skill",
+      "sha256": "0516858a20b30d28bb25066fdb6a59253dec52a84b41fb019b85a6eec6f14ba8"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "41c8b015b8e93caac2296848cb765f6bd5b785b8c0601632faf67e84dbb2fa62",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/references/sources.md",
+      "role": "skill",
+      "sha256": "41c8b015b8e93caac2296848cb765f6bd5b785b8c0601632faf67e84dbb2fa62"
+    },
+    {
+      "mode": "0755",
+      "normalized_sha256": "2ed2a31f29ea46a30e52757700480143da5111fb42e3b0e69c6df956a870a76d",
+      "path": "plugins/artagon-agent-skill/skills/artagon-agent-skill/scripts/lint_skill.py",
+      "role": "skill",
+      "sha256": "2ed2a31f29ea46a30e52757700480143da5111fb42e3b0e69c6df956a870a76d"
+    }
+  ],
+  "provenance_files": [
+    {
+      "mode": "0644",
+      "normalized_sha256": "0870d2748b7e65507586075a5357b4157cb12d26e01f2f20bd26373fc9e108a4",
+      "path": "plugins/artagon-agent-skill/apm.yml",
+      "role": "manifest",
+      "sha256": "0870d2748b7e65507586075a5357b4157cb12d26e01f2f20bd26373fc9e108a4"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "fe2957407c82dd6611902b296d4f475db19effc8726c683884c33a94245acb8a",
+      "path": "plugins/artagon-agent-skill/apm.lock.yaml",
+      "role": "lock",
+      "sha256": "fe2957407c82dd6611902b296d4f475db19effc8726c683884c33a94245acb8a"
+    },
+    {
+      "mode": "0644",
+      "normalized_sha256": "325e04963f33cefffe7acc21eacbb66a49e26d4cb4ea52d4d231adff9c86dc56",
+      "path": "configs/apm-plugin-adapters.json",
+      "role": "adapter-map",
+      "sha256": "325e04963f33cefffe7acc21eacbb66a49e26d4cb4ea52d4d231adff9c86dc56"
+    }
+  ],
+  "skills": [
+    "artagon-agent-skill"
+  ],
+  "targets": [
+    "agent-skills"
+  ]
+}
