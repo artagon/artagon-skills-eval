@@ -20,14 +20,14 @@
   "fixtures_sources_sha256": "94a7706ebea2524bd6e1e5d59add3b90edaacbf5f869dab96ff8b7dc8b6149ba",
   "origin_commit": "02361f63286e6022cafbd6ae6eceaa93dfe24286",
   "origin_repo": "github.com/artagon/artagon-scripts",
-  "phase": "checkpoint-c",
+  "phase": "task-1.5",
   "schema_version": "polyglot-import-manifest/v1",
   "transformed_outputs": {
     "conftest.py": "8c176abe60be1a1a76bb26ce991ef8f05aa26b7ebb60f673a90c0fdf03fc981f",
     "packages/artagon-agent-gen/.gitignore": "6e7a4c57e6993f447ba652a535c524e0828cea31a260e3adcfba043625162d81",
     "packages/artagon-agent-gen/README.md": "0aff00acd0f8b51ade078e15352224e079757d8991b448d6d570b41e714aed2d",
     "packages/artagon-agent-gen/pyproject.toml": "be334855d5dadb75c1248393b788bb28fc0bdf532b49fa791ac78f9bd9b5b954",
-    "packages/artagon-agent-gen/scripts/agent-gen.py": "5d2bdc06ab7068948909997059eb57f5e71d3ff410fda9d9117fb266e415a8a2",
+    "packages/artagon-agent-gen/scripts/agent-gen.py": "8b6a5731ab2a98b3f0518f5dfe71ccd06e6280321d73804f7287cd70c4aeaac2",
     "packages/artagon-agent-gen/src/artagon_agent_gen/__init__.py": "577a745b742ca64110250fee0ce4f4dce6d912309aad185987b0a066f0e4b85e",
     "packages/artagon-agent-gen/src/artagon_agent_gen/_exports.py": "7f1ae02e5ce54b978924b2df436fc58b86ef1fb47c8f97a91e783e9b487691c0",
     "packages/artagon-agent-gen/src/artagon_agent_gen/cli/__init__.py": "947be08857db0194495a7cbe2277b477d3e168caae535db1f2ff583ffe25cf7d",
@@ -606,6 +606,7 @@
     "rust/agent-gen-hooks-rs/crates/hook-server/tests/transports.rs": "eda7ad2582e8e3528e5c1ae47ad280cb2f51a5b829e5c7e78715cf28774d97e2",
     "rust/agent-gen-hooks-rs/deny.toml": "df15537c6d29b2a10d3e9950536997b535bd38e7d978b6364359802b6116c971",
     "rust/agent-gen-hooks-rs/schemas/hook-policy.v1.schema.json": "bbc98288904aa10ef2228a64a55b119fd74d185e9b801b88bbf61ca087b8ec64",
+    "scripts/agent-gen.py": "9d5939244d31be366faff27261c65308836b23be70367cbc5fe8484ab115b672",
     "tests/integration/test_hook_policy_schema_parity.py": "79fb887e0e0ebd02f2c661ade080013c1aef65ba3246726898329d9a3a70ebd7"
   },
   "upstream_trees": {

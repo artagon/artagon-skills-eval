@@ -203,6 +203,8 @@ def test_stage_real_workspace_keeps_holdout_hash_and_drops_skill_holdouts(
     assert not any(path.split("/")[0] in FORBIDDEN_ROOT_NAMES for path in staged)
     assert not any("target" in path.split("/") for path in staged)
     assert "packages/artagon-agent-gen/pyproject.toml" in staged
+    assert "packages/artagon-agent-gen/scripts/agent-gen.py" in staged
+    assert "scripts/agent-gen.py" in staged
     assert "rust/agent-gen-hooks-rs/Cargo.toml" in staged
     assert "conftest.py" in staged
 

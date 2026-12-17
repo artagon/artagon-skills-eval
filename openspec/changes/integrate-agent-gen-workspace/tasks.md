@@ -18,9 +18,9 @@
   - Proof: `uv lock --check`; `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, 4-graph offline `scripts/run_cargo_deny.py`, `cargo test --workspace --locked` (`47 passed`), locked `-p hook-ipc --features client-http` (`15 passed`), locked `-p hook-server --features otlp` (`14 passed`); `AGENT_GEN_HOOKS_NO_BUILD=1 pytest -m rust_e2e --fail-on-skip` (`5 passed`); `pytest -m "not typing and not rust_e2e" --cov --fail-on-skip` (`3577 passed`, `90.66%` cov); `pytest -m typing --fail-on-skip` (`10 passed`); `bandit -r packages/artagon-agent-gen/src -ll` (`0 Medium/High`); extracted sdist (`1156 passed`, `test_spdx_license_policy.py` node IDs verified) + 4-mode deliberate-skip proofs (`rc=1`); 6 ported `ast-grep` known-bad rule probes (`rc=3`); `make check REQUIRE_CODEX=1` (`0 issues`); `nix build .#packages.aarch64-darwin.agent-gen` (`agent-gen 2.1.0` + `--allow-python-dsl` compile smoke), `nix build .#packages.aarch64-darwin.agent-gen-hooks` (`--version`), `nix build .#checks.aarch64-darwin.offline --no-link` (`exit 0`).
   - Status: passed
 
-- [ ] 1.5 Add Python 3.9-parseable workspace & sdist launchers (`scripts/agent-gen.py`, `packages/artagon-agent-gen/scripts/agent-gen.py`), update `tests/integration/test_external_repo_targeting.py`, ADR-0006 allowlists, and `docs/IMPORT_MANIFEST.json`.
-  - Proof: Direct, Python 3.9 re-exec/exit `2`, and `python3 -I` shadow/metered-scrub probes on workspace and unpacked sdist; `nix build .#checks.<system>.offline`.
-  - Status: not run
+- [x] 1.5 Add Python 3.9-parseable workspace & sdist launchers (`scripts/agent-gen.py`, `packages/artagon-agent-gen/scripts/agent-gen.py`), update `tests/integration/test_external_repo_targeting.py`, ADR-0006 allowlists, and `docs/IMPORT_MANIFEST.json`.
+  - Proof: `pytest tests/integration/test_external_repo_targeting.py packages/artagon-agent-gen/tests/test_v2_cli.py tests/packaging/test_nix_staging.py --fail-on-skip` (`127 passed`; direct, `python3 -I` shadow/metered-scrub, Python 3.9 AST + re-exec & exit `2` diagnostics); unpacked sdist `scripts/agent-gen.py` direct + `python3 -I` shadow/metered-scrub probes passed; `make check REQUIRE_CODEX=1` (`0 issues`); `nix build .#checks.aarch64-darwin.offline --no-link` (`exit 0`); standalone `git archive` probe passed without `../artagon-scripts`.
+  - Status: passed
 
 ## Phase 3: CI, Polyglot Release, Parity & Promotion (Checkpoint D)
 
