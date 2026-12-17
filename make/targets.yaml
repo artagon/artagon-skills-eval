@@ -295,6 +295,7 @@ targets:
       - Run `scripts/check_ast_rules.py`.
       - Run `scripts/check_make_catalog.py`.
       - Run `scripts/check_codex_rules.py --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
+      - Shadow-run `agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
     exit_codes:
       - "0: All five native-rule, link, AST, catalog, and Codex validators report zero issues."
       - "2: Any validator failed (first failing step aborts immediately)."

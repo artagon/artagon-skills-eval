@@ -20,9 +20,9 @@
 
 ## Phase 3: Authoring Shadow-Run, `2.2.0` Cutover & Legacy Retirement (Checkpoint F)
 
-- [ ] 2.5 Author `authoring/rules/{bundle.yaml,policy.yaml,bodies/*.md}`, `tests/test_repo_rule_invariants.py` (mapped old-vs-new negative parity matrix), reviewed formatting-only native rule edits before shadow-run wiring, and shadow-run checks in `Makefile`, `make/targets.yaml`, and `.github/workflows/ci.yml`.
-  - Proof: pending
-  - Status: pending
+- [x] 2.5 Author `authoring/rules/{bundle.yaml,policy.yaml,bodies/*.md}`, `tests/test_repo_rule_invariants.py` (mapped old-vs-new negative parity matrix), reviewed formatting-only native rule edits before shadow-run wiring, and shadow-run checks in `Makefile`, `make/targets.yaml`, and `.github/workflows/ci.yml`.
+  - Proof: Formatting-only `.codex/rules/*.rules` `shlex.join` normalization landed first (`64552c1`); `pytest tests/test_repo_rule_invariants.py --fail-on-skip` (`11 passed` across pinned policy, anti-self-weakening, and mapped old-vs-new negative parity matrix); `make check REQUIRE_CODEX=1` (`exit 0`, both legacy and `agent-gen rules check --codex-engine --require-codex` passing with zero drift); `actionlint .github/workflows/ci.yml` (`exit 0`).
+  - Status: passed
 
 - [ ] 2.6 Cut over `.claude/rules/**`, `.agents/rules/**`, `.codex/rules/**` via idempotent `agent-gen rules compile`, land atomic `2.2.0` bump (`pyproject.toml`, `__init__.py`, `CLI_VERSION`, `uv.lock`, `flake.nix`, `nix/locked-versions.json`) in the same commit as `.github/workflows/release.yml`'s SHA-256-pinned offline `verify-codex-rules` gate, and verify wheel + Nix + full gate.
   - Proof: pending

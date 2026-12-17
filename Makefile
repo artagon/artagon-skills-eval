@@ -124,8 +124,10 @@ rules-check:
 	@$(STRICT) $(UV_RUN) python scripts/check_make_catalog.py
 	@$(STRICT) if [ "$${MAKE_REQUIRE_CODEX}" = "1" ]; then \
 		$(UV_RUN) python scripts/check_codex_rules.py --codex-engine --require-codex; \
+		$(UV_RUN) agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine --require-codex; \
 	else \
 		$(UV_RUN) python scripts/check_codex_rules.py --codex-engine; \
+		$(UV_RUN) agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine; \
 	fi
 
 arch: imports complexity loc-check ast

@@ -1,0 +1,37 @@
+schema_version: "rule-policy/v1"
+generic_prefixes:
+  - "py_rule_"
+  - "sh_rule_"
+project_prefixes:
+  - "ase_rule_"
+codex_prefixes:
+  - "py_rule_"
+  - "ase_rule_"
+required_project_tokens:
+  - "artagon-skills-eval"
+  - "artagon_eval_*"
+  - "HarnessProfile"
+  - "TrialLayoutConfig"
+  - "EvalError"
+  - "NormativeExitCode"
+  - "codex"
+  - "copilot"
+  - "grok"
+require_paired_claude_and_antigravity: true
+required_rule_slugs:
+  - "ase_rule_domain_contracts_and_shims"
+  - "ase_rule_security_and_subscription"
+  - "ase_rule_workspace_openspec_and_docs"
+  - "py_rule_config_and_no_magic_strings"
+  - "py_rule_fcis_errors_and_cli"
+  - "py_rule_frozen_adts_and_types"
+  - "py_rule_testing_and_quality_gates"
+  - "sh_rule_conventions"
+required_codex_policy_slugs:
+  - "ase_rule_exec_policy"
+  - "py_rule_uv_packaging"
+require_non_empty_exec_policies: true
+min_codex_forbidden_rules: 5
+min_codex_prompt_rules: 1
+max_rule_bytes: 24000
+max_codex_policy_bytes: 200000

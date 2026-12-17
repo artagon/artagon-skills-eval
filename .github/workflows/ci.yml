@@ -93,6 +93,7 @@ jobs:
           uv run --frozen python scripts/check_ast_rules.py
           uv run --frozen python scripts/check_make_catalog.py
           uv run --frozen python scripts/check_codex_rules.py --codex-engine
+          uv run --frozen agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine
 
       - name: Hypothesis property-based test suite (ci profile, zero skips)
         shell: bash
