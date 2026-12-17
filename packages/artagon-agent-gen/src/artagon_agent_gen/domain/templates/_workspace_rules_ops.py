@@ -56,12 +56,10 @@ def _normalize_body_markdown(raw_body: str, rel_body_path: str) -> str:
 def _compile_project_token_regex(tokens: tuple[str, ...]) -> re.Pattern[str] | None:
     if not tokens:
         return None
-    parts: list[str] = []
-    for token in sorted(set(tokens)):
-        if token.endswith("*"):
-            parts.append(re.escape(token[:-1]) + r"[A-Za-z0-9_]*")
-        else:
-            parts.append(re.escape(token))
+    parts = tuple(
+        re.escape(token[:-1]) + r"[A-Za-z0-9_]*" if token.endswith("*") else re.escape(token)
+        for token in sorted(frozenset(tokens))
+    )
     return re.compile(r"(?:^|[^A-Za-z0-9_])(" + "|".join(parts) + r")(?:[^A-Za-z0-9_]|$)")
 
 
@@ -162,7 +160,7 @@ def _compile_markdown_rule(
     *,
     max_rule_bytes: int,
     token_re: re.Pattern[str] | None,
-) -> list[RenderedWorkspaceRuleFile]:
+) -> tuple[RenderedWorkspaceRuleFile, ...]:
     body_key = str(rule.body.path)
     raw_body = bodies.get(body_key)
     if raw_body is None:
@@ -174,28 +172,33 @@ def _compile_markdown_rule(
         )
     normalized = _normalize_body_markdown(raw_body, body_key)
     generic_re = token_re if rule.scope == "generic" else None
-    rendered: list[RenderedWorkspaceRuleFile] = []
-    if rule.claude is not None:
-        rendered.append(
+    claude_files = (
+        (
             _check_rendered_payload(
                 rel_path=f".claude/rules/{rule.slug}.md",
                 content=render_claude_workspace_rule(rule, normalized),
                 max_bytes=max_rule_bytes,
                 generic_token_re=generic_re,
                 target_dir=".claude/rules",
-            )
+            ),
         )
-    if rule.antigravity is not None:
-        rendered.append(
+        if rule.claude is not None
+        else ()
+    )
+    agy_files = (
+        (
             _check_rendered_payload(
                 rel_path=f".agents/rules/{rule.slug}.md",
                 content=render_antigravity_workspace_rule(rule, normalized),
                 max_bytes=max_rule_bytes,
                 generic_token_re=generic_re,
                 target_dir=".agents/rules",
-            )
+            ),
         )
-    return rendered
+        if rule.antigravity is not None
+        else ()
+    )
+    return claude_files + agy_files
 
 
 def compile_workspace_rule_bundle_in_memory(
@@ -208,31 +211,32 @@ def compile_workspace_rule_bundle_in_memory(
     validate_workspace_rule_bundle(bundle, policy)
     max_rule_bytes = ANTIGRAVITY_MAX_RULE_BYTES if policy is None else policy.max_rule_bytes
     max_codex_bytes = CODEX_MAX_POLICY_BYTES if policy is None else policy.max_codex_policy_bytes
-    policy_tokens: set[str] = set(policy.required_project_tokens) if policy is not None else set()
-    effective_tokens = tuple(sorted(set(bundle.project_tokens) | policy_tokens))
+    policy_tokens: frozenset[str] = (
+        frozenset(policy.required_project_tokens) if policy is not None else frozenset()
+    )
+    effective_tokens = tuple(sorted(frozenset(bundle.project_tokens) | policy_tokens))
     token_re = _compile_project_token_regex(effective_tokens)
-    outputs: list[RenderedWorkspaceRuleFile] = []
-    for rule in bundle.rules:
-        outputs.extend(
-            _compile_markdown_rule(
-                rule,
-                bodies,
-                max_rule_bytes=max_rule_bytes,
-                token_re=token_re,
-            )
+    markdown_outputs = tuple(
+        item
+        for rule in bundle.rules
+        for item in _compile_markdown_rule(
+            rule,
+            bodies,
+            max_rule_bytes=max_rule_bytes,
+            token_re=token_re,
         )
-    for codex_bundle in bundle.exec_policies:
-        outputs.append(
-            _check_rendered_payload(
-                rel_path=f".codex/rules/{codex_bundle.slug}.rules",
-                content=render_codex_execpolicy(codex_bundle),
-                max_bytes=max_codex_bytes,
-                generic_token_re=None,
-                target_dir=".codex/rules",
-            )
+    )
+    codex_outputs = tuple(
+        _check_rendered_payload(
+            rel_path=f".codex/rules/{codex_bundle.slug}.rules",
+            content=render_codex_execpolicy(codex_bundle),
+            max_bytes=max_codex_bytes,
+            generic_token_re=None,
+            target_dir=".codex/rules",
         )
-    outputs.sort(key=lambda item: str(item.rel_path))
-    return tuple(outputs)
+        for codex_bundle in bundle.exec_policies
+    )
+    return tuple(sorted(markdown_outputs + codex_outputs, key=lambda item: str(item.rel_path)))
 
 
 __all__ = [

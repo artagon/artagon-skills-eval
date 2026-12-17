@@ -569,13 +569,10 @@ def test_codex_engine_missing_sanitized_env_modes_timeout_and_mismatch(tmp_path:
     assert ok.checked_vectors == 4
 
     # Decision mismatch fails closed.
-    bad_decision = (
-        _make_fake_codex(
-            tmp_path / "m",
-            'import json; print(json.dumps({"matchedRules": [], "decision": "allow"}))',
-        )
-        if (tmp_path / "m").mkdir() is None
-        else ""
+    (tmp_path / "m").mkdir()
+    bad_decision = _make_fake_codex(
+        tmp_path / "m",
+        'import json; print(json.dumps({"matchedRules": [], "decision": "allow"}))',
     )
     with pytest.raises(DomainError) as mis_exc:
         _ = verify_codex_execpolicies(

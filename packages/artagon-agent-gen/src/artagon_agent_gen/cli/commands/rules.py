@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Final
@@ -21,10 +20,12 @@ from artagon_agent_gen.cli.output import (
 )
 from artagon_agent_gen.domain.config.drift import DriftReport
 from artagon_agent_gen.domain.errors import DomainError, ExitCode
+from artagon_agent_gen.domain.primitives import RawEnvVarName
 from artagon_agent_gen.domain.templates.workspace_rules import (
     WorkspaceRuleBundle,
     WorkspaceRulePolicy,
 )
+from artagon_agent_gen.shell.bootstrap import build_app_context
 from artagon_agent_gen.shell.templates.workspace_rules import (
     check_workspace_rules,
     compile_workspace_rules,
@@ -32,6 +33,22 @@ from artagon_agent_gen.shell.templates.workspace_rules import (
 )
 
 DEFAULT_BUNDLE_PATH: Final[Path] = Path("authoring/rules/bundle.yaml")
+_CODEX_RUNTIME_ENV_KEYS: Final[tuple[RawEnvVarName, ...]] = (
+    RawEnvVarName("PATH"),
+    RawEnvVarName("LANG"),
+    RawEnvVarName("LC_ALL"),
+    RawEnvVarName("LC_CTYPE"),
+)
+_BUNDLE_SCHEMA_ADAPTER: Final[TypeAdapter[WorkspaceRuleBundle]] = TypeAdapter(WorkspaceRuleBundle)
+_POLICY_SCHEMA_ADAPTER: Final[TypeAdapter[WorkspaceRulePolicy]] = TypeAdapter(WorkspaceRulePolicy)
+
+
+def _read_codex_runtime_env() -> dict[str, str]:
+    env = build_app_context().env
+    return {
+        str(key): value for key in _CODEX_RUNTIME_ENV_KEYS if (value := env.get(key)) is not None
+    }
+
 
 rules_app: Final[typer.Typer] = make_hardened_typer(
     name="rules",
@@ -158,7 +175,7 @@ def check_cmd(
             policy_path=policy,
             codex_engine=codex_engine,
             require_codex=require_codex,
-            base_env=os.environ,
+            base_env=_read_codex_runtime_env(),
         )
     except DomainError as exc:
         _handle_error(output_format, "rules check", exc)
@@ -197,7 +214,7 @@ def validate_cmd(
             policy_path=policy,
             codex_engine=codex_engine,
             require_codex=require_codex,
-            base_env=os.environ,
+            base_env=_read_codex_runtime_env(),
         )
     except DomainError as exc:
         _handle_error(output_format, "rules validate", exc)
@@ -220,10 +237,11 @@ def schema_cmd(
 ) -> None:
     """Export deterministic Draft 2020-12 JSON Schema for rule-gen/v2 bundle or policy."""
     _ = output_format
-    model_cls: type[object] = (
-        WorkspaceRuleBundle if target is RulesSchemaTarget.BUNDLE else WorkspaceRulePolicy
+    schema = (
+        _BUNDLE_SCHEMA_ADAPTER.json_schema(mode="validation")
+        if target is RulesSchemaTarget.BUNDLE
+        else _POLICY_SCHEMA_ADAPTER.json_schema(mode="validation")
     )
-    schema = TypeAdapter(model_cls).json_schema(mode="validation")
     emit_json(schema)
 
 

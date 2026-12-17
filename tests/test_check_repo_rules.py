@@ -253,9 +253,13 @@ def test_check_diff_tool_dispatch_handles_literal_paths_and_conftest(
     tricky = tmp_path / "tests/test it's.py"
     tricky.write_text("def test_ok(): pass\n", encoding="utf-8")
     captured: list[tuple[str, ...]] = []
-    monkeypatch.setattr(
-        diff_mod, "_run_cmd", lambda argv, *, cwd: captured.append(tuple(argv)) or 0
-    )
+
+    def _capture_run(argv: list[str], *, cwd: Path) -> int:
+        _ = cwd
+        captured.append(tuple(argv))
+        return 0
+
+    monkeypatch.setattr(diff_mod, "_run_cmd", _capture_run)
     monkeypatch.setenv("MAKE_FILES", "tests/test it's.py")
     monkeypatch.setenv("MAKE_PYTEST_ARGS", "-k ok")
     rc = diff_mod._dispatch_make_tool(tmp_path, "pytest-prop", ("uv", "run", "--frozen"))

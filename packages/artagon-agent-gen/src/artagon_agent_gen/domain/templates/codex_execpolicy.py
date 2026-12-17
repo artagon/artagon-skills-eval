@@ -139,14 +139,12 @@ def matches_codex_pattern(
 def _check_unique_vectors(
     vectors: tuple[CodexArgvVector, ...],
     label: str,
-) -> set[str]:
-    rendered: set[str] = set()
-    for vec in vectors:
-        joined = shlex.join(vec)
-        if joined in rendered:
-            raise ValueError(f"Codex prefix_rule {label} contains duplicate command vector")
-        rendered.add(joined)
-    return rendered
+) -> frozenset[str]:
+    joined_items = tuple(shlex.join(vec) for vec in vectors)
+    unique = frozenset(joined_items)
+    if len(unique) != len(joined_items):
+        raise ValueError(f"Codex prefix_rule {label} contains duplicate command vector")
+    return unique
 
 
 class CodexPrefixRule(FrozenBase):
@@ -199,14 +197,8 @@ def combined_codex_decision(
     return best
 
 
-def _render_comment_lines(text: str) -> list[str]:
-    lines: list[str] = []
-    for raw_line in text.rstrip("\n").split("\n"):
-        if raw_line:
-            lines.append(f"# {raw_line}")
-        else:
-            lines.append("#")
-    return lines
+def _render_comment_lines(text: str) -> tuple[str, ...]:
+    return tuple(f"# {raw_line}" if raw_line else "#" for raw_line in text.rstrip("\n").split("\n"))
 
 
 def _render_str_literal(value: str) -> str:
@@ -220,38 +212,35 @@ def _render_pattern_element(element: CodexPatternElement) -> str:
     return f"[{inner}]"
 
 
-def _render_vector_block(field_name: str, vectors: tuple[CodexArgvVector, ...]) -> list[str]:
-    lines = [f"    {field_name} = ["]
-    for vec in vectors:
-        lines.append(f"        {_render_str_literal(shlex.join(vec))},")
-    lines.append("    ],")
-    return lines
-
-
-def _render_prefix_rule(rule: CodexPrefixRule) -> list[str]:
-    lines: list[str] = []
-    if rule.comment.strip():
-        lines.extend(_render_comment_lines(rule.comment))
-    pattern_rendered = ", ".join(_render_pattern_element(el) for el in rule.pattern)
-    lines.extend(
-        [
-            "prefix_rule(",
-            f"    pattern = [{pattern_rendered}],",
-            f"    decision = {_render_str_literal(rule.decision)},",
-            f"    justification = {_render_str_literal(rule.justification)},",
-        ]
+def _render_vector_block(field_name: str, vectors: tuple[CodexArgvVector, ...]) -> tuple[str, ...]:
+    return (
+        f"    {field_name} = [",
+        *(f"        {_render_str_literal(shlex.join(vec))}," for vec in vectors),
+        "    ],",
     )
-    lines.extend(_render_vector_block("match", rule.match))
-    lines.extend(_render_vector_block("not_match", rule.not_match))
-    lines.append(")")
-    return lines
+
+
+def _render_prefix_rule(rule: CodexPrefixRule) -> tuple[str, ...]:
+    comment_lines = _render_comment_lines(rule.comment) if rule.comment.strip() else ()
+    pattern_rendered = ", ".join(_render_pattern_element(el) for el in rule.pattern)
+    return (
+        *comment_lines,
+        "prefix_rule(",
+        f"    pattern = [{pattern_rendered}],",
+        f"    decision = {_render_str_literal(rule.decision)},",
+        f"    justification = {_render_str_literal(rule.justification)},",
+        *_render_vector_block("match", rule.match),
+        *_render_vector_block("not_match", rule.not_match),
+        ")",
+    )
 
 
 def render_codex_execpolicy(bundle: CodexExecPolicyBundle) -> str:
     """Deterministically serialize a validated CodexExecPolicyBundle to Starlark."""
-    sections: list[str] = ["\n".join(_render_comment_lines(bundle.header))]
-    for rule in bundle.rules:
-        sections.append("\n".join(_render_prefix_rule(rule)))
+    sections = (
+        "\n".join(_render_comment_lines(bundle.header)),
+        *("\n".join(_render_prefix_rule(rule)) for rule in bundle.rules),
+    )
     return "\n\n".join(sections) + "\n"
 
 
