@@ -9,8 +9,9 @@ Install these tools before you make changes:
 
 - Python `3.12` or `3.13`
 - [`uv`](https://docs.astral.sh/uv/) (`0.11.7` or newer)
+- Rust toolchain (`rustc` / `cargo` `>= 1.89`, plus `cargo-deny` for `rust/agent-gen-hooks-rs/`)
 - [`ast-grep`](https://ast-grep.github.io/) for structural Python rule checks
-- Node.js `22` (for local `openspec` validation via `.github/ci/openspec`)
+- Node.js `22` (for local `openspec` `2.4.0` validation via `.github/ci/openspec`)
 - Nix with flakes enabled (optional for local edits; required for hermetic Nix checks)
 
 ## Development Setup
@@ -30,6 +31,7 @@ Install these tools before you make changes:
    uv run --frozen harness-eval --help
    uv run --frozen skill-eval --help
    uv run --frozen skill-lint --help
+   uv run --frozen agent-gen --help
    ```
 
 4. Optionally install pre-commit hooks defined in [.pre-commit-config.yaml](.pre-commit-config.yaml):
@@ -45,7 +47,7 @@ Install these tools before you make changes:
 | Shell | Command | Contents |
 | --- | --- | --- |
 | `default` | `nix develop` | Isolated runtime Python environment, `harness-eval`, `skill-eval`, `skill-lint`, `harness-eval-nix-check`, and base system tools. |
-| `dev` | `nix develop .#dev` | Runtime tools plus `ruff`, `mypy`, `basedpyright`, `radon`, `ast-grep`, `uv`, `pytest-cov`, and `pytest-xdist`. |
+| `dev` | `nix develop .#dev` | Runtime tools plus `agent-gen`, `agent-gen-hooks`, `ruff`, `mypy`, `basedpyright`, `radon`, `ast-grep`, `uv`, `rustc`, `cargo`, `cargo-deny`, `pytest-cov`, and `pytest-xdist`. |
 | `skillopt` | `nix develop .#skillopt` | Isolated runtime plus the pinned `skillopt 0.2.0` closure and `skillopt-runner`. |
 
 Run the offline Nix verification check under an empty `$HOME` before changing `flake.nix`, `flake.lock`, or `nix/`:
@@ -86,7 +88,7 @@ Every pull request must uphold the contracts documented in [AGENTS.md](AGENTS.md
 
 - **FCIS and strict models:** Inherit `FrozenModel` for domain records, evolve instances only with `_evolve()`, and use `tuple`, `frozenset`, `PersistentMap`, or `PersistentSet`.
 - **FP algebra and typing:** Use `Expression 6.0.1` (`Option`, `Result`, `Either`, `NullableOption`), ban `Any` and `cast` in `domain/`, and keep zero `# type: ignore` comments in `src/`.
-- **Adapter isolation:** Keep `artagon-eval-core` and `artagon-eval-skills` free of direct adapter imports, and keep all six adapters mutually independent.
+- **Adapter & sibling isolation:** Keep `artagon-eval-core` and `artagon-eval-skills` free of direct adapter imports, keep all six adapters mutually independent, and keep `artagon_agent_gen` decoupled from `artagon_eval_*` across all 13 `import-linter` contracts.
 - **Security and billing guards:** Preserve subscription-first billing checks, `SecretVault`/`RedactedStr` scrubbing, holdout split quarantine (`test_executions == 0`), and ADR-0006 Nix clean-source filtering.
 - **Permissive SPDX policy:** Add only reviewed permissive identifiers (`MIT`, `MIT-0`, `CC0-1.0`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `BSD-2-Clause-Views`, `0BSD`, `ISC`, `PSF-2.0`, `Python-2.0`, `CNRI-Python`, `MPL-2.0`, `Zlib`, `Unlicense`). Never pull `Elastic-2.0` packages such as `arize-phoenix`.
 - **Public repository hygiene:** Use repository-relative markdown links only. Never commit secrets, `.env` files, holdout runs, machine-local home paths, or local file-scheme URIs.
@@ -97,14 +99,19 @@ Run the complete local verification suite via the root [Makefile](Makefile) befo
 All checks must pass with zero warnings and zero skipped tests.
 
 ```bash
-# Single command for full pre-PR parity (lint, format, mypy, basedpyright, exit-safe radon,
-# 300-LOC, import-linter, ast-grep, native agent rules, OpenSpec, skills, Nix offline, tests):
-make gate
+# Single command for full polyglot pre-PR parity (static, security, Rust checks/tests/E2E,
+# typing contracts, pure >= 85% branch coverage, hotpath, and full workspace --cov):
+make gate REQUIRE_CODEX=1
 
 # Fast inner-loop targets during development:
 make check-fast          # ruff, exit-safe radon, 300-LOC, ast-grep, native rules
-make check-diff          # checks scoped to git-changed files
+make check-diff          # checks scoped to git-changed files (Python + Rust)
 make typecheck           # mypy --strict + basedpyright --strict
+make rust-check          # cargo fmt, clippy -D warnings, offline 4-graph cargo-deny
+make rust-test           # locked Rust workspace + client-http + otlp tests
+make test-rust-e2e       # release build + prebuilt-only Python-to-Rust E2E tests
+make agent-gen-test      # agent-gen tests + fresh-JSON >= 85% pure branch ratio
+make security            # Bandit static security scan on packages/artagon-agent-gen/src
 make test-prop           # deterministic Hypothesis suite (ci profile, --fail-on-skip)
 ```
 

@@ -6,7 +6,9 @@
 
 | Path | Ownership & Role |
 | --- | --- |
-| [pyproject.toml](pyproject.toml) | `[tool.uv.workspace]` root (`members = ["packages/*"]`), umbrella package `artagon-skills-eval`, and static/test gate config. |
+| [pyproject.toml](pyproject.toml) & [conftest.py](conftest.py) | `[tool.uv.workspace]` root (`members = ["packages/*"]`), umbrella package `artagon-skills-eval`, root `--fail-on-skip` + Hypothesis profiles, and static/test gate config (13 `import-linter` contracts). |
+| [packages/artagon-agent-gen](packages/artagon-agent-gen) | Decoupled Tier-2+3 multi-harness agent, skill, hook, plugin, MCP, and AST lint compiler (`agent-gen` CLI, `31/31` embedded provider schemas, zero cross-imports with `artagon-eval-*`). |
+| [rust/agent-gen-hooks-rs](rust/agent-gen-hooks-rs/Cargo.toml) & [rust/AGENTS.md](rust/AGENTS.md) | Isolated Rust Edition 2024 Cargo workspace (`hook-policy`, `hook-ipc`, `hook-server`, MSRV `1.89`, `unsafe_code = "forbid"`) producing `agent-gen-hooks` and `agent-gen-hook-dispatch`. |
 | [packages/artagon-eval-core](packages/artagon-eval-core) | Pure FCIS `domain/` models, `Expression` FP primitives, typed Effect `ports/`, `runtime/` (`structlog` + `SecretVault`), `Pluggy` hookspecs, DuckDB/Parquet `store/`, ADR-0012 `-P -s -m` hot-path `shims/`, canonical `data/` schemas/catalogs, and `harness-eval` CLI. |
 | [packages/artagon-eval-skills](packages/artagon-eval-skills) | `agentskills.io` `skills-ref` Tier-0/1/2 linter (`spec_adapter.py`), `eval-v2` contracts, generator, lanes/gate/promote workflows, and `skill-eval` / `skill-lint` CLIs. |
 | `packages/artagon-eval-{waza,dspy,skillopt,evoskill,skillspec,observability}` | Six decoupled, lazily-loaded `Pluggy` adapters (`importlib.metadata` entry points). Zero cross-adapter imports; missing adapters fail closed with `exit 69`. |
@@ -76,16 +78,21 @@ Prefer the root [Makefile](Makefile) targets (portable across GNU Make 3.81 and 
 
 ```bash
 make check-fast          # ruff lint/format, exit-safe radon, 300-LOC, ast-grep, native rules
-make check-diff          # fast lint/format/ast-grep/rules scoped to changed files
+make check-diff          # fast lint/format/ast-grep/Rust/rules scoped to changed files
 make rules-check         # Claude/Agy/Codex rule schemas, parity, links, ast-grep & Codex policies
-make check               # check-fast + mypy/basedpyright + import contracts + openspec + skills + nix
+make check               # check-fast + mypy/basedpyright + 13 import contracts + openspec + skills + nix
+make rust-check          # cargo fmt, clippy -D warnings, offline 4-graph cargo-deny
+make rust-test           # locked Rust workspace + client-http + otlp feature tests
+make test-rust-e2e       # release build + prebuilt-only Python-to-Rust E2E tests
+make agent-gen-test      # agent-gen tests + fresh-JSON >= 85% pure branch ratio
+make security            # Bandit static security audit on packages/artagon-agent-gen/src
 make test-prop           # Hypothesis property suite (HYPOTHESIS_PROFILE=ci, --fail-on-skip)
-make gate                # full pre-PR parity gate (refuses FILES=/PYTEST_ARGS= narrowing)
+make gate                # full polyglot pre-PR parity gate (refuses FILES=/PYTEST_ARGS= narrowing)
 ```
 
 For shell scripts and CLI smoke checks:
 
 ```bash
 bash -n <script.sh> && .agents/skills/shell-gate/scripts/shell-gate.sh <script.sh>
-uv run --frozen harness-eval --help && uv run --frozen skill-eval --help && uv run --frozen skill-lint --help
+uv run --frozen harness-eval --help && uv run --frozen skill-eval --help && uv run --frozen skill-lint --help && uv run --frozen agent-gen --help
 ```
