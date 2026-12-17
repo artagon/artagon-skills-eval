@@ -21,7 +21,7 @@ prefix_rule(
     justification = "Hard git resets can discard uncommitted workspace changes; inspect `git status` and ask before resetting.",
     match = [
         "git reset --hard",
-        "git reset --hard HEAD~1",
+        "git reset --hard 'HEAD~1'",
     ],
     not_match = [
         "git status --short --branch",

@@ -8,7 +8,7 @@ prefix_rule(
     justification = "Use `uv add`, `uv sync --frozen`, or `uv run --frozen` instead of bare `pip install` to keep lockfiles reproducible.",
     match = [
         "pip install ruff",
-        "pip3 install pydantic>=2.0",
+        "pip3 install 'pydantic>=2.0'",
     ],
     not_match = [
         "pip --version",
