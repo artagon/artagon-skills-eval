@@ -580,3 +580,143 @@ def test_intermediate_pre_220_tag_refusal_and_release_codex_rules_gate(tmp_path:
         assert mutated_yml != live_release
         mut_rel.write_text(mutated_yml, encoding="utf-8")
         assert mod.main(mut_argv) == 2
+
+
+def test_r2_council_release_workflow_predicates_and_step_mutations(tmp_path: Path) -> None:
+    """Cover R2-01 (live CLI JSON negative/positive predicates) and R2-10 (step/condition guards)."""
+    import re
+    import subprocess
+
+    live_release_path = REPO_ROOT / ".github/workflows/release.yml"
+    if not live_release_path.is_file():
+        assert not (REPO_ROOT / ".git").exists()
+        return
+    live_release = live_release_path.read_text(encoding="utf-8")
+    mod = _load_mod()
+
+    # 1) Step-level and publish-condition mutations must fail closed (exit 2).
+    mut_root = tmp_path / "mut-r2"
+    mut_root.mkdir()
+    _seed_workspace(mut_root, "0.2.0")
+    mut_ag = mut_root / "packages" / "artagon-agent-gen"
+    mut_ag.mkdir(parents=True)
+    (mut_ag / "pyproject.toml").write_text(
+        '[project]\nname = "artagon-agent-gen"\nversion = "2.2.0"\n', encoding="utf-8"
+    )
+    (mut_root / "flake.nix").write_text('{ version = "0.2.0"; version = "2.2.0"; }\n', "utf-8")
+    (mut_root / "authoring" / "rules").mkdir(parents=True)
+    (mut_root / "authoring" / "rules" / "bundle.yaml").write_text(
+        'schema_version: "rule-gen/v2"\n', "utf-8"
+    )
+    (mut_root / "nix").mkdir()
+    (mut_root / "nix" / "locked-versions.json").write_text(
+        (REPO_ROOT / "nix/locked-versions.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    mut_rel = mut_root / ".github" / "workflows" / "release.yml"
+    mut_rel.parent.mkdir(parents=True)
+    mut_argv = [
+        "--mode",
+        "versions",
+        "--repo-root",
+        str(mut_root),
+        "--expected-python-packages",
+        "10",
+        "--expect-agent-gen",
+    ]
+    step_mutations = (
+        live_release.replace(
+            "      - name: Verify candidate wheel and workspace rules strictly offline (unshare --net)\n",
+            "      - name: Verify candidate wheel and workspace rules strictly offline (unshare --net)\n        if: false\n",
+        ),
+        live_release.replace(
+            "  verify-codex-rules:\n",
+            "  verify-codex-rules:\n    continue-on-error: true\n",
+        ),
+        live_release.replace(
+            "    if: startsWith(github.ref, 'refs/tags/v')",
+            "    if: always() && startsWith(github.ref, 'refs/tags/v')",
+        ),
+        live_release.replace("          sudo unshare --net -- env -i", "          env -i"),
+        live_release.replace("rc == 5", "rc != 0"),
+    )
+    for mutated_yml in step_mutations:
+        assert mutated_yml != live_release
+        mut_rel.write_text(mutated_yml, encoding="utf-8")
+        assert mod.main(mut_argv) == 2
+
+    # Missing release.yml inside a git checkout must fail closed.
+    mut_rel.unlink()
+    (mut_root / ".git").mkdir()
+    assert mod.main(mut_argv) == 2
+
+    # 2) Execute the EXACT negative-control Python assertion from release.yml against real CLI JSON.
+    neg_match = re.search(
+        r'"\$PYTHON_BIN"\s+-c\s+"(import json, sys; rc=int.*?)"\s+\\', live_release
+    )
+    assert neg_match is not None
+    neg_expr = neg_match.group(1).replace('\\"', '"')
+    real_neg = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "artagon_agent_gen.cli",
+            "rules",
+            "check",
+            "authoring/rules/bundle.yaml",
+            "--policy",
+            "authoring/rules/policy.yaml",
+            "--layout",
+            "workspace",
+            "--codex-engine",
+            "--require-codex",
+            "--format",
+            "json",
+        ],
+        cwd=REPO_ROOT,
+        env={"PATH": ""},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert real_neg.returncode == 5
+    check_neg = subprocess.run(
+        [sys.executable, "-c", neg_expr, str(real_neg.returncode), real_neg.stdout],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert check_neg.returncode == 0, check_neg.stderr
+    bad_neg = subprocess.run(
+        [sys.executable, "-c", neg_expr, "1", real_neg.stdout],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad_neg.returncode != 0
+
+    # 3) Execute the EXACT positive-control Python assertion against valid & invalid JSON.
+    pos_match = re.search(
+        r'"\$PYTHON_BIN"\s+-c\s+"(import json, sys; p=json\.loads.*?)"\s+\\', live_release
+    )
+    assert pos_match is not None
+    pos_expr = pos_match.group(1).replace('\\"', '"')
+    good_pos_json = json.dumps(
+        {
+            "ok": True,
+            "drift": {"has_drift": False},
+            "codex_engine": {"status": "passed", "checked_vectors": 23},
+        }
+    )
+    bad_pos_json = json.dumps(
+        {
+            "ok": True,
+            "drift": {"has_drift": False},
+            "codex_engine": {"status": "skipped_absent", "checked_vectors": 0},
+        }
+    )
+    assert (
+        subprocess.run([sys.executable, "-c", pos_expr, good_pos_json], check=False).returncode == 0
+    )
+    assert (
+        subprocess.run([sys.executable, "-c", pos_expr, bad_pos_json], check=False).returncode != 0
+    )

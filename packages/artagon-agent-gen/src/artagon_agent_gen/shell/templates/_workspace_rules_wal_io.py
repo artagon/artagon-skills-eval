@@ -8,80 +8,34 @@ import json
 import os
 import stat
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from typing import Final
 
 from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
 from artagon_agent_gen.domain.templates.workspace_rules import WORKSPACE_RULE_TARGET_DIRS
 from artagon_agent_gen.shell._fs_ops import DIR_OPEN_FLAGS, TMP_OPEN_FLAGS, map_os_error
+from artagon_agent_gen.shell.templates._workspace_rules_wal_types import (
+    JOURNAL_FILE_NAME as JOURNAL_FILE_NAME,
+    JOURNAL_TMP_NAME as JOURNAL_TMP_NAME,
+    LOCK_FILE_NAME as LOCK_FILE_NAME,
+    MAX_JOURNAL_BYTES as MAX_JOURNAL_BYTES,
+    STAGE_DIR_NAME as STAGE_DIR_NAME,
+    STATE_DIR_NAME as STATE_DIR_NAME,
+    WAL_JOURNAL_VERSION as WAL_JOURNAL_VERSION,
+    WalEntryRecord as WalEntryRecord,
+    WalFaultHooks as WalFaultHooks,
+)
 
-STATE_DIR_NAME: Final[str] = ".agent-gen-rules-state"
-LOCK_FILE_NAME: Final[str] = "writer.lock"
-JOURNAL_FILE_NAME: Final[str] = "journal.json"
-JOURNAL_TMP_NAME: Final[str] = "journal.tmp"
-STAGE_DIR_NAME: Final[str] = "stage"
 _O_CLOEXEC: Final[int] = getattr(os, "O_CLOEXEC", 0)
 _O_NOFOLLOW: Final[int] = getattr(os, "O_NOFOLLOW", 0)
 _LOCK_FLAGS: Final[int] = os.O_RDWR | os.O_CREAT | _O_CLOEXEC | _O_NOFOLLOW
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class WalFaultHooks:
-    """Optional fault-injection and fsync-tracing hooks for deterministic crash-recovery tests."""
-
-    on_fsync: Callable[[str], None] | None = None
-    after_state_dir_mkdir: Callable[[], None] | None = None
-    after_parent_fsync: Callable[[], None] | None = None
-    before_journal_publish_fsync: Callable[[], None] | None = None
-    after_journal_publish_fsync: Callable[[], None] | None = None
-    before_destination_rename: Callable[[str], None] | None = None
-    after_destination_rename: Callable[[str], None] | None = None
-    before_journal_unlink_fsync: Callable[[], None] | None = None
-    after_journal_unlink_fsync: Callable[[], None] | None = None
-    after_target_dir_mkdir: Callable[[str], None] | None = None
-    after_recover_mutation_before_fsync: Callable[[str], None] | None = None
-    during_recovery: Callable[[str], None] | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class WalEntryRecord:
-    """Durable preimage and post-image commitment record for one allowlisted workspace rule file."""
-
-    rel_path: str
-    target_dir: str
-    leaf_name: str
-    expected_post_sha256: str
-    expected_mode: int
-    staged_dev: int
-    staged_ino: int
-    absent: bool
-    preimage_bytes_b64: str | None = None
-    preimage_sha256: str | None = None
-    preimage_mode: int | None = None
-    preimage_dev: int | None = None
-    preimage_ino: int | None = None
-
-    def to_dict(self) -> dict[str, object]:
-        return {
-            "rel_path": self.rel_path,
-            "target_dir": self.target_dir,
-            "leaf_name": self.leaf_name,
-            "expected_post_sha256": self.expected_post_sha256,
-            "expected_mode": self.expected_mode,
-            "staged_dev": self.staged_dev,
-            "staged_ino": self.staged_ino,
-            "absent": self.absent,
-            "preimage_bytes_b64": self.preimage_bytes_b64,
-            "preimage_sha256": self.preimage_sha256,
-            "preimage_mode": self.preimage_mode,
-            "preimage_dev": self.preimage_dev,
-            "preimage_ino": self.preimage_ino,
-        }
-
-
 def fsync_labeled(fd: int, label: str, hooks: WalFaultHooks) -> None:
-    """Fsync descriptor and notify optional trace hook."""
-    os.fsync(fd)
+    """Fsync descriptor with typed OSError mapping and notify optional trace hook."""
+    try:
+        os.fsync(fd)
+    except OSError as exc:
+        raise map_os_error(exc, label) from exc
     if hooks.on_fsync is not None:
         hooks.on_fsync(label)
 
@@ -129,7 +83,11 @@ def write_temp_and_fsync(
 
 
 def _verify_private_dir_fd(fd: int, root_dev: int, name: str) -> None:
-    st = os.fstat(fd)
+    try:
+        st = os.fstat(fd)
+    except OSError as exc:
+        os.close(fd)
+        raise map_os_error(exc, name) from exc
     is_private = (
         stat.S_ISDIR(st.st_mode)
         and st.st_dev == root_dev
@@ -172,20 +130,28 @@ def open_private_subdir(
     return fd
 
 
-def _verify_and_lock_fd(fd: int, state_fd: int, root_dev: int) -> None:
-    st = os.fstat(fd)
-    if (
-        not stat.S_ISREG(st.st_mode)
-        or st.st_dev != root_dev
-        or st.st_uid != os.geteuid()
-        or st.st_nlink != 1
-        or (stat.S_IMODE(st.st_mode) & 0o077) != 0
-    ):
+def _check_lock_stat(st: os.stat_result, root_dev: int) -> None:
+    is_valid = (
+        stat.S_ISREG(st.st_mode)
+        and st.st_dev == root_dev
+        and st.st_uid == os.geteuid()
+        and st.st_nlink == 1
+        and (stat.S_IMODE(st.st_mode) & 0o077) == 0
+    )
+    if not is_valid:
         raise DomainError(
             "Writer lockfile is not a private single-link regular file",
             exit_code=ExitCode.PATH_SAFETY,
             reason_code=ReasonCode.PATH_SAFETY_VIOLATION,
         )
+
+
+def _verify_and_lock_fd(fd: int, state_fd: int, root_dev: int) -> None:
+    try:
+        st = os.fstat(fd)
+    except OSError as exc:
+        raise map_os_error(exc, LOCK_FILE_NAME) from exc
+    _check_lock_stat(st, root_dev)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError as exc:
@@ -194,7 +160,12 @@ def _verify_and_lock_fd(fd: int, state_fd: int, root_dev: int) -> None:
             exit_code=ExitCode.IO_CONFIG,
             reason_code=ReasonCode.CAS_CONFLICT,
         ) from exc
-    cur = os.lstat(LOCK_FILE_NAME, dir_fd=state_fd)
+    except OSError as exc:
+        raise map_os_error(exc, LOCK_FILE_NAME) from exc
+    try:
+        cur = os.lstat(LOCK_FILE_NAME, dir_fd=state_fd)
+    except OSError as exc:
+        raise map_os_error(exc, LOCK_FILE_NAME) from exc
     if cur.st_ino != st.st_ino or cur.st_dev != st.st_dev:
         raise DomainError(
             "Writer lockfile inode swapped during lock acquisition",
@@ -228,13 +199,12 @@ def _step_writable_dir_seg(cur_fd: int, root_dev: int, seg: str, hooks: WalFault
         raise map_os_error(exc, seg) from exc
     if created and hooks.after_target_dir_mkdir is not None:
         hooks.after_target_dir_mkdir(seg)
-    # Unconditionally sync every traversed parent under writer lock even on EEXIST (S-3).
     fsync_labeled(cur_fd, f"mkdir_parent:{seg}", hooks)
     try:
         nxt = os.open(seg, DIR_OPEN_FLAGS, dir_fd=cur_fd)
+        nxt_st = os.fstat(nxt)
     except OSError as exc:
         raise map_os_error(exc, seg) from exc
-    nxt_st = os.fstat(nxt)
     if not stat.S_ISDIR(nxt_st.st_mode) or nxt_st.st_dev != root_dev:
         os.close(nxt)
         raise DomainError(
@@ -246,10 +216,7 @@ def _step_writable_dir_seg(cur_fd: int, root_dev: int, seg: str, hooks: WalFault
 
 
 def open_allowlisted_dir_writable(
-    root_fd: int,
-    root_dev: int,
-    target_dir: str,
-    hooks: WalFaultHooks,
+    root_fd: int, root_dev: int, target_dir: str, hooks: WalFaultHooks
 ) -> int:
     """Create/open an allowlisted target directory via O_DIRECTORY|O_NOFOLLOW with parent fsync."""
     if target_dir not in WORKSPACE_RULE_TARGET_DIRS:
@@ -270,16 +237,33 @@ def open_allowlisted_dir_writable(
     return cur_fd
 
 
+def serialize_journal_payload(entries: Sequence[WalEntryRecord]) -> bytes:
+    """Serialize v2 WAL journal and fail closed if it exceeds MAX_JOURNAL_BYTES."""
+    payload = json.dumps(
+        {"version": WAL_JOURNAL_VERSION, "entries": [e.to_dict() for e in entries]},
+        sort_keys=True,
+    ).encode("utf-8")
+    if len(payload) > MAX_JOURNAL_BYTES:
+        raise DomainError(
+            "Workspace rules recovery journal exceeds maximum serialized size limit",
+            exit_code=ExitCode.IO_CONFIG,
+            reason_code=ReasonCode.IO_CONFIG_ERROR,
+            details={"journal_bytes": len(payload), "max_journal_bytes": MAX_JOURNAL_BYTES},
+        )
+    return payload
+
+
 def publish_journal(
     state_fd: int,
     entries: Sequence[WalEntryRecord],
     hooks: WalFaultHooks,
+    *,
+    validate_payload: Callable[[bytes], object] | None = None,
 ) -> None:
-    """Persist journal.tmp -> fsync -> rename -> fsync(state_dir_fd) before any mutation."""
-    payload = json.dumps(
-        {"version": 1, "entries": [e.to_dict() for e in entries]},
-        sort_keys=True,
-    ).encode("utf-8")
+    """Validate size/schema, then persist journal.tmp -> fsync -> rename -> fsync(state_dir_fd)."""
+    payload = serialize_journal_payload(entries)
+    if validate_payload is not None:
+        _ = validate_payload(payload)
     unlink_if_present(state_fd, JOURNAL_TMP_NAME)
     _ = write_temp_and_fsync(state_fd, JOURNAL_TMP_NAME, payload, 0o600, "journal_fd", hooks)
     try:
@@ -288,9 +272,6 @@ def publish_journal(
         raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
     if hooks.before_journal_publish_fsync is not None:
         hooks.before_journal_publish_fsync()
-    try:
-        fsync_labeled(state_fd, "state_dir_fd:publish", hooks)
-    except OSError as exc:
-        raise map_os_error(exc, JOURNAL_FILE_NAME) from exc
+    fsync_labeled(state_fd, "state_dir_fd:publish", hooks)
     if hooks.after_journal_publish_fsync is not None:
         hooks.after_journal_publish_fsync()

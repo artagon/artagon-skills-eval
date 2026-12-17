@@ -36,7 +36,7 @@ OUT_OF_BOUNDS_DOC_NAMES: Final[frozenset[str]] = frozenset(
 
 #: Rejects concrete machine-local paths/URIs while permitting bare prose `file://` tokens.
 WORKSPACE_RULE_MACHINE_LOCAL_RE: Final[re.Pattern[str]] = re.compile(
-    r"(?i)(?:(?<![A-Za-z0-9_.~/-])(?:/Users/|/home/|/opt/homebrew/)"
+    r"(?i)(?:(?<![A-Za-z0-9.~-])(?:/Users/|/home/|/opt/homebrew/)"
     r"|file:(?:/(?!/)|//(?:/|[A-Za-z0-9._-]+/)))"
 )
 _RULE_PREFIX_PATTERN: Final[str] = r"^[a-z][a-z0-9_]*_$"

@@ -348,23 +348,37 @@ def test_r1_council_repo_invariants_substitution_frontmatter_and_precommit_parit
         _ = compile_workspace_rules(b_sub, ws_sub, policy_path=p_sub)
     assert sub_exc.value.exit_code is ExitCode.POLICY
 
-    # A-3: Leading YAML frontmatter in always-on security rule fails closed without writing disk.
+    # R2-02: Narrowing `rm -rf` by appending operand `["packages/", ".agents/skills"]` fails exit 3.
+    ws_narrow = _copy_repo_rules_workspace(tmp_path / "narrow")
+    b_narrow = ws_narrow / "authoring" / "rules" / "bundle.yaml"
+    p_narrow = ws_narrow / "authoring" / "rules" / "policy.yaml"
+    raw_narrow = yaml.safe_load(b_narrow.read_text(encoding="utf-8"))
+    raw_narrow["exec_policies"][0]["rules"][0]["pattern"].append(["packages/", ".agents/skills"])
+    _ = b_narrow.write_text(yaml.safe_dump(raw_narrow, sort_keys=False), encoding="utf-8")
+    with pytest.raises(DomainError) as narrow_exc:
+        _ = compile_workspace_rules(b_narrow, ws_narrow, policy_path=p_narrow)
+    assert narrow_exc.value.exit_code is ExitCode.POLICY
+
+    # A-3 / R2-08: Leading YAML frontmatter (plain, whitespace-prefixed, or BOM) fails closed.
     ws_fm = _copy_repo_rules_workspace(tmp_path / "fm")
     sec_body = ws_fm / "authoring/rules/bodies/ase_rule_security_and_subscription.md"
     claude_sec = ws_fm / ".claude/rules/ase_rule_security_and_subscription.md"
     before_bytes = claude_sec.read_bytes()
-    _ = sec_body.write_text(
-        '---\npaths:\n  - "never/matches.zzz"\n---\n\n' + sec_body.read_text("utf-8"),
-        encoding="utf-8",
-    )
-    with pytest.raises(DomainError) as fm_exc:
-        _ = compile_workspace_rules(
-            ws_fm / "authoring/rules/bundle.yaml",
-            ws_fm,
-            policy_path=ws_fm / "authoring/rules/policy.yaml",
-        )
-    assert fm_exc.value.exit_code is ExitCode.POLICY
-    assert claude_sec.read_bytes() == before_bytes
+    orig_body = sec_body.read_text("utf-8")
+    for prefix in (
+        '---\npaths:\n  - "never/matches.zzz"\n---\n\n',
+        '   \n---\npaths:\n  - "x"\n---\n\n',
+        "\ufeff---\npaths:\n  - 'x'\n---\n\n",
+    ):
+        _ = sec_body.write_text(prefix + orig_body, encoding="utf-8")
+        with pytest.raises(DomainError) as fm_exc:
+            _ = compile_workspace_rules(
+                ws_fm / "authoring/rules/bundle.yaml",
+                ws_fm,
+                policy_path=ws_fm / "authoring/rules/policy.yaml",
+            )
+        assert fm_exc.value.exit_code is ExitCode.POLICY
+        assert claude_sec.read_bytes() == before_bytes
 
     # A-10: .pre-commit-config.yaml agent-rules-check hook uses optional codex-engine parity.
     precommit = yaml.safe_load((REPO_ROOT / ".pre-commit-config.yaml").read_text("utf-8"))

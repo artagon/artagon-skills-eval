@@ -676,7 +676,7 @@ jobs:
                 --layout workspace --codex-engine --require-codex --format json)"
               neg_rc=$?
               set -e
-              "$PYTHON_BIN" -c "import json, sys; rc=int(sys.argv[1]); p=json.loads(sys.argv[2]); assert rc == 5 and p.get(\"ok\") is False and p.get(\"error\", {}).get(\"details\", {}).get(\"codex_engine\") == \"failed_missing\", (rc, p)" \
+              "$PYTHON_BIN" -c "import json, sys; rc=int(sys.argv[1]); p=json.loads(sys.argv[2]); assert rc == 5 and p.get(\"ok\") is False and p.get(\"details\", {}).get(\"codex_engine\") == \"failed_missing\", (rc, p)" \
                 "$neg_rc" "$neg_out"
               # Positive verification: staged SHA-256-pinned Codex binary passes offline.
               "$INPUTS_ABS/bin/codex" --version

@@ -86,14 +86,61 @@ def _extract_env_map(job_lines: list[str]) -> dict[str, str]:
     return env_map
 
 
-def _uncommented_run_text(job_lines: list[str]) -> str:
-    kept: list[str] = []
+def _collect_block_line(raw_line: str, block_indent: int, bodies: list[str]) -> bool:
+    if not raw_line.strip():
+        bodies.append("")
+        return True
+    if len(raw_line) - len(raw_line.lstrip(" ")) > block_indent:
+        if not raw_line.lstrip().startswith("#"):
+            bodies.append(raw_line)
+        return True
+    return False
+
+
+def _extract_executed_run_bodies(job_lines: list[str]) -> str:
+    """Extract strictly executed `run:` shell bodies (excluding step `name:` and `#` comments)."""
+    bodies: list[str] = []
+    block_indent: int | None = None
     for raw_line in job_lines:
-        stripped = raw_line.lstrip()
-        if stripped.startswith("#"):
+        if block_indent is not None:
+            if _collect_block_line(raw_line, block_indent, bodies):
+                continue
+            block_indent = None
+        clean = _strip_yaml_comment(raw_line)
+        run_match = re.match(r"^(\s+)run:\s*(.*)$", clean)
+        if run_match is None:
             continue
-        kept.append(raw_line)
-    return "\n".join(kept)
+        rhs = run_match.group(2).strip()
+        if rhs in ("|", "|-", "|+", ">", ">-", ">+"):
+            block_indent = len(run_match.group(1))
+        elif rhs:
+            bodies.append(rhs)
+    return "\n".join(bodies)
+
+
+def _check_unconditional_job(
+    job_name: str,
+    job_lines: list[str],
+    fail: Callable[[str], NoReturn],
+) -> None:
+    """Reject `continue-on-error` or `if:` clauses that can skip or mute a required gate job."""
+    for raw_line in job_lines:
+        clean = _strip_yaml_comment(raw_line)
+        if re.match(r"^\s+continue-on-error:\s*(?!false\s*$).+$", clean, re.IGNORECASE):
+            fail(f"release.yml job '{job_name}' forbids continue-on-error")
+        if re.match(r"^\s+(?:-\s+)?if:\s*.+$", clean):
+            fail(f"release.yml job '{job_name}' forbids conditional 'if:' skipping on gate steps")
+
+
+def _check_publish_condition(publish_lines: list[str], fail: Callable[[str], NoReturn]) -> None:
+    for raw_line in publish_lines:
+        clean = _strip_yaml_comment(raw_line)
+        if re.match(r"^    if:\s*", clean) and re.search(
+            r"\b(?:always|failure|cancelled)\s*\(", clean
+        ):
+            fail(
+                "release.yml publish 'if:' must not bypass needs via always()/failure()/cancelled()"
+            )
 
 
 def _check_codex_pins_against_lock(
@@ -114,11 +161,8 @@ def _check_codex_pins_against_lock(
             fail(f"release.yml {env_key} ({observed!r}) != locked-versions.json ({expected!r})")
 
 
-def _check_verify_job_commands(
-    verify_text: str,
-    fail: Callable[[str], NoReturn],
-) -> None:
-    if re.search(r"\b(?:curl|wget)\b", verify_text) is not None:
+def _check_verify_run_commands(verify_run: str, fail: Callable[[str], NoReturn]) -> None:
+    if re.search(r"\b(?:curl|wget)\b", verify_run) is not None:
         fail("verify-codex-rules must not invoke curl/wget; stage inputs in prepare job")
     for required_tok in (
         "unshare --net",
@@ -126,22 +170,39 @@ def _check_verify_job_commands(
         "--require-hashes",
         "--no-deps",
         "SHA256SUMS.inputs",
+        "rc == 5",
     ):
-        if required_tok not in verify_text:
-            fail(f"verify-codex-rules missing required offline/integrity token: {required_tok}")
-    # Separate executable negative control (PATH="" -> exit 5 + failed_missing) and positive check.
+        if required_tok not in verify_run:
+            fail(
+                f"verify-codex-rules run body missing required offline/check token: {required_tok}"
+            )
     neg_re = re.compile(
         r'PATH=""[^\n]*agent-gen[^\n]*rules\s+check[\s\S]{0,240}--codex-engine\s+--require-codex'
     )
     pos_re = re.compile(
         r'PATH="\$INPUTS_ABS/bin[^"]*"[^\n]*agent-gen[^\n]*rules\s+check[\s\S]{0,240}--codex-engine\s+--require-codex'
     )
-    if neg_re.search(verify_text) is None or "failed_missing" not in verify_text:
-        fail("verify-codex-rules missing negative control (PATH='' exit 5 + failed_missing)")
-    if pos_re.search(verify_text) is None or (
-        re.search(r"codex_engine.{0,60}passed", verify_text) is None
+    if neg_re.search(verify_run) is None or (
+        re.search(r'p\.get\(\\?"details\\?"[\s\S]{0,80}failed_missing', verify_run) is None
+    ):
+        fail(
+            "verify-codex-rules missing negative control asserting exit 5 and details.codex_engine=failed_missing"
+        )
+    if pos_re.search(verify_run) is None or (
+        re.search(r"codex_engine.{0,60}passed", verify_run) is None
     ):
         fail("verify-codex-rules missing active positive check using staged Codex binary")
+
+
+def _check_prepare_job(
+    repo_root: Path, prep_lines: list[str], fail: Callable[[str], NoReturn]
+) -> None:
+    _check_unconditional_job("prepare-codex-rules-inputs", prep_lines, fail)
+    prep_run = _extract_executed_run_bodies(prep_lines)
+    for tok in ("uv export --frozen", "--require-hashes", "sha256sum -c -", "SHA256SUMS.inputs"):
+        if tok not in prep_run:
+            fail(f"prepare-codex-rules-inputs missing required staging token: {tok}")
+    _check_codex_pins_against_lock(repo_root, prep_lines, fail)
 
 
 def validate_codex_release_workflow(
@@ -151,6 +212,8 @@ def validate_codex_release_workflow(
     """Structurally verify release.yml publish->verify-codex-rules->prepare offline gate."""
     rel_yml = repo_root / ".github/workflows/release.yml"
     if not rel_yml.is_file():
+        if (repo_root / ".git").exists():
+            fail("Missing .github/workflows/release.yml in git checkout")
         return
     jobs = _extract_job_blocks(rel_yml.read_text(encoding="utf-8"))
     for required_job in ("prepare-codex-rules-inputs", "verify-codex-rules", "publish"):
@@ -158,14 +221,12 @@ def validate_codex_release_workflow(
             fail(f"release.yml missing required job: {required_job}")
     if "verify-codex-rules" not in _parse_job_needs(jobs["publish"]):
         fail("release.yml jobs.publish.needs must include verify-codex-rules")
+    _check_publish_condition(jobs["publish"], fail)
     if "prepare-codex-rules-inputs" not in _parse_job_needs(jobs["verify-codex-rules"]):
         fail("release.yml jobs.verify-codex-rules.needs must include prepare-codex-rules-inputs")
-    prep_text = _uncommented_run_text(jobs["prepare-codex-rules-inputs"])
-    for tok in ("uv export --frozen", "--require-hashes", "sha256sum -c -", "SHA256SUMS.inputs"):
-        if tok not in prep_text:
-            fail(f"prepare-codex-rules-inputs missing required staging token: {tok}")
-    _check_codex_pins_against_lock(repo_root, jobs["prepare-codex-rules-inputs"], fail)
-    _check_verify_job_commands(_uncommented_run_text(jobs["verify-codex-rules"]), fail)
+    _check_prepare_job(repo_root, jobs["prepare-codex-rules-inputs"], fail)
+    _check_unconditional_job("verify-codex-rules", jobs["verify-codex-rules"], fail)
+    _check_verify_run_commands(_extract_executed_run_bodies(jobs["verify-codex-rules"]), fail)
 
 
 def validate_rules_release_gate(

@@ -39,8 +39,12 @@ from artagon_agent_gen.shell.templates._workspace_rules_wal import (
 from artagon_agent_gen.shell.templates._workspace_rules_wal_io import (
     JOURNAL_FILE_NAME,
     LOCK_FILE_NAME,
+    MAX_JOURNAL_BYTES,
     STATE_DIR_NAME,
+    WAL_JOURNAL_VERSION,
+    WalEntryRecord,
     open_allowlisted_dir_writable,
+    serialize_journal_payload,
 )
 from artagon_agent_gen.shell.templates.workspace_rules import (
     check_workspace_rules,
@@ -831,7 +835,7 @@ def test_r1_council_wal_journal_confinement_and_malformed_schemas(tmp_path: Path
     bad_journals: tuple[tuple[object, ExitCode], ...] = (
         (
             {
-                "version": 1,
+                "version": WAL_JOURNAL_VERSION,
                 "entries": [
                     {
                         **valid_first,
@@ -849,22 +853,25 @@ def test_r1_council_wal_journal_confinement_and_malformed_schemas(tmp_path: Path
         ),
         (
             {
-                "version": 1,
+                "version": WAL_JOURNAL_VERSION,
                 "entries": [{**valid_first, "leaf_name": "../../AGENTS.md"}],
             },
             ExitCode.PATH_SAFETY,
         ),
         (
             {
-                "version": 1,
+                "version": WAL_JOURNAL_VERSION,
                 "entries": [valid_first, {**valid_first, "leaf_name": "../bad.md"}],
             },
             ExitCode.PATH_SAFETY,
         ),
         ([], ExitCode.IO_CONFIG),
-        ({"version": 1, "entries": [{}]}, ExitCode.IO_CONFIG),
-        ({"version": 1, "entries": [1]}, ExitCode.IO_CONFIG),
-        ({"version": 1, "entries": [valid_first, valid_first]}, ExitCode.IO_CONFIG),
+        ({"version": WAL_JOURNAL_VERSION, "entries": [{}]}, ExitCode.IO_CONFIG),
+        ({"version": WAL_JOURNAL_VERSION, "entries": [1]}, ExitCode.IO_CONFIG),
+        (
+            {"version": WAL_JOURNAL_VERSION, "entries": [valid_first, valid_first]},
+            ExitCode.IO_CONFIG,
+        ),
     )
     for bad_doc, expected_code in bad_journals:
         _ = journal_path.write_text(json.dumps(bad_doc), encoding="utf-8")
@@ -1063,3 +1070,176 @@ def test_r1_council_wal_fsync_barriers_and_oserror_rollback(
     assert io_exc.value.exit_code is ExitCode.IO_CONFIG
     assert (ws_io / ".agents/rules/py_rule_clean.md").read_bytes() == orig_bytes
     assert not (ws_io / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()
+
+
+def test_r2_council_wal_prepublish_limits_legacy_v1_duplicate_json_and_stage_revalidation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cover R2-03, R2-04, R2-05, R2-06, and R2-07 WAL edge cases."""
+    # R2-03a: Special-mode (01644 sticky) existing rule rejected BEFORE journal publish.
+    ws_sticky = tmp_path / "sticky"
+    ws_sticky.mkdir()
+    b_s, p_s = _write_authoring_fixture(ws_sticky, body_text="# S1\n")
+    _ = compile_workspace_rules(b_s, ws_sticky, policy_path=p_s)
+    target_s = ws_sticky / ".agents/rules/py_rule_clean.md"
+    before_s = target_s.read_bytes()
+    os.chmod(target_s, 0o1644)
+    _write_authoring_fixture(ws_sticky, body_text="# S2\n")
+    with pytest.raises(DomainError) as sticky_exc:
+        _ = compile_workspace_rules(b_s, ws_sticky, policy_path=p_s)
+    assert sticky_exc.value.exit_code is ExitCode.PATH_SAFETY
+    assert target_s.read_bytes() == before_s
+    assert not (ws_sticky / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()
+
+    # R2-03b: Oversized serialized journal fails closed before disk write.
+    big_b64 = base64.b64encode(b"A" * (MAX_JOURNAL_BYTES // 4)).decode("ascii")
+    big_sha = hashlib.sha256(b"A" * (MAX_JOURNAL_BYTES // 4)).hexdigest()
+    big_entries = tuple(
+        WalEntryRecord(
+            rel_path=f".claude/rules/py_rule_big_{i}.md",
+            target_dir=".claude/rules",
+            leaf_name=f"py_rule_big_{i}.md",
+            expected_post_sha256="0" * 64,
+            expected_mode=0o644,
+            staged_dev=1,
+            staged_ino=i + 1,
+            absent=False,
+            preimage_bytes_b64=big_b64,
+            preimage_sha256=big_sha,
+            preimage_mode=0o644,
+            preimage_dev=1,
+            preimage_ino=i + 100,
+        )
+        for i in range(4)
+    )
+    with pytest.raises(DomainError) as big_exc:
+        _ = serialize_journal_payload(big_entries)
+    assert big_exc.value.exit_code is ExitCode.IO_CONFIG
+
+    # R2-07: Duplicate JSON keys, 5000-digit int, and deep nesting fail with IO_CONFIG (not 70).
+    ws_bad = tmp_path / "bad_json"
+    ws_bad.mkdir()
+    b_bad, p_bad = _write_authoring_fixture(ws_bad, body_text="# B\n")
+    st_bad = ws_bad / STATE_DIR_NAME
+    st_bad.mkdir(mode=0o700)
+    jp_bad = st_bad / JOURNAL_FILE_NAME
+    for raw_payload in (
+        b'{"version":2,"entries":[{}],"entries":[]}',
+        b'{"version":' + b"9" * 5000 + b',"entries":[]}',
+        b"[" * 2000 + b"]" * 2000,
+    ):
+        _ = jp_bad.write_bytes(raw_payload)
+        os.chmod(jp_bad, 0o600)
+        with pytest.raises(DomainError) as bad_exc:
+            _ = compile_workspace_rules(b_bad, ws_bad, policy_path=p_bad)
+        assert bad_exc.value.exit_code is ExitCode.IO_CONFIG
+        assert jp_bad.exists()
+
+    # R2-04: Legacy v1 journal retires safely if unchanged, but refuses CAS_CONFLICT if mutated.
+    ws_v1 = tmp_path / "v1"
+    ws_v1.mkdir()
+    b_v1, p_v1 = _write_authoring_fixture(ws_v1, body_text="# V1\n")
+    st_v1 = ws_v1 / STATE_DIR_NAME
+    st_v1.mkdir(mode=0o700)
+    jp_v1 = st_v1 / JOURNAL_FILE_NAME
+    v1_entry = {
+        "rel_path": ".claude/rules/py_rule_clean.md",
+        "target_dir": ".claude/rules",
+        "leaf_name": "py_rule_clean.md",
+        "expected_post_sha256": "a" * 64,
+        "expected_mode": 0o644,
+        "absent": True,
+        "preimage_bytes_b64": None,
+        "preimage_sha256": None,
+        "preimage_mode": None,
+        "preimage_dev": None,
+        "preimage_ino": None,
+    }
+    _ = jp_v1.write_text(json.dumps({"version": 1, "entries": [v1_entry]}), encoding="utf-8")
+    os.chmod(jp_v1, 0o600)
+    # Destination present -> v1 lacks staged inode proof -> fails closed with CAS_CONFLICT!
+    (ws_v1 / ".claude/rules").mkdir(parents=True)
+    _ = (ws_v1 / ".claude/rules/py_rule_clean.md").write_text("# Unowned\n", encoding="utf-8")
+    with pytest.raises(DomainError) as v1_exc:
+        _ = compile_workspace_rules(b_v1, ws_v1, policy_path=p_v1)
+    assert v1_exc.value.reason_code is ReasonCode.CAS_CONFLICT
+    assert v1_exc.value.details.get("journal_version") == 1
+    assert jp_v1.exists()
+    # Removing destination -> v1 genuinely absent -> safely retired!
+    (ws_v1 / ".claude/rules/py_rule_clean.md").unlink()
+    v1_ok = compile_workspace_rules(b_v1, ws_v1, policy_path=p_v1)
+    assert v1_ok.recovered_journal is True
+
+    # R2-05: Intervening deletion/symlink during recover_stage fsync -> CAS_CONFLICT before rename.
+    ws_r8 = tmp_path / "r8"
+    ws_r8.mkdir()
+    b_r8, p_r8 = _write_authoring_fixture(ws_r8, body_text="# Orig\n")
+    _ = compile_workspace_rules(b_r8, ws_r8, policy_path=p_r8)
+    _write_authoring_fixture(ws_r8, body_text="# New\n")
+    first_mut: list[str] = []
+
+    def _stop_first(rel: str) -> None:
+        first_mut.append(rel)
+        raise _SimulatedCrash("stop-r8")
+
+    with pytest.raises(_SimulatedCrash):
+        _ = compile_workspace_rules(
+            b_r8,
+            ws_r8,
+            policy_path=p_r8,
+            fault_hooks=WalFaultHooks(after_destination_rename=_stop_first),
+        )
+    r8_target = ws_r8 / first_mut[0]
+    decoy_r8 = tmp_path / "decoy-r8.md"
+    _ = decoy_r8.write_text("# Decoy\n", encoding="utf-8")
+
+    def _swap_at_recover_stage(label: str) -> None:
+        if label == "recover_stage" and r8_target.exists() and not r8_target.is_symlink():
+            r8_target.unlink()
+            os.symlink(decoy_r8, r8_target)
+
+    with pytest.raises(DomainError) as r8_exc:
+        _ = compile_workspace_rules(
+            b_r8,
+            ws_r8,
+            policy_path=p_r8,
+            fault_hooks=WalFaultHooks(on_fsync=_swap_at_recover_stage),
+        )
+    assert r8_exc.value.reason_code is ReasonCode.CAS_CONFLICT
+    assert r8_target.is_symlink()
+    assert (ws_r8 / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()
+
+    # R2-06: EIO on second target directory's parent fsync triggers immediate prefix rollback.
+    ws_eio = tmp_path / "eio"
+    ws_eio.mkdir()
+    b_eio, p_eio = _write_authoring_fixture(ws_eio, body_text="# E1\n")
+    _ = compile_workspace_rules(b_eio, ws_eio, policy_path=p_eio)
+    e1_bytes = (ws_eio / ".agents/rules/py_rule_clean.md").read_bytes()
+    _write_authoring_fixture(ws_eio, body_text="# E2\n")
+    renamed_count = 0
+    orig_fsync = os.fsync
+    tripped = False
+
+    def _track_rename(rel: str) -> None:
+        nonlocal renamed_count
+        _ = rel
+        renamed_count += 1
+
+    def _fail_second_parent_fsync(fd: int) -> None:
+        nonlocal tripped
+        if renamed_count >= 1 and not tripped:
+            tripped = True
+            raise OSError(errno.EIO, "Simulated parent dir EIO")
+        orig_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", _fail_second_parent_fsync)
+    with pytest.raises(DomainError) as eio_exc:
+        _ = compile_workspace_rules(
+            b_eio,
+            ws_eio,
+            policy_path=p_eio,
+            fault_hooks=WalFaultHooks(after_destination_rename=_track_rename),
+        )
+    assert eio_exc.value.exit_code is ExitCode.IO_CONFIG
+    assert (ws_eio / ".agents/rules/py_rule_clean.md").read_bytes() == e1_bytes
+    assert not (ws_eio / STATE_DIR_NAME / JOURNAL_FILE_NAME).exists()

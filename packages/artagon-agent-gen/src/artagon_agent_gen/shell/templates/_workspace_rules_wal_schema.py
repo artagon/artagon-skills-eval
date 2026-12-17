@@ -24,10 +24,11 @@ from artagon_agent_gen.shell._fs_ops import READ_OPEN_FLAGS, map_os_error
 from artagon_agent_gen.shell.templates._workspace_rules_fs import WORKSPACE_RULE_FILE_MODE
 from artagon_agent_gen.shell.templates._workspace_rules_wal_io import (
     JOURNAL_FILE_NAME,
+    MAX_JOURNAL_BYTES,
+    WAL_JOURNAL_VERSION,
     WalEntryRecord,
 )
 
-MAX_JOURNAL_BYTES: Final[int] = 4 * 1024 * 1024
 _HEX64_RE: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{64}$")
 _TARGET_EXT_BY_DIR: Final[Mapping[str, str]] = MappingProxyType(
     {
@@ -36,15 +37,13 @@ _TARGET_EXT_BY_DIR: Final[Mapping[str, str]] = MappingProxyType(
         ".codex/rules": ".rules",
     }
 )
-_EXPECTED_ENTRY_KEYS: Final[frozenset[str]] = frozenset(
+_V1_ENTRY_KEYS: Final[frozenset[str]] = frozenset(
     {
         "rel_path",
         "target_dir",
         "leaf_name",
         "expected_post_sha256",
         "expected_mode",
-        "staged_dev",
-        "staged_ino",
         "absent",
         "preimage_bytes_b64",
         "preimage_sha256",
@@ -53,6 +52,7 @@ _EXPECTED_ENTRY_KEYS: Final[frozenset[str]] = frozenset(
         "preimage_ino",
     }
 )
+_V2_ENTRY_KEYS: Final[frozenset[str]] = _V1_ENTRY_KEYS | frozenset({"staged_dev", "staged_ino"})
 
 
 def journal_io_error(message: str) -> DomainError:
@@ -74,6 +74,15 @@ def _path_safety_error(message: str) -> DomainError:
 
 def _is_nonneg_int(value: object) -> bool:
     return type(value) is int and value >= 0
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for key, value in pairs:
+        if key in out:
+            raise journal_io_error(f"Duplicate JSON key in WAL journal: {key}")
+        out[key] = value
+    return out
 
 
 def _check_safe_leaf_name(leaf_name: object, expected_ext: str) -> str:
@@ -134,10 +143,7 @@ def _check_preimage_types(
 
 
 def _validate_preimage_fields(
-    item: Mapping[str, object],
-    *,
-    absent: bool,
-    rel_path: str,
+    item: Mapping[str, object], *, absent: bool, rel_path: str
 ) -> tuple[str | None, str | None, int | None, int | None, int | None]:
     fields = (
         item.get("preimage_bytes_b64"),
@@ -155,24 +161,37 @@ def _validate_preimage_fields(
     return pre_b64, pre_sha, mode_int, pre_dev, pre_ino
 
 
-def _decode_wal_record(raw_item: object) -> WalEntryRecord:
+def _extract_staged_identity(
+    item: Mapping[str, object], version: int, rel_path: str
+) -> tuple[int | None, int | None]:
+    if version == 1:
+        return None, None
+    s_dev, s_ino = item.get("staged_dev"), item.get("staged_ino")
+    if not _is_nonneg_int(s_dev) or not _is_nonneg_int(s_ino):
+        raise journal_io_error(f"Invalid staged identity in WAL v2 record {rel_path}")
+    return cast("int", s_dev), cast("int", s_ino)
+
+
+def _decode_wal_record(raw_item: object, version: int) -> WalEntryRecord:
     if not isinstance(raw_item, dict):
         raise journal_io_error("WAL journal entry must be a JSON object")
     item = cast("dict[str, object]", raw_item)
-    if frozenset(item) != _EXPECTED_ENTRY_KEYS:
-        raise journal_io_error("WAL journal entry keys do not match version 1 schema")
+    expected_keys = _V2_ENTRY_KEYS if version == WAL_JOURNAL_VERSION else _V1_ENTRY_KEYS
+    if frozenset(item) != expected_keys:
+        raise journal_io_error(f"WAL journal entry keys do not match version {version} schema")
     rel_path, target_dir, leaf_name = _validate_target_fields(item)
-    post_sha = item.get("expected_post_sha256")
-    expected_mode = item.get("expected_mode")
-    staged_dev = item.get("staged_dev")
-    staged_ino = item.get("staged_ino")
-    absent = item.get("absent")
+    post_sha, expected_mode, absent = (
+        item.get("expected_post_sha256"),
+        item.get("expected_mode"),
+        item.get("absent"),
+    )
     if not isinstance(post_sha, str) or _HEX64_RE.fullmatch(post_sha) is None:
         raise journal_io_error(f"Invalid expected_post_sha256 in WAL record {rel_path}")
     if type(expected_mode) is not int or expected_mode != WORKSPACE_RULE_FILE_MODE:
         raise _path_safety_error(f"Disallowed expected_mode in WAL record {rel_path}")
-    if not _is_nonneg_int(staged_dev) or not _is_nonneg_int(staged_ino) or type(absent) is not bool:
-        raise journal_io_error(f"Invalid staged identity or absent flag in WAL record {rel_path}")
+    if type(absent) is not bool:
+        raise journal_io_error(f"Invalid absent flag in WAL record {rel_path}")
+    staged_dev, staged_ino = _extract_staged_identity(item, version, rel_path)
     pre_b64, pre_sha, pre_mode, pre_dev, pre_ino = _validate_preimage_fields(
         item, absent=absent, rel_path=rel_path
     )
@@ -182,8 +201,8 @@ def _decode_wal_record(raw_item: object) -> WalEntryRecord:
         leaf_name=leaf_name,
         expected_post_sha256=post_sha,
         expected_mode=expected_mode,
-        staged_dev=cast("int", staged_dev),
-        staged_ino=cast("int", staged_ino),
+        staged_dev=staged_dev,
+        staged_ino=staged_ino,
         absent=absent,
         preimage_bytes_b64=pre_b64,
         preimage_sha256=pre_sha,
@@ -194,22 +213,28 @@ def _decode_wal_record(raw_item: object) -> WalEntryRecord:
 
 
 def parse_journal_entries(raw: bytes) -> tuple[WalEntryRecord, ...]:
-    """Parse and strictly validate every WAL journal record before any disk mutation."""
+    """Parse and strictly validate every WAL journal record (v2 or legacy v1) before mutation."""
     try:
-        parsed = cast("object", json.loads(raw.decode("utf-8")))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        parsed = cast(
+            "object",
+            json.loads(raw.decode("utf-8"), object_pairs_hook=_reject_duplicate_json_keys),
+        )
+    except (ValueError, RecursionError) as exc:
         raise journal_io_error("Corrupt workspace rules recovery journal") from exc
     if not isinstance(parsed, dict):
         raise journal_io_error("Workspace rules recovery journal root must be a JSON object")
     doc = cast("dict[str, object]", parsed)
-    if set(doc) != {"version", "entries"} or type(doc.get("version")) is not int:
-        raise journal_io_error("Unsupported workspace rules recovery journal schema")
+    version = doc.get("version")
     raw_entries = doc.get("entries")
-    if doc.get("version") != 1 or not isinstance(raw_entries, list):
+    if (
+        frozenset(doc) != frozenset({"version", "entries"})
+        or type(version) is not int
+        or version not in (1, WAL_JOURNAL_VERSION)
+        or not isinstance(raw_entries, list)
+    ):
         raise journal_io_error("Unsupported workspace rules recovery journal schema")
-    records = tuple(_decode_wal_record(item) for item in cast("list[object]", raw_entries))
-    seen = {rec.rel_path for rec in records}
-    if len(seen) != len(records):
+    records = tuple(_decode_wal_record(item, version) for item in cast("list[object]", raw_entries))
+    if len({rec.rel_path for rec in records}) != len(records):
         raise journal_io_error("WAL journal contains duplicate target paths")
     return records
 

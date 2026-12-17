@@ -34,6 +34,13 @@ from artagon_agent_gen.shims.paths import check_no_control_or_surrogate
 
 
 def _normalize_body_markdown(raw_body: str, rel_body_path: str) -> str:
+    if "\ufeff" in raw_body:
+        raise DomainError(
+            f"Rule body {rel_body_path} must not contain UTF-8 BOM (U+FEFF)",
+            exit_code=ExitCode.POLICY,
+            reason_code=ReasonCode.POLICY_VIOLATION,
+            details={"body_path": rel_body_path},
+        )
     try:
         check_no_control_or_surrogate(raw_body, allow_lf_tab=True)
     except ValueError as exc:
@@ -76,8 +83,11 @@ def render_claude_workspace_rule(rule: WorkspaceRule, normalized_body: str) -> s
         )
     match activation:
         case ClaudeAlways():
-            first_line = normalized_body.split("\n", 1)[0].strip()
-            if first_line == "---":
+            first_nonblank = next(
+                (line.strip() for line in normalized_body.splitlines() if line.strip()),
+                "",
+            )
+            if first_nonblank == "---":
                 raise DomainError(
                     f"Always-on Claude rule {rule.slug} body must not begin with YAML frontmatter",
                     exit_code=ExitCode.POLICY,

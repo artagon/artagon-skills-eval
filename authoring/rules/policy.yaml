@@ -37,29 +37,29 @@ allow_codex_allow_rules: false
 min_codex_forbidden_rules: 5
 min_codex_prompt_rules: 1
 required_codex_vectors:
-  - argv: ["rm", "-rf", "packages/"]
+  - argv: ["rm", "-rf"]
     min_decision: forbidden
-  - argv: ["rm", "-fr", ".agents/skills"]
+  - argv: ["rm", "-fr"]
     min_decision: forbidden
   - argv: ["git", "reset", "--hard"]
     min_decision: forbidden
-  - argv: ["git", "push", "--force", "origin", "main"]
+  - argv: ["git", "push", "--force"]
     min_decision: forbidden
-  - argv: ["git", "push", "-f", "origin", "main"]
+  - argv: ["git", "push", "-f"]
     min_decision: forbidden
-  - argv: ["git", "push", "--force-with-lease", "origin", "feature"]
+  - argv: ["git", "push", "--force-with-lease"]
     min_decision: forbidden
-  - argv: ["git", "commit", "-m", "checkpoint"]
+  - argv: ["git", "commit"]
     min_decision: prompt
-  - argv: ["git", "push", "origin", "main"]
+  - argv: ["git", "push"]
     min_decision: prompt
-  - argv: ["pip", "install", "ruff"]
+  - argv: ["pip", "install"]
     min_decision: forbidden
-  - argv: ["pip3", "install", "pydantic>=2.0"]
+  - argv: ["pip3", "install"]
     min_decision: forbidden
-  - argv: ["python", "-m", "pip", "install", "pytest"]
+  - argv: ["python", "-m", "pip", "install"]
     min_decision: forbidden
-  - argv: ["python3", "-m", "pip", "install", "-e", "."]
+  - argv: ["python3", "-m", "pip", "install"]
     min_decision: forbidden
 max_rule_bytes: 24000
 max_codex_policy_bytes: 200000

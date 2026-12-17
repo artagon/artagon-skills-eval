@@ -359,6 +359,9 @@ def test_r1_council_domain_hardening_frontmatter_autolinks_codex_vectors_and_alw
     for bad_body in (
         '---\npaths:\n  - "never/matches.zzz"\n---\n\n# Security\n',
         "\n\n---\npaths: ['foo']\n---\n# Security\n",
+        "   \n---\npaths: ['foo']\n---\n# Security\n",
+        "\t\n---\npaths: ['foo']\n---\n# Security\n",
+        "\ufeff---\npaths: ['foo']\n---\n# Security\n",
         "---\n# Malformed header\n",
     ):
         with pytest.raises(DomainError) as fm_exc:
@@ -373,6 +376,8 @@ def test_r1_council_domain_hardening_frontmatter_autolinks_codex_vectors_and_alw
         "Use path:/Users/alice/x now.",
         "Open FILE:///Users/alice/x now.",
         "Link [/Users/alice/x] or **/Users/alice/x**.",
+        "Emphasis __/home/example/x__ and _/Users/alice/x_ fail.",
+        "Double slash //Users/alice/x fails.",
         "Single slash file:/Users/alice/x fails.",
         "Autolink </home/bob/secret> fails.",
     ):
