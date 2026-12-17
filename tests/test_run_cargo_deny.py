@@ -156,3 +156,50 @@ def test_run_cargo_deny_fails_closed_on_unsupported_version_or_graph_error(tmp_p
     bad_graph = mod.run_cargo_deny(cfg, runner=failing_graph)
     assert bad_graph.ok is False
     assert len(bad_graph.results) == 4
+
+
+def test_online_cargo_deny_freshness_strict_cargo_home_and_text_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SOL-6 / QA-06: online mode fails closed without active CARGO_HOME DB and emits freshness in text & JSON."""
+    mod = _load_module()
+    manifest = tmp_path / "Cargo.toml"
+    policy = tmp_path / "deny.toml"
+    manifest.write_text("[workspace]\n", encoding="utf-8")
+    policy.write_text("[licenses]\n", encoding="utf-8")
+
+    # Seed an unrelated ~/.cargo cache AND point CARGO_HOME to an empty directory.
+    fake_home = tmp_path / "home"
+    unrelated_head = fake_home / ".cargo" / "advisory-dbs" / "rustsec" / ".git" / "FETCH_HEAD"
+    unrelated_head.parent.mkdir(parents=True)
+    unrelated_head.write_text("unrelated\n", encoding="utf-8")
+    empty_cargo_home = tmp_path / "empty-cargo-home"
+    empty_cargo_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("CARGO_HOME", str(empty_cargo_home))
+
+    def ok_runner(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        if argv[-1] == "--version":
+            return subprocess.CompletedProcess(
+                list(argv), 0, stdout="cargo-deny 0.19.6\n", stderr=""
+            )
+        return subprocess.CompletedProcess(list(argv), 0, stdout="ok\n", stderr="")
+
+    cfg = mod.CargoDenyRunConfig(manifest, policy, "online")
+    missing = mod.run_cargo_deny(cfg, runner=ok_runner)
+    assert missing.ok is False
+    assert missing.advisory_db_freshness_utc is None
+    assert "freshness unavailable" in str(missing.error)
+    assert "advisory_db_freshness_utc=unavailable" in mod._format_receipt(missing, as_json=False)
+
+    # Now populate FETCH_HEAD in the active CARGO_HOME -> succeeds and prints freshness in text & JSON.
+    active_head = empty_cargo_home / "advisory-dbs" / "rustsec" / ".git" / "FETCH_HEAD"
+    active_head.parent.mkdir(parents=True)
+    active_head.write_text("fresh\n", encoding="utf-8")
+    fresh = mod.run_cargo_deny(cfg, runner=ok_runner)
+    assert fresh.ok is True
+    assert fresh.advisory_db_freshness_utc is not None
+    text_out = mod._format_receipt(fresh, as_json=False)
+    assert f"advisory_db_freshness_utc={fresh.advisory_db_freshness_utc}" in text_out
+    json_out = mod._format_receipt(fresh, as_json=True)
+    assert fresh.advisory_db_freshness_utc in json_out

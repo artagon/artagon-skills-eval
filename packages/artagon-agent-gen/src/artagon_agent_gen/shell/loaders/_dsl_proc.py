@@ -45,10 +45,14 @@ def _kill_proc_fallback(proc: subprocess.Popen[bytes]) -> bool:
 
 
 def _terminate_process_group(proc: subprocess.Popen[bytes]) -> None:
-    if proc.poll() is None:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
+    # Signal the owned process group unconditionally BEFORE reaping `proc`.
+    # Because `start_new_session=True` sets `pgid == proc.pid`, the leader PID cannot
+    # be recycled until `proc.wait()` reaps it, so signaling `-pgid` kills surviving
+    # forked descendants even when the group leader has already exited into zombie state.
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        if proc.poll() is None:
             _ = _kill_proc_fallback(proc)
     _safe_close_pipe(proc.stdin)
     _safe_close_pipe(proc.stdout)

@@ -73,14 +73,18 @@ def _from_env(kind: HooksBinary, env: Mapping[str, str]) -> Path | None:
     return validate_trusted_binary(path)
 
 
-def resolve_hooks_binary(
+def try_resolve_hooks_binary(
     kind: HooksBinary,
     *,
     env: Mapping[str, str],
     dev_release_dir: Path | None,
     which: Callable[[str], str | None] = shutil.which,
-) -> Path:
-    """Resolve and trust-validate the Rust hooks binary for ``kind`` (fail closed)."""
+) -> Path | None:
+    """Resolve and trust-validate ``kind``; return ``None`` ONLY when absent everywhere.
+
+    Any present candidate (explicit env var, dev build, or ``PATH``) that fails trust
+    validation ALWAYS raises ``DomainError`` and is never downgraded to ``None``.
+    """
     explicit = _from_env(kind, env)
     if explicit is not None:
         return explicit
@@ -92,6 +96,21 @@ def resolve_hooks_binary(
     found = which(name)
     if found is not None:
         return validate_trusted_binary(Path(found))
+    return None
+
+
+def resolve_hooks_binary(
+    kind: HooksBinary,
+    *,
+    env: Mapping[str, str],
+    dev_release_dir: Path | None,
+    which: Callable[[str], str | None] = shutil.which,
+) -> Path:
+    """Resolve and trust-validate the Rust hooks binary for ``kind`` (fail closed)."""
+    resolved = try_resolve_hooks_binary(kind, env=env, dev_release_dir=dev_release_dir, which=which)
+    if resolved is not None:
+        return resolved
+    name = BINARY_NAMES[kind]
     raise _io_error(f"{name} binary not found (set {BINARY_ENV[kind]} or install agent-gen-hooks)")
 
 
@@ -142,5 +161,6 @@ __all__ = [
     "exec_allowed",
     "resolve_hooks_binary",
     "run_delegate",
+    "try_resolve_hooks_binary",
     "validate_trusted_binary",
 ]

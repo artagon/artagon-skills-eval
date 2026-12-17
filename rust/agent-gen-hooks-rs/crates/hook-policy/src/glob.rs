@@ -96,6 +96,84 @@ impl PathGlob {
             return false;
         }
     }
+    /// Match a hook payload `path` against this compiled `PathGlob`, normalizing `.`, `..`, and `//`,
+    /// matching relative patterns against `cwd`-relative paths, and allowing leading `**` patterns
+    /// (such as `**/.env*` or `**/*.pem`) to match absolute paths.
+    #[must_use]
+    pub fn is_hook_path_match(&self, path: &str, cwd: Option<&str>) -> bool {
+        if path.is_empty() {
+            return false;
+        }
+        let norm = normalize_posix_path(path);
+        if self.is_match(&norm) {
+            return true;
+        }
+        if !self.leading_slash && norm.starts_with('/') {
+            if let Some(raw_cwd) = cwd.filter(|c| !c.is_empty()) {
+                let norm_cwd = normalize_posix_path(raw_cwd);
+                if let Some(rel) = strip_posix_prefix(&norm, &norm_cwd)
+                    && !rel.is_empty()
+                    && self.is_match(rel)
+                {
+                    return true;
+                }
+            }
+            if self.segments.first().is_some_and(|s| s.as_ref() == "**") {
+                let stripped = norm.trim_start_matches('/');
+                if !stripped.is_empty() && self.is_match(stripped) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// Normalize POSIX path separators (`//`, `.`, and `..`) without touching the filesystem.
+#[must_use]
+pub fn normalize_posix_path(path: &str) -> String {
+    if path.is_empty() {
+        return String::new();
+    }
+    let is_abs = path.starts_with('/');
+    let mut stack: Vec<&str> = Vec::new();
+    for seg in path.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if let Some(&last) = stack.last()
+                    && last != ".."
+                {
+                    stack.pop();
+                } else if !is_abs {
+                    stack.push("..");
+                }
+            }
+            other => stack.push(other),
+        }
+    }
+    if is_abs {
+        if stack.is_empty() {
+            "/".to_owned()
+        } else {
+            format!("/{}", stack.join("/"))
+        }
+    } else if stack.is_empty() {
+        ".".to_owned()
+    } else {
+        stack.join("/")
+    }
+}
+
+fn strip_posix_prefix<'a>(norm_path: &'a str, norm_cwd: &str) -> Option<&'a str> {
+    if !norm_cwd.starts_with('/') {
+        return None;
+    }
+    if norm_cwd == "/" {
+        return norm_path.strip_prefix('/');
+    }
+    let tail = norm_path.strip_prefix(norm_cwd)?;
+    tail.strip_prefix('/')
 }
 
 /// Convenience one-shot helper matching `shims/glob.py::match_glob(path, pattern)`.
@@ -105,6 +183,15 @@ pub fn match_glob(path: &str, pattern: &str) -> bool {
         return false;
     }
     PathGlob::new(pattern).is_ok_and(|glob| glob.is_match(path))
+}
+
+/// Convenience one-shot helper matching `shims/glob.py::match_hook_path(path, pattern, cwd)`.
+#[must_use]
+pub fn match_hook_path(path: &str, pattern: &str, cwd: Option<&str>) -> bool {
+    if path.is_empty() || pattern.is_empty() {
+        return false;
+    }
+    PathGlob::new(pattern).is_ok_and(|glob| glob.is_hook_path_match(path, cwd))
 }
 
 #[derive(Copy, Clone, Debug)]

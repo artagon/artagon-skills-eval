@@ -77,23 +77,63 @@
           python = pkgs.python312;
           py = pkgs.python312Packages;
 
-          markdownItPy3Pkg = py.markdown-it-py.overridePythonAttrs (old: rec {
-            version = "3.0.0";
-            src = pkgs.fetchurl {
-              url = "https://files.pythonhosted.org/packages/source/m/markdown-it-py/markdown-it-py-${version}.tar.gz";
-              hash = "sha256-4/YKlPoGbcUux2Zh43yFHLIy2S+YhrFctWCqraLfj+s=";
+          skilloptPython = python.override {
+            packageOverrides = final: prev: {
+              # Reuse pure-C++ leaf packages that have zero runtime dependency on
+              # markdown-it-py/rich so overriding markdown-it-py doesn't recompile
+              # DuckDB/PyArrow from source while keeping the Python graph isolated.
+              duckdb = py.duckdb;
+              pyarrow = py.pyarrow;
+              numpy = py.numpy;
+              # tqdm has no markdown-it-py/rich dependency and its upstream multiprocessing test can hang on macOS.
+              tqdm = py.tqdm;
+              # Sphinx doc-only dependency of aiohttp/aiohappyeyeballs expects markdown-it-py 4.x tests.
+              myst-parser = prev.myst-parser.overridePythonAttrs (_: {
+                doCheck = false;
+              });
+              markdown-it-py = prev.markdown-it-py.overridePythonAttrs (_: rec {
+                version = "3.0.0";
+                src = pkgs.fetchurl {
+                  url = "https://files.pythonhosted.org/packages/source/m/markdown-it-py/markdown-it-py-${version}.tar.gz";
+                  hash = "sha256-4/YKlPoGbcUux2Zh43yFHLIy2S+YhrFctWCqraLfj+s=";
+                };
+                doCheck = false;
+                pythonImportsCheck = [ "markdown_it" ];
+              });
+              rich = prev.rich.overridePythonAttrs (_: {
+                doCheck = false;
+              });
+              typer = final.buildPythonPackage rec {
+                pname = "typer";
+                version = "0.29.2";
+                pyproject = true;
+                src = pkgs.fetchurl {
+                  url = "https://files.pythonhosted.org/packages/source/t/typer/typer-${version}.tar.gz";
+                  hash = "sha256-sZmNxfLD3tr6FRepUh+pRMxNwfrc6ghdgaOxDryusHU=";
+                };
+                build-system = [ final.pdm-backend ];
+                dependencies = [
+                  final.annotated-doc
+                  final.pydantic
+                  final.rich
+                  final.shellingham
+                ];
+                doCheck = false;
+                pythonImportsCheck = [ "typer" ];
+                meta = {
+                  description = "Typer, build great CLIs based on Python type hints";
+                  license = pkgs.lib.licenses.mit;
+                };
+              };
             };
-            doCheck = false;
-            pythonImportsCheck = [ "markdown_it" ];
-          });
+          };
+          spy = skilloptPython.pkgs;
 
-          richMd3Pkg = (py.rich.override {
-            markdown-it-py = markdownItPy3Pkg;
-          }).overridePythonAttrs (_: {
-            doCheck = false;
-          });
+          markdownItPy3Pkg = spy.markdown-it-py;
+          richMd3Pkg = spy.rich;
+          typerMd3Pkg = spy.typer;
 
-          mkTyperPkg = richPkg: py.buildPythonPackage rec {
+          typerPkg = py.buildPythonPackage rec {
             pname = "typer";
             version = "0.29.2";
             pyproject = true;
@@ -105,7 +145,7 @@
             dependencies = [
               py.annotated-doc
               py.pydantic
-              richPkg
+              py.rich
               py.shellingham
             ];
             doCheck = false;
@@ -115,9 +155,6 @@
               license = pkgs.lib.licenses.mit;
             };
           };
-
-          typerPkg = mkTyperPkg py.rich;
-          typerMd3Pkg = mkTyperPkg richMd3Pkg;
 
           # ADR-0006 Layer 2: explicit lib.fileset clean-source slices per derivation
           coreSrc = fs.toSource {
@@ -224,7 +261,7 @@
           #    SRI hashes byte-verified via `nix store prefetch-file --json`.
           # -----------------------------------------------------------------
 
-          expressionPkg = py.buildPythonPackage rec {
+          mkExpressionPkg = pySet: pySet.buildPythonPackage rec {
             pname = "expression";
             version = "6.0.1";
             pyproject = true;
@@ -232,10 +269,10 @@
               url = "https://files.pythonhosted.org/packages/source/e/expression/expression-${version}.tar.gz";
               hash = "sha256-iRZJP25jkqQT8TCWryCZ7EP45DMCLxmGJ4j2G3CLFDU=";
             };
-            build-system = [ py.hatchling ];
-            dependencies = [ py.typing-extensions ];
+            build-system = [ pySet.hatchling ];
+            dependencies = [ pySet.typing-extensions ];
             optional-dependencies = {
-              pydantic = [ py.pydantic ];
+              pydantic = [ pySet.pydantic ];
             };
             doCheck = false;
             pythonImportsCheck = [ "expression" "expression.collections" ];
@@ -245,7 +282,7 @@
             };
           };
 
-          skillsRefPkg = py.buildPythonPackage rec {
+          mkSkillsRefPkg = pySet: pySet.buildPythonPackage rec {
             pname = "skills-ref";
             version = "0.1.1";
             pyproject = true;
@@ -253,10 +290,10 @@
               url = "https://files.pythonhosted.org/packages/source/s/skills_ref/skills_ref-${version}.tar.gz";
               hash = "sha256-a0AMpuAEm+YtygFn/5Q7onRf1n77N/u6TQ7jQfzNJpU=";
             };
-            build-system = [ py.hatchling ];
+            build-system = [ pySet.hatchling ];
             dependencies = [
-              py.click
-              py.strictyaml
+              pySet.click
+              pySet.strictyaml
             ];
             doCheck = false;
             pythonImportsCheck = [ "skills_ref" "skills_ref.parser" "skills_ref.validator" ];
@@ -266,7 +303,12 @@
             };
           };
 
-          skilloptUpstreamPkg = py.buildPythonPackage rec {
+          expressionPkg = mkExpressionPkg py;
+          skillsRefPkg = mkSkillsRefPkg py;
+          skilloptExpressionPkg = mkExpressionPkg spy;
+          skilloptSkillsRefPkg = mkSkillsRefPkg spy;
+
+          skilloptUpstreamPkg = spy.buildPythonPackage rec {
             pname = "skillopt";
             version = "0.2.0";
             pyproject = true;
@@ -274,8 +316,8 @@
               url = "https://files.pythonhosted.org/packages/source/s/skillopt/skillopt-${version}.tar.gz";
               hash = "sha256-2fBHM21NE5NvJliWd0Btt330OJf6I915c/ga/3kHxOQ=";
             };
-            build-system = [ py.setuptools py.wheel ];
-            dependencies = with py; [
+            build-system = [ spy.setuptools spy.wheel ];
+            dependencies = with spy; [
               openai
               pyyaml
               numpy
@@ -295,7 +337,7 @@
           # -----------------------------------------------------------------
           # 2. Core Locked Dependency Sets (nixos-26.05 + thin derivations)
           # -----------------------------------------------------------------
-          baseCoreDeps = (with py; [
+          mkBaseCoreDeps = pySet: exprPkg: (with pySet; [
             click
             detect-secrets
             duckdb
@@ -317,19 +359,23 @@
             tomlkit
             typing-extensions
           ]) ++ [
-            expressionPkg
+            exprPkg
           ];
 
-          coreRuntimeDeps = baseCoreDeps ++ [ typerPkg ];
-          skilloptCoreRuntimeDeps = baseCoreDeps ++ [ typerMd3Pkg ];
+          coreRuntimeDeps = (mkBaseCoreDeps py expressionPkg) ++ [ typerPkg ];
+          skilloptCoreRuntimeDeps = (mkBaseCoreDeps spy skilloptExpressionPkg) ++ [ spy.typer ];
 
           skillsRuntimeDeps = [
             py.strictyaml
             skillsRefPkg
           ];
+          skilloptSkillsRuntimeDeps = [
+            spy.strictyaml
+            skilloptSkillsRefPkg
+          ];
 
           allCoreRuntimeDeps = coreRuntimeDeps ++ skillsRuntimeDeps;
-          skilloptAllCoreRuntimeDeps = skilloptCoreRuntimeDeps ++ skillsRuntimeDeps;
+          skilloptAllCoreRuntimeDeps = skilloptCoreRuntimeDeps ++ skilloptSkillsRuntimeDeps;
 
           agentGenRuntimeDeps = (with py; [
             jinja2
@@ -350,12 +396,12 @@
           # -----------------------------------------------------------------
           # 3. Workspace Member Builds (artagon-eval-core -> skills -> umbrella)
           # -----------------------------------------------------------------
-          mkEvalCorePkg = deps: py.buildPythonPackage {
+          mkEvalCorePkg = pySet: deps: pySet.buildPythonPackage {
             pname = "artagon-eval-core";
             version = "0.2.0";
             pyproject = true;
             src = coreSrc;
-            build-system = [ py.hatchling ];
+            build-system = [ pySet.hatchling ];
             pythonRelaxDeps = true;
             dependencies = deps;
             doCheck = false;
@@ -372,14 +418,14 @@
             ];
           };
 
-          mkEvalSkillsPkg = corePkg: py.buildPythonPackage {
+          mkEvalSkillsPkg = pySet: sDeps: corePkg: pySet.buildPythonPackage {
             pname = "artagon-eval-skills";
             version = "0.2.0";
             pyproject = true;
             src = skillsSrc;
-            build-system = [ py.hatchling ];
+            build-system = [ pySet.hatchling ];
             pythonRelaxDeps = true;
-            dependencies = [ corePkg ] ++ skillsRuntimeDeps;
+            dependencies = [ corePkg ] ++ sDeps;
             doCheck = false;
             pythonImportsCheck = [
               "artagon_eval_skills"
@@ -389,12 +435,12 @@
             ];
           };
 
-          mkUmbrellaPkg = corePkg: sPkg: py.toPythonModule (py.buildPythonApplication {
+          mkUmbrellaPkg = pySet: corePkg: sPkg: pySet.toPythonModule (pySet.buildPythonApplication {
             pname = "artagon-skills-eval";
             version = "0.2.0";
             pyproject = true;
             src = umbrellaSrc;
-            build-system = [ py.hatchling ];
+            build-system = [ pySet.hatchling ];
             pythonRelaxDeps = true;
             dependencies = [
               corePkg
@@ -408,24 +454,24 @@
             ];
           });
 
-          evalCorePkg = mkEvalCorePkg coreRuntimeDeps;
-          evalSkillsPkg = mkEvalSkillsPkg evalCorePkg;
-          umbrellaPkg = mkUmbrellaPkg evalCorePkg evalSkillsPkg;
+          evalCorePkg = mkEvalCorePkg py coreRuntimeDeps;
+          evalSkillsPkg = mkEvalSkillsPkg py skillsRuntimeDeps evalCorePkg;
+          umbrellaPkg = mkUmbrellaPkg py evalCorePkg evalSkillsPkg;
 
-          skilloptEvalCorePkg = mkEvalCorePkg skilloptCoreRuntimeDeps;
-          skilloptEvalSkillsPkg = mkEvalSkillsPkg skilloptEvalCorePkg;
-          skilloptUmbrellaPkg = mkUmbrellaPkg skilloptEvalCorePkg skilloptEvalSkillsPkg;
+          skilloptEvalCorePkg = mkEvalCorePkg spy skilloptCoreRuntimeDeps;
+          skilloptEvalSkillsPkg = mkEvalSkillsPkg spy skilloptSkillsRuntimeDeps skilloptEvalCorePkg;
+          skilloptUmbrellaPkg = mkUmbrellaPkg spy skilloptEvalCorePkg skilloptEvalSkillsPkg;
 
-          evalSkilloptPkg = py.buildPythonPackage {
+          evalSkilloptPkg = spy.buildPythonPackage {
             pname = "artagon-eval-skillopt";
             version = "0.2.0";
             pyproject = true;
             src = skilloptAdapterSrc;
-            build-system = [ py.hatchling ];
+            build-system = [ spy.hatchling ];
             pythonRelaxDeps = true;
             dependencies = [
               skilloptEvalCorePkg
-              markdownItPy3Pkg
+              spy.markdown-it-py
               skilloptUpstreamPkg
             ];
             doCheck = false;
@@ -510,13 +556,13 @@
             ps.types-pyyaml
           ]);
 
-          skilloptPythonEnv = python.withPackages (ps: skilloptAllCoreRuntimeDeps ++ [
+          skilloptPythonEnv = skilloptPython.withPackages (ps: skilloptAllCoreRuntimeDeps ++ [
             skilloptEvalCorePkg
             skilloptEvalSkillsPkg
             skilloptUmbrellaPkg
             evalSkilloptPkg
             skilloptUpstreamPkg
-            markdownItPy3Pkg
+            ps.markdown-it-py
             ps.setuptools
             ps.wheel
             ps.hypothesis
@@ -768,18 +814,51 @@
 
               env -u PYTHONPATH ${agentGenTestEnv}/bin/python -m pytest -v -p no:cacheprovider --import-mode=importlib \
                 -m "not typing and not rust_e2e" --fail-on-skip \
-                packages/artagon-agent-gen/tests | tee "$TMPDIR/agent-gen-pytest.log"
+                --junitxml="$TMPDIR/agent-gen-junit.xml" \
+                packages/artagon-agent-gen/tests
 
-              env -u PYTHONPATH ${agentGenTestEnv}/bin/python - "$TMPDIR/agent-gen-pytest.log" <<'PY'
-              import pathlib, sys
-              log = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-              required = (
-                  "packages/artagon-agent-gen/tests/test_spdx_license_policy.py::test_spdx_boolean_evaluator_precedence_and_denylist[simple-mit] PASSED",
-                  "packages/artagon-agent-gen/tests/test_spdx_license_policy.py::test_resolve_distribution_license_accepts_step1_step2_and_step3_permissive PASSED",
-                  "packages/artagon-agent-gen/tests/test_spdx_license_policy.py::test_core_dev_manual_overrides_are_forbidden PASSED",
-              )
-              for node in required:
-                  assert node in log, f"Expected SPDX policy node did not execute: {node}"
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python - "$TMPDIR/agent-gen-junit.xml" <<'PY'
+              import sys, xml.etree.ElementTree as ET
+              root = ET.parse(sys.argv[1]).getroot()
+              passed = {
+                  tc.attrib["name"]
+                  for tc in root.iter("testcase")
+                  if tc.attrib.get("classname", "").endswith("test_spdx_license_policy")
+                  and list(tc) == []
+              }
+              expected = {
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[simple-mit]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[permissive-or]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[permissive-and]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[dual-or-with-mit]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[nested-and-or-admitted]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[nested-or-and-copyleft]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[nested-and-copyleft-or]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[gpl-3]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[agpl-3]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[lgpl-3]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[mpl-2-denied-in-strict-set]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[sspl]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[with-exception-default-denied]",
+                  "test_spdx_boolean_evaluator_precedence_and_denylist[licenseref-denied]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[gpl-expr]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[agpl-expr]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[elv2-invalid-spdx]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unknown-spdx-id]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[malformed-dollar]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[missing-all-metadata]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unknown-legacy-no-classifier]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[multiline-prose-no-classifier]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[legacy-mit-masked-gpl-classifier]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[mixed-mit-and-agpl-classifiers]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unmapped-epl-classifier]",
+                  "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[mpl-2-rejected-under-strict-allowlist]",
+                  "test_resolve_distribution_license_accepts_step1_step2_and_step3_permissive",
+                  "test_core_dev_manual_overrides_are_forbidden",
+              }
+              missing = sorted(expected - passed)
+              assert not missing, f"Missing/failed expected SPDX policy nodes: {missing}"
+              assert len(passed) == len(expected), (len(passed), len(expected))
               PY
 
               # 4. Offline Rust binaries built & tested (doCheck = true)

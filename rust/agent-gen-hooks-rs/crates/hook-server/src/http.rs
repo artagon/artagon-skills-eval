@@ -508,6 +508,7 @@ pub(crate) async fn serve(
     let listener = socket
         .listen(MAX_ACTIVE_CONNS as u32)
         .map_err(|_| server_error("Cannot listen for loopback hooks"))?;
+    eprintln!("agent-gen-hooks listening on {address}");
     let app = Arc::new(Application {
         engine,
         host: address.to_string(),

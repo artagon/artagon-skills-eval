@@ -3,7 +3,9 @@
 
 use std::fs::{self, DirBuilder};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+#[cfg(feature = "otlp")]
+use std::net::TcpListener;
+use std::net::{SocketAddr, TcpStream};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -100,20 +102,18 @@ impl Layout {
     }
 
     fn tcp(&self, tls: bool) -> (Server, SocketAddr) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        drop(listener);
         let mut command = self.serve(if tls { "https" } else { "http" });
         command
             .arg("--bind")
-            .arg(address.to_string())
+            .arg("127.0.0.1:0")
             .arg("--tls-dir")
             .arg(self.root.join("tls"))
             .env("AGENT_GEN_HOOK_TOKEN", TOKEN);
         if !tls {
             command.arg("--allow-loopback-http");
         }
-        let server = Server::spawn(&mut command);
+        let mut server = Server::spawn(&mut command);
+        let address = server.read_bound_addr();
         ready(|| TcpStream::connect(address).is_ok());
         (server, address)
     }
@@ -148,6 +148,28 @@ impl Server {
                 .spawn()
                 .unwrap(),
         )
+    }
+
+    fn read_bound_addr(&mut self) -> SocketAddr {
+        let stderr = self.0.stderr.as_mut().unwrap();
+        let mut line = Vec::new();
+        let mut buf = [0u8; 1];
+        loop {
+            let n = stderr.read(&mut buf).unwrap();
+            assert!(
+                n > 0,
+                "hook server exited before emitting listening address"
+            );
+            if buf[0] == b'\n' {
+                let text = String::from_utf8(std::mem::take(&mut line)).unwrap();
+                assert!(!text.contains("SENTINEL_9f3c"));
+                if let Some(addr_str) = text.trim().strip_prefix("agent-gen-hooks listening on ") {
+                    return addr_str.parse::<SocketAddr>().unwrap();
+                }
+            } else {
+                line.push(buf[0]);
+            }
+        }
     }
 
     fn stop(mut self) {

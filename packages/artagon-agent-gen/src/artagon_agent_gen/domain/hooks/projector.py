@@ -156,6 +156,7 @@ def project_hooks(
     warnings: list[str] = []
     if rules and fail_policy == "unverified_fail_open_risk":
         warnings.append("Target harness hook fail-closed semantics are unverified (fail-open risk)")
+    warned_http_on_failure = False
     for index, source_rule in enumerate(rules):
         wire_event = require_hook_event_wire_name(source_rule.event, target)
         rule, route = _route_if_policy(
@@ -166,6 +167,12 @@ def project_hooks(
             bundle_name=bundle_name,
             routing=routing,
         )
+        if route is not None and route.on_failure_block and not warned_http_on_failure:
+            warnings.append(
+                "HTTP fail-closed hooks emit onFailure='block', which requires Claude Code >= "
+                "2.1.295; use --fast-server for older clients"
+            )
+            warned_http_on_failure = True
         check_project_scope_secrets(rule.handler, scope)
         check_user_config_shell_ban(rule.handler, profile.hooks)
         check_handler_and_caps(rule, wire_event, profile.hooks)

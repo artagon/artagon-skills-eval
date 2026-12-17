@@ -46,7 +46,7 @@ Used verbatim across Change 1 (`agent-gen-cli`), promoted `openspec/specs/agent-
 | 14 | `Extended MCP and agent harness emitters` | `MODIFIED` |
 | 15 | `\`31/31\` verbatim schema provenance, emitted-artifact coverage, and \`plugins/artagon-qmd\` cutover` | `MODIFIED` |
 | 16 | `Canonical in-repo Python Tier-2+3 reference after harness-eval extraction` | unchanged |
-| 17 | `Hybrid AST Markdown, link, security, and schema linter (\`agent-gen lint\`)` | unchanged (v3 adds distinct Rust linter header) |
+| 17 | `Hybrid AST Markdown, link, security, and schema linter (\`agent-gen lint\`)` | `MODIFIED` (retains base scenario in `rust-agent-gen-v3`) |
 | 18 | `Hybrid \`hook-policy/v1\` IR emission and hardened Rust runtime delegation` | unchanged |
 
 ## Alternatives Rejected

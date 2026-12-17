@@ -514,7 +514,7 @@ jobs:
           # Pre-co-install installed-closure license guard
           uv pip install --python "$RUNNER_TEMP/ag-isolated/bin/python" pytest packaging hypothesis
           "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest tests/packaging/test_license_guard.py --fail-on-skip -q
-          # Extracted sdist verification outside checkout
+          # Extracted sdist verification outside checkout (exact 28 SPDX nodes + deliberate-skip proof)
           sdist_dir="$(mktemp -d "$RUNNER_TEMP/ag-sdist.XXXXXX")"
           tar -xzf "$RUNNER_TEMP"/ag-dist/artagon_agent_gen-*.tar.gz -C "$sdist_dir"
           pkg_dir="$(find "$sdist_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
@@ -523,17 +523,62 @@ jobs:
             "$RUNNER_TEMP/ag-isolated/bin/python" -I scripts/agent-gen.py --version
             "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest --import-mode=importlib \
               -p tests._support.standalone_pytest_plugin \
-              -m "not typing and not rust_e2e" --fail-on-skip -v tests | tee "$RUNNER_TEMP/sdist.log"
-            grep -q "tests/test_spdx_license_policy.py::" "$RUNNER_TEMP/sdist.log"
+              -m "not typing and not rust_e2e" --fail-on-skip \
+              --junitxml="$RUNNER_TEMP/sdist-junit.xml" -v tests
+            "$RUNNER_TEMP/ag-isolated/bin/python" - "$RUNNER_TEMP/sdist-junit.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          passed = {
+              tc.attrib["name"]
+              for tc in root.iter("testcase")
+              if tc.attrib.get("classname", "").endswith("test_spdx_license_policy")
+              and list(tc) == []
+          }
+          expected = {
+              "test_spdx_boolean_evaluator_precedence_and_denylist[simple-mit]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[permissive-or]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[permissive-and]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[dual-or-with-mit]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[nested-and-or-admitted]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[nested-or-and-copyleft]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[nested-and-copyleft-or]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[gpl-3]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[agpl-3]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[lgpl-3]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[mpl-2-denied-in-strict-set]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[sspl]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[with-exception-default-denied]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[licenseref-denied]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[gpl-expr]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[agpl-expr]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[elv2-invalid-spdx]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unknown-spdx-id]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[malformed-dollar]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[missing-all-metadata]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unknown-legacy-no-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[multiline-prose-no-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[legacy-mit-masked-gpl-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[mixed-mit-and-agpl-classifiers]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unmapped-epl-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[mpl-2-rejected-under-strict-allowlist]",
+              "test_resolve_distribution_license_accepts_step1_step2_and_step3_permissive",
+              "test_core_dev_manual_overrides_are_forbidden",
+          }
+          missing = sorted(expected - passed)
+          assert not missing, f"Missing/failed expected SPDX policy nodes: {missing}"
+          assert len(passed) == len(expected), (len(passed), len(expected))
+          PY
           )
-          # Pure >= 85% branch coverage on fresh JSON report
+          # Pure >= 85% branch coverage on fresh JSON report (explicitly package-scoped)
           cov_json="$RUNNER_TEMP/agent-gen-cov.json"
           uv run --frozen pytest packages/artagon-agent-gen/tests \
             -m "not typing and not rust_e2e" \
             --cov=artagon_agent_gen --cov-branch --cov-fail-under=0 \
             --cov-report="json:${cov_json}" --fail-on-skip -q
           uv run --frozen python scripts/check_branch_coverage.py \
-            --coverage-json "$cov_json" --min-branch-pct 85 --max-age-seconds 600
+            --coverage-json "$cov_json" \
+            --path-prefix packages/artagon-agent-gen/src/ \
+            --min-branch-pct 85 --max-age-seconds 600
           # Co-install alongside eval core and clean uninstall
           uv build --package artagon-eval-core --wheel --out-dir "$RUNNER_TEMP/eval-dist"
           uv pip install --python "$RUNNER_TEMP/ag-isolated/bin/python" --no-deps \
@@ -633,8 +678,12 @@ jobs:
             --policy rust/agent-gen-hooks-rs/deny.toml \
             --mode online
           cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --locked
-          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-ipc --features client-http --test https
-          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-server --features otlp --test transports
+          https_out="$(cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-ipc --features client-http --test https)"
+          printf '%s\n' "$https_out"
+          printf '%s\n' "$https_out" | uv run --frozen python -c 'import sys; text = sys.stdin.read(); assert "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok" in text, text'
+          otlp_out="$(cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-server --features otlp --test transports)"
+          printf '%s\n' "$otlp_out"
+          printf '%s\n' "$otlp_out" | uv run --frozen python -c 'import sys; text = sys.stdin.read(); assert "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok" in text, text'
           cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace
           AGENT_GEN_HOOKS_NO_BUILD=1 uv run --frozen pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
       - name: Linux positive 0777 symlink-in-protected-dir probe (SOL-9)
@@ -643,7 +692,7 @@ jobs:
         run: |
           set -euo pipefail
           uv run --frozen python - <<'PY'
-          import os, tempfile
+          import os, stat, tempfile
           from pathlib import Path
           from artagon_agent_gen.shell.hooks._binary_trust import validate_trusted_binary
           with tempfile.TemporaryDirectory(prefix="sol9-") as td:
@@ -654,7 +703,8 @@ jobs:
               os.chmod(real_bin, 0o755)
               link = root / "agent-gen-hooks-link"
               link.symlink_to(real_bin)
-              resolved = validate_trusted_binary(link, expected_basename="agent-gen-hooks")
+              assert stat.S_IMODE(os.lstat(link).st_mode) == 0o777
+              resolved = validate_trusted_binary(link)
               assert resolved == real_bin.resolve()
           PY
 
@@ -690,11 +740,16 @@ jobs:
         with:
           determinate: false
           diagnostic-endpoint: ""
+          extra-conf: |
+            sandbox = true
 
-      - name: Parse flake.nix, check metadata, and build Nix outputs
+      - name: Verify strict Nix sandboxing, parse flake.nix, and build Nix outputs
         shell: bash
         run: |
           set -euo pipefail
+          sandbox_val="$(nix config show sandbox | tr -d '[:space:]')"
+          echo "nix sandbox=${sandbox_val} system=${{ matrix.system }}"
+          test "${sandbox_val}" = "true"
           nix-instantiate --parse flake.nix >/dev/null
           nix flake metadata --no-write-lock-file --no-update-lock-file
           nix build ".#checks.${{ matrix.system }}.offline" --no-link --no-write-lock-file

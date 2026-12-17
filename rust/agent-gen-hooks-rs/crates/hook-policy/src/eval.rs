@@ -258,16 +258,17 @@ impl CompiledPolicyRule {
     }
 
     fn matches_any_content_predicate(&self, input: &HookEvalInput<'_>) -> bool {
-        if let (Some(cmd_set), Some(cmd)) = (&self.command_set, input.command)
-            && cmd_set.is_match(cmd)
+        if let Some(cmd_set) = &self.command_set
+            && input.any_command(|cmd| cmd_set.is_match(cmd))
         {
             return true;
         }
         if !self.path_globs.is_empty()
-            && input
-                .paths
-                .iter()
-                .any(|p| self.path_globs.iter().any(|g| g.is_match(p)))
+            && input.paths.iter().any(|p| {
+                self.path_globs
+                    .iter()
+                    .any(|g| g.is_hook_path_match(p, input.cwd))
+            })
         {
             return true;
         }
@@ -318,7 +319,9 @@ fn compile_optional_regex_set(
 pub struct HookEvalInput<'a> {
     pub tool_name: Option<&'a str>,
     pub command: Option<&'a str>,
+    pub extra_commands: &'a [&'a str],
     pub paths: &'a [&'a str],
+    pub cwd: Option<&'a str>,
     pub prompt: Option<&'a str>,
     pub extra_texts: &'a [&'a str],
 }
@@ -329,7 +332,9 @@ impl<'a> HookEvalInput<'a> {
         Self {
             tool_name: None,
             command: None,
+            extra_commands: &[],
             paths: &[],
+            cwd: None,
             prompt: None,
             extra_texts: &[],
         }
@@ -348,8 +353,20 @@ impl<'a> HookEvalInput<'a> {
     }
 
     #[must_use]
+    pub const fn with_extra_commands(mut self, extra_commands: &'a [&'a str]) -> Self {
+        self.extra_commands = extra_commands;
+        self
+    }
+
+    #[must_use]
     pub const fn with_paths(mut self, paths: &'a [&'a str]) -> Self {
         self.paths = paths;
+        self
+    }
+
+    #[must_use]
+    pub const fn with_cwd(mut self, cwd: &'a str) -> Self {
+        self.cwd = Some(cwd);
         self
     }
 
@@ -365,10 +382,22 @@ impl<'a> HookEvalInput<'a> {
         self
     }
 
+    fn any_command(&self, mut pred: impl FnMut(&str) -> bool) -> bool {
+        if let Some(cmd) = self.command
+            && pred(cmd)
+        {
+            return true;
+        }
+        self.extra_commands.iter().any(|cmd| pred(cmd))
+    }
+
     fn any_text_field(&self, mut pred: impl FnMut(&str) -> bool) -> bool {
         if let Some(cmd) = self.command
             && pred(cmd)
         {
+            return true;
+        }
+        if self.extra_commands.iter().any(|cmd| pred(cmd)) {
             return true;
         }
         if let Some(prompt) = self.prompt
@@ -570,7 +599,9 @@ pub struct ParsedHookPayload {
     hook_event_name: Option<Box<str>>,
     tool_name: Option<Box<str>>,
     command: Option<Box<str>>,
+    extra_commands: Vec<Box<str>>,
     paths: Vec<Box<str>>,
+    cwd: Option<Box<str>>,
     prompt: Option<Box<str>>,
     extra_texts: Vec<Box<str>>,
 }
@@ -591,6 +622,12 @@ struct RawWirePayload {
     tool_args: Option<serde_json::Value>,
     #[serde(default, rename = "toolCall")]
     tool_call: Option<serde_json::Value>,
+    #[serde(default)]
+    cwd: Option<Box<str>>,
+    #[serde(default)]
+    working_directory: Option<Box<str>>,
+    #[serde(default, rename = "workingDirectory")]
+    working_directory_camel: Option<Box<str>>,
     #[serde(default)]
     prompt: Option<Box<str>>,
     #[serde(default)]
@@ -627,7 +664,7 @@ impl ParsedHookPayload {
             .with_detail("column", err.column())
         })?;
 
-        let mut command: Option<Box<str>> = None;
+        let mut commands: Vec<Box<str>> = Vec::new();
         let mut paths: Vec<Box<str>> = Vec::new();
         let mut extra_texts: Vec<Box<str>> = Vec::new();
 
@@ -638,14 +675,24 @@ impl ParsedHookPayload {
 
         match harness {
             Some(HookTargetId::Antigravity) => {
-                apply_parsed_args(antigravity_args, &mut command, &mut paths, &mut extra_texts);
-                apply_tool_input_value(snake_input, &mut command, &mut paths, &mut extra_texts);
-                apply_parsed_args(copilot_args, &mut command, &mut paths, &mut extra_texts);
+                apply_parsed_args(
+                    antigravity_args,
+                    &mut commands,
+                    &mut paths,
+                    &mut extra_texts,
+                )?;
+                apply_tool_input_value(snake_input, &mut commands, &mut paths, &mut extra_texts)?;
+                apply_parsed_args(copilot_args, &mut commands, &mut paths, &mut extra_texts)?;
             }
             Some(HookTargetId::Copilot) => {
-                apply_parsed_args(copilot_args, &mut command, &mut paths, &mut extra_texts);
-                apply_tool_input_value(snake_input, &mut command, &mut paths, &mut extra_texts);
-                apply_parsed_args(antigravity_args, &mut command, &mut paths, &mut extra_texts);
+                apply_parsed_args(copilot_args, &mut commands, &mut paths, &mut extra_texts)?;
+                apply_tool_input_value(snake_input, &mut commands, &mut paths, &mut extra_texts)?;
+                apply_parsed_args(
+                    antigravity_args,
+                    &mut commands,
+                    &mut paths,
+                    &mut extra_texts,
+                )?;
             }
             Some(
                 HookTargetId::Claude
@@ -654,11 +701,21 @@ impl ParsedHookPayload {
                 | HookTargetId::Grok,
             )
             | None => {
-                apply_tool_input_value(snake_input, &mut command, &mut paths, &mut extra_texts);
-                apply_parsed_args(copilot_args, &mut command, &mut paths, &mut extra_texts);
-                apply_parsed_args(antigravity_args, &mut command, &mut paths, &mut extra_texts);
+                apply_tool_input_value(snake_input, &mut commands, &mut paths, &mut extra_texts)?;
+                apply_parsed_args(copilot_args, &mut commands, &mut paths, &mut extra_texts)?;
+                apply_parsed_args(
+                    antigravity_args,
+                    &mut commands,
+                    &mut paths,
+                    &mut extra_texts,
+                )?;
             }
         }
+
+        let mut cmd_iter = commands.into_iter();
+        let command = cmd_iter.next();
+        let extra_commands: Vec<Box<str>> = cmd_iter.collect();
+        let cwd = first_non_empty([raw.cwd, raw.working_directory, raw.working_directory_camel]);
 
         let tool_name = match harness {
             Some(HookTargetId::Antigravity) => {
@@ -694,7 +751,9 @@ impl ParsedHookPayload {
             hook_event_name,
             tool_name,
             command,
+            extra_commands,
             paths,
+            cwd,
             prompt,
             extra_texts,
         })
@@ -716,8 +775,18 @@ impl ParsedHookPayload {
     }
 
     #[must_use]
+    pub fn extra_commands(&self) -> &[Box<str>] {
+        &self.extra_commands
+    }
+
+    #[must_use]
     pub fn paths(&self) -> &[Box<str>] {
         &self.paths
+    }
+
+    #[must_use]
+    pub fn cwd(&self) -> Option<&str> {
+        self.cwd.as_deref()
     }
 
     #[must_use]
@@ -727,12 +796,15 @@ impl ParsedHookPayload {
 
     /// Borrow all extracted fields into a `HookEvalInput` and execute `f`.
     pub fn with_eval_input<R>(&self, f: impl FnOnce(HookEvalInput<'_>) -> R) -> R {
+        let extra_cmd_refs: Vec<&str> = self.extra_commands.iter().map(AsRef::as_ref).collect();
         let path_refs: Vec<&str> = self.paths.iter().map(AsRef::as_ref).collect();
         let text_refs: Vec<&str> = self.extra_texts.iter().map(AsRef::as_ref).collect();
         let input = HookEvalInput {
             tool_name: self.tool_name.as_deref(),
             command: self.command.as_deref(),
+            extra_commands: &extra_cmd_refs,
             paths: &path_refs,
+            cwd: self.cwd.as_deref(),
             prompt: self.prompt.as_deref(),
             extra_texts: &text_refs,
         };
@@ -802,8 +874,11 @@ fn extract_antigravity_tool_call(
                 }
             };
             let args = parse_tool_args_container(map.remove("args"), "toolCall.args")?;
-            for remaining in map.values() {
-                collect_nested_strings(remaining, extra_texts, 0);
+            for (k, remaining) in map {
+                if !k.is_empty() {
+                    extra_texts.push(k.into_boxed_str());
+                }
+                collect_nested_strings(&remaining, extra_texts, 1)?;
             }
             Ok((name, args))
         }
@@ -814,61 +889,96 @@ fn extract_antigravity_tool_call(
     }
 }
 
+fn depth_exceeded_error() -> DomainError {
+    DomainError::validation(
+        ReasonCode::ValidationFailed,
+        "Hook wire JSON payload exceeds maximum nesting depth",
+    )
+}
+
 fn apply_parsed_args(
     args: ParsedArgsContainer,
-    command: &mut Option<Box<str>>,
+    commands: &mut Vec<Box<str>>,
     paths: &mut Vec<Box<str>>,
     extra_texts: &mut Vec<Box<str>>,
-) {
+) -> Result<(), DomainError> {
     match args {
-        ParsedArgsContainer::None => {}
+        ParsedArgsContainer::None => Ok(()),
         ParsedArgsContainer::Object(map) => {
-            extract_tool_args_map(map, command, paths, extra_texts, 0);
+            extract_tool_args_map(map, commands, paths, extra_texts, 0)
         }
-        ParsedArgsContainer::Other(other) => {
-            collect_nested_strings(&other, extra_texts, 0);
-        }
+        ParsedArgsContainer::Other(other) => collect_nested_strings(&other, extra_texts, 0),
     }
 }
 
 fn apply_tool_input_value(
     value: Option<serde_json::Value>,
-    command: &mut Option<Box<str>>,
+    commands: &mut Vec<Box<str>>,
     paths: &mut Vec<Box<str>>,
     extra_texts: &mut Vec<Box<str>>,
-) {
+) -> Result<(), DomainError> {
     match value {
-        None | Some(serde_json::Value::Null) => {}
+        None | Some(serde_json::Value::Null) => Ok(()),
         Some(serde_json::Value::Object(map)) => {
-            extract_tool_args_map(map, command, paths, extra_texts, 0);
+            extract_tool_args_map(map, commands, paths, extra_texts, 0)
         }
         Some(other) => collect_nested_strings(&other, extra_texts, 0),
     }
 }
 
+fn extract_command_array(
+    items: Vec<serde_json::Value>,
+    commands: &mut Vec<Box<str>>,
+    extra_texts: &mut Vec<Box<str>>,
+    depth: usize,
+) -> Result<(), DomainError> {
+    if depth > MAX_NESTED_STRING_DEPTH {
+        return Err(depth_exceeded_error());
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for item in items {
+        match item {
+            serde_json::Value::String(s) if !s.is_empty() => {
+                parts.push(s.clone());
+                commands.push(s.into_boxed_str());
+            }
+            other => collect_nested_strings(&other, extra_texts, depth + 1)?,
+        }
+    }
+    if parts.len() > 1 {
+        commands.push(parts.join(" ").into_boxed_str());
+    }
+    Ok(())
+}
+
 fn extract_tool_args_map(
     map: serde_json::Map<String, serde_json::Value>,
-    command: &mut Option<Box<str>>,
+    commands: &mut Vec<Box<str>>,
     paths: &mut Vec<Box<str>>,
     extra_texts: &mut Vec<Box<str>>,
     depth: usize,
-) {
+) -> Result<(), DomainError> {
     if depth > MAX_NESTED_STRING_DEPTH {
-        return;
+        return Err(depth_exceeded_error());
     }
     for (key, val) in map {
+        if !key.is_empty() {
+            extra_texts.push(key.as_str().into());
+        }
         match (key.as_str(), val) {
             (
                 "command" | "cmd" | "CommandLine" | "commandLine" | "command_line",
                 serde_json::Value::String(s),
             ) => {
                 if !s.is_empty() {
-                    if command.is_none() {
-                        *command = Some(s.into_boxed_str());
-                    } else {
-                        extra_texts.push(s.into_boxed_str());
-                    }
+                    commands.push(s.into_boxed_str());
                 }
+            }
+            (
+                "command" | "cmd" | "CommandLine" | "commandLine" | "command_line",
+                serde_json::Value::Array(items),
+            ) => {
+                extract_command_array(items, commands, extra_texts, depth + 1)?;
             }
             (
                 "file_path" | "path" | "target_file" | "filePath" | "TargetFile" | "AbsolutePath"
@@ -886,33 +996,42 @@ fn extract_tool_args_map(
                             paths.push(s.into_boxed_str());
                         }
                         serde_json::Value::Object(obj) => {
-                            extract_tool_args_map(obj, command, paths, extra_texts, depth + 1);
+                            extract_tool_args_map(obj, commands, paths, extra_texts, depth + 1)?;
                         }
-                        other => collect_nested_strings(&other, extra_texts, depth + 1),
+                        other => collect_nested_strings(&other, extra_texts, depth + 1)?,
                     }
                 }
             }
-            (_, other) => collect_nested_strings(&other, extra_texts, depth),
+            (_, other) => collect_nested_strings(&other, extra_texts, depth + 1)?,
         }
     }
+    Ok(())
 }
 
-fn collect_nested_strings(val: &serde_json::Value, out: &mut Vec<Box<str>>, depth: usize) {
+fn collect_nested_strings(
+    val: &serde_json::Value,
+    out: &mut Vec<Box<str>>,
+    depth: usize,
+) -> Result<(), DomainError> {
     if depth > MAX_NESTED_STRING_DEPTH {
-        return;
+        return Err(depth_exceeded_error());
     }
     match val {
         serde_json::Value::String(s) if !s.is_empty() => out.push(s.as_str().into()),
         serde_json::Value::Array(items) => {
             for item in items {
-                collect_nested_strings(item, out, depth + 1);
+                collect_nested_strings(item, out, depth + 1)?;
             }
         }
         serde_json::Value::Object(map) => {
-            for v in map.values() {
-                collect_nested_strings(v, out, depth + 1);
+            for (k, v) in map {
+                if !k.is_empty() {
+                    out.push(k.as_str().into());
+                }
+                collect_nested_strings(v, out, depth + 1)?;
             }
         }
         _ => {}
     }
+    Ok(())
 }

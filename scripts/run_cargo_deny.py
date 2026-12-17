@@ -113,17 +113,19 @@ def _default_runner(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(list(argv), returncode=127, stdout="", stderr=str(exc))
 
 
-def _detect_advisory_db_freshness() -> str | None:
-    cargo_home = os.environ.get("CARGO_HOME")
-    bases = [Path(cargo_home) / "advisory-dbs"] if cargo_home else []
-    bases.append(Path.home() / ".cargo" / "advisory-dbs")
-    mtimes = [
-        head.stat().st_mtime
-        for base in bases
-        if base.is_dir()
-        for head in base.glob("*/.git/FETCH_HEAD")
-        if head.is_file()
-    ]
+def _detect_advisory_db_freshness(advisory_db_dir: Path | None = None) -> str | None:
+    if advisory_db_dir is not None:
+        base = advisory_db_dir
+    else:
+        cargo_home = os.environ.get("CARGO_HOME")
+        base = (
+            Path(cargo_home) / "advisory-dbs"
+            if cargo_home
+            else Path.home() / ".cargo" / "advisory-dbs"
+        )
+    if not base.is_dir():
+        return None
+    mtimes = [head.stat().st_mtime for head in base.glob("*/.git/FETCH_HEAD") if head.is_file()]
     return None if not mtimes else datetime.fromtimestamp(max(mtimes), tz=UTC).isoformat()
 
 
@@ -157,6 +159,18 @@ def _execute_graphs(
     return all_ok, tuple(results)
 
 
+def _evaluate_run_outcome(
+    mode: Mode,
+    all_ok: bool,
+    freshness: str | None,
+) -> tuple[bool, str | None]:
+    if not all_ok:
+        return False, "one or more cargo-deny feature graphs failed"
+    if mode == "online" and freshness is None:
+        return False, "online cargo-deny advisory DB freshness unavailable in active CARGO_HOME"
+    return True, None
+
+
 def run_cargo_deny(
     config: CargoDenyRunConfig,
     *,
@@ -174,41 +188,31 @@ def run_cargo_deny(
         return _fail_receipt(
             config, raw_ver or "unknown", f"unsupported or unavailable cargo-deny: {raw_ver!r}"
         )
-    all_ok, results = _execute_graphs(config, parsed, runner)
+    graphs_ok, results = _execute_graphs(config, parsed, runner)
+    freshness = _detect_advisory_db_freshness() if config.mode == "online" else None
+    ok, error = _evaluate_run_outcome(config.mode, graphs_ok, freshness)
     return CargoDenyReceipt(
-        ok=all_ok,
+        ok=ok,
         mode=config.mode,
         cargo_deny_version=f"{parsed[0]}.{parsed[1]}.{parsed[2]}",
         manifest_path=str(config.manifest_path),
         policy_path=str(config.policy_path),
         checked_at_utc=datetime.now(tz=UTC).isoformat(),
-        advisory_db_freshness_utc=(
-            _detect_advisory_db_freshness() if config.mode == "online" else None
-        ),
+        advisory_db_freshness_utc=freshness,
         results=results,
-        error=None if all_ok else "one or more cargo-deny feature graphs failed",
+        error=error,
     )
 
 
-def _format_receipt(receipt: CargoDenyReceipt, *, as_json: bool) -> str:
-    if as_json:
-        payload = {
-            "ok": receipt.ok,
-            "mode": receipt.mode,
-            "cargo_deny_version": receipt.cargo_deny_version,
-            "manifest_path": receipt.manifest_path,
-            "policy_path": receipt.policy_path,
-            "checked_at_utc": receipt.checked_at_utc,
-            "advisory_db_freshness_utc": receipt.advisory_db_freshness_utc,
-            "error": receipt.error,
-            "results": [
-                {"graph": r.graph, "argv": list(r.argv), "returncode": r.returncode}
-                for r in receipt.results
-            ],
-        }
-        return json.dumps(payload, indent=2, sort_keys=True)
+def _format_text_receipt(receipt: CargoDenyReceipt) -> str:
+    freshness_part = (
+        f" advisory_db_freshness_utc={receipt.advisory_db_freshness_utc or 'unavailable'}"
+        if receipt.mode == "online"
+        else ""
+    )
     lines = [
-        f"cargo-deny {receipt.cargo_deny_version} ({receipt.mode}) policy={receipt.policy_path}"
+        f"cargo-deny {receipt.cargo_deny_version} ({receipt.mode}) "
+        f"policy={receipt.policy_path}{freshness_part}"
     ]
     for item in receipt.results:
         status = "OK" if item.returncode == 0 else f"FAIL(rc={item.returncode})"
@@ -219,6 +223,26 @@ def _format_receipt(receipt: CargoDenyReceipt, *, as_json: bool) -> str:
     if receipt.error:
         lines.append(f"FAIL run_cargo_deny: {receipt.error}")
     return "\n".join(lines)
+
+
+def _format_receipt(receipt: CargoDenyReceipt, *, as_json: bool) -> str:
+    if not as_json:
+        return _format_text_receipt(receipt)
+    payload = {
+        "ok": receipt.ok,
+        "mode": receipt.mode,
+        "cargo_deny_version": receipt.cargo_deny_version,
+        "manifest_path": receipt.manifest_path,
+        "policy_path": receipt.policy_path,
+        "checked_at_utc": receipt.checked_at_utc,
+        "advisory_db_freshness_utc": receipt.advisory_db_freshness_utc,
+        "error": receipt.error,
+        "results": [
+            {"graph": r.graph, "argv": list(r.argv), "returncode": r.returncode}
+            for r in receipt.results
+        ],
+    }
+    return json.dumps(payload, indent=2, sort_keys=True)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -52,7 +52,7 @@ METERED_BILLING_ENV_PREFIXES = (
     "ANTHROPIC_VERTEX_",
     "COPILOT_PROVIDER_",
 )
-INTERPRETER_PATH_ENV_VARS = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")
+INTERPRETER_PATH_ENV_VARS = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "UV_ENV_FILE")
 
 
 def _package_root() -> Path:
@@ -111,7 +111,7 @@ def _child_env() -> dict[str, str]:
     }
 
 
-def _interpreter_is_312_plus(py_bin: Path) -> bool:
+def _interpreter_is_312_plus(py_bin: Path, env: dict[str, str]) -> bool:
     try:
         res = subprocess.run(
             [
@@ -121,6 +121,7 @@ def _interpreter_is_312_plus(py_bin: Path) -> bool:
                 "-c",
                 "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)",
             ],
+            env=env,
             capture_output=True,
             timeout=5.0,
             check=False,
@@ -145,14 +146,14 @@ def _child_code(pkg_root: Path) -> str:
     )
 
 
-def _command(pkg_root: Path, code: str, args: list[str]) -> list[str]:
+def _command(pkg_root: Path, code: str, args: list[str], env: dict[str, str]) -> list[str]:
     """Build the isolated target-interpreter argv (`-I -P` keeps cwd and PYTHON* off `sys.path`)."""
     ws_root = _workspace_root(pkg_root)
     for candidate_root in (pkg_root, ws_root):
         if candidate_root is None:
             continue
         venv_py = candidate_root / ".venv" / "bin" / "python"
-        if venv_py.is_file() and _interpreter_is_312_plus(venv_py):
+        if venv_py.is_file() and _interpreter_is_312_plus(venv_py, env):
             return [str(venv_py), "-I", "-P", "-c", code, *args]
 
     uv = shutil.which("uv")
@@ -187,7 +188,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     fmt = _infer_format(raw_argv)
     pkg_root = _package_root()
     code = _child_code(pkg_root)
-    command = _command(pkg_root, code, raw_argv)
+    env = _child_env()
+    command = _command(pkg_root, code, raw_argv, env)
     if not command:
         return _emit_error(
             fmt,
@@ -195,7 +197,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"artagon-agent-gen requires Python >= 3.12 (running {sys.version.split()[0]})",
         )
 
-    env = _child_env()
     try:
         result = subprocess.run(command, env=env, check=False)
     except OSError:

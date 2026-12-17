@@ -107,7 +107,7 @@ def _load_lockfile_sdist_shas() -> dict[tuple[str, str], str]:
     return shas
 
 
-def _evaluate_expression(tokens: Iterator[str]) -> bool:
+def _evaluate_expression(tokens: Iterator[str], admitted: frozenset[str] = _ADMITTED) -> bool:
     """Evaluate a canonical SPDX expression up to its next closing parenthesis."""
     alternatives: list[bool] = []
     terms: list[bool] = []
@@ -121,38 +121,42 @@ def _evaluate_expression(tokens: Iterator[str]) -> bool:
             case "AND":
                 continue
             case "(":
-                terms.append(_evaluate_expression(tokens))
+                terms.append(_evaluate_expression(tokens, admitted))
             case _:
-                terms.append(token in _ADMITTED)
+                terms.append(token in admitted)
     return any((*alternatives, all(terms)))
 
 
-def _admitted_expression(expression: str) -> bool:
+def _admitted_expression(expression: str, admitted: frozenset[str] = _ADMITTED) -> bool:
     try:
         canonical = canonicalize_license_expression(expression)
     except InvalidLicenseExpression:
         return False
     if " WITH " in canonical:
         return False
-    return _evaluate_expression(iter(re.findall(r"[()]|[^()\s]+", canonical)))
+    return _evaluate_expression(iter(re.findall(r"[()]|[^()\s]+", canonical)), admitted)
 
 
-def _legacy_id(label: str) -> str | None:
+def _legacy_id(label: str, admitted: frozenset[str] = _ADMITTED) -> str | None:
     normalized = " ".join(label.split()).casefold()
-    aliases = {name.casefold(): spdx for name, spdx in _LEGACY_NAMES}
-    return {spdx.casefold(): spdx for spdx in _ADMITTED}.get(normalized, aliases.get(normalized))
+    aliases = {name.casefold(): spdx for name, spdx in _LEGACY_NAMES if spdx in admitted}
+    return {spdx.casefold(): spdx for spdx in admitted}.get(normalized, aliases.get(normalized))
 
 
-def _resolve_legacy(license_text: str, classifiers: Sequence[str]) -> int | None:
+def _resolve_legacy(
+    license_text: str,
+    classifiers: Sequence[str],
+    admitted: frozenset[str] = _ADMITTED,
+) -> int | None:
     license_classifiers = tuple(label for label in classifiers if label.startswith("License ::"))
     if any(_RESTRICTED_LEGACY.search(label) for label in (license_text, *license_classifiers)):
         return None
-    if _legacy_id(license_text) is not None or (
-        license_text.strip() and _admitted_expression(license_text)
+    if _legacy_id(license_text, admitted) is not None or (
+        license_text.strip() and _admitted_expression(license_text, admitted)
     ):
         return 2
     if license_classifiers and all(
-        label.startswith(_OSI_PREFIX) and _legacy_id(label.removeprefix(_OSI_PREFIX))
+        label.startswith(_OSI_PREFIX) and _legacy_id(label.removeprefix(_OSI_PREFIX), admitted)
         for label in license_classifiers
     ):
         return 3
@@ -168,6 +172,7 @@ def _license_step(
     *,
     sha256: str = "",
     reviewed_overrides: tuple[_Override, ...] = (),
+    admitted: frozenset[str] = _ADMITTED,
 ) -> int | None:
     name = canonicalize_name(name)
     if name in _BANNED or any(
@@ -175,13 +180,13 @@ def _license_step(
     ):
         return None
     if expression.strip():
-        step = 1 if _admitted_expression(expression) else None
+        step = 1 if _admitted_expression(expression, admitted) else None
     else:
-        step = _resolve_legacy(license_text, classifiers)
+        step = _resolve_legacy(license_text, classifiers, admitted)
     if step is not None:
         return step
     if re.fullmatch("[0-9a-f]{64}", sha256) and any(
-        (name, version, sha256) == (override_name, override_version, digest) and spdx in _ADMITTED
+        (name, version, sha256) == (override_name, override_version, digest) and spdx in admitted
         for override_name, override_version, digest, spdx in reviewed_overrides
     ):
         return 4
@@ -386,10 +391,62 @@ def test_agent_gen_lock_closure_platform_markers_and_strict_runtime_spdx(tmp_pat
             dist = installed[pkg_name]
             assert dist.version == locked_ver
             expr = dist.metadata.get("License-Expression", "")
-            if expr.strip():
-                assert "MPL-2.0" not in expr, f"Weak copyleft in agent-gen runtime: {pkg_name}"
-            else:
-                legacy = dist.metadata.get("License", "")
-                assert "MPL" not in legacy.upper(), (
-                    f"Weak copyleft in agent-gen runtime: {pkg_name}"
-                )
+            legacy = dist.metadata.get("License", "")
+            classifiers = tuple(dist.metadata.get_all("Classifier") or ())
+            step = _license_step(
+                pkg_name,
+                dist.version,
+                expr,
+                legacy,
+                classifiers,
+                admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
+            )
+            assert step in {1, 2, 3}, (
+                f"agent-gen runtime dep {pkg_name}=={dist.version} failed strict SPDX policy "
+                f"(expr={expr!r}, legacy={legacy!r}, classifiers={classifiers!r})"
+            )
+
+
+def test_strict_agent_gen_spdx_rejects_non_member_licenses_across_all_metadata_channels() -> None:
+    """Strict member SPDX policy must reject CC0-1.0, MPL-2.0, and MPL-only OSI classifiers."""
+    assert (
+        _license_step("demo", "1.0.0", "CC0-1.0", "", (), admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX)
+        is None
+    )
+    assert (
+        _license_step("demo", "1.0.0", "MPL-2.0", "", (), admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX)
+        is None
+    )
+    assert (
+        _license_step(
+            "demo",
+            "1.0.0",
+            "",
+            "Mozilla Public License 2.0 (MPL 2.0)",
+            (),
+            admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
+        )
+        is None
+    )
+    assert (
+        _license_step(
+            "demo",
+            "1.0.0",
+            "",
+            "",
+            ("License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",),
+            admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
+        )
+        is None
+    )
+    assert (
+        _license_step(
+            "demo",
+            "1.0.0",
+            "",
+            "",
+            ("License :: OSI Approved :: MIT License",),
+            admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
+        )
+        == 3
+    )

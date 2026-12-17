@@ -42,7 +42,9 @@ pub use crate::eval::{
     CompiledMatcher, CompiledPolicyRule, HookEvalInput, HookPolicyEvaluator, HookVerdict,
     MatcherBranch, ParsedHookPayload,
 };
-pub use crate::glob::{PathGlob, fnmatchcase_segment, match_glob};
+pub use crate::glob::{
+    PathGlob, fnmatchcase_segment, match_glob, match_hook_path, normalize_posix_path,
+};
 pub use crate::ir::{
     MAX_PATTERN_LIST_ITEMS, MAX_POLICY_IR_BYTES, MAX_POLICY_RULES, MAX_RULE_TIMEOUT_MS,
     MAX_SINGLE_LINE_CHARS, MIN_RULE_TIMEOUT_MS, POLICY_IR_SCHEMA_VERSION, PolicyAction, PolicyIr,

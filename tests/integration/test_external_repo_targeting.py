@@ -203,7 +203,7 @@ def test_launcher_source_isolates_all_three_interpreter_forms_and_parses_as_pyth
     source = (_ROOT / "scripts" / script).read_text(encoding="utf-8")
     _ = ast.parse(source, filename=script, feature_version=(3, 9))
     assert len(re.findall(r'"-P",\s*"-c",\s*code', source)) == 3
-    assert len(re.findall(r'"-c"', source)) == 3
+    assert len(re.findall(r'"-P",\s*"-c"', source)) == len(re.findall(r'"-c"', source))
 
 
 @pytest.mark.parametrize("script", [name for name, _ in _LAUNCHER_PROBES])
@@ -318,17 +318,19 @@ def test_agent_gen_launchers_python39_reexec_and_exit2_diagnostics(
         mod = _load_script_path(path, name)
         monkeypatch.setenv("OPENAI_BASE_URL", "https://metered.invalid/v1")
         monkeypatch.setenv("PYTHONPATH", "/untrusted/cwd")
+        monkeypatch.setenv("UV_ENV_FILE", "/untrusted/env")
         env = mod._child_env()
         assert "OPENAI_BASE_URL" not in env
         assert "PYTHONPATH" not in env
+        assert "UV_ENV_FILE" not in env
 
         # Simulate Python 3.9 with no .venv / uv available -> structured exit 2 diagnostic.
         monkeypatch.setattr(mod.sys, "version_info", (3, 9, 18, "final", 0))
         monkeypatch.setattr(mod.shutil, "which", lambda _cmd: None)
         empty_root = tmp_path / f"{name}_empty"
         empty_root.mkdir(exist_ok=True)
-        assert mod._command(empty_root, "pass", ["--version"]) == []
-        monkeypatch.setattr(mod, "_command", lambda _r, _c, _a: [])
+        assert mod._command(empty_root, "pass", ["--version"], env) == []
+        monkeypatch.setattr(mod, "_command", lambda _r, _c, _a, _e: [])
 
         rc_text = mod.main(["--version"])
         assert rc_text == 2
@@ -342,6 +344,33 @@ def test_agent_gen_launchers_python39_reexec_and_exit2_diagnostics(
         assert doc["exit_code"] == 2
         assert doc["reason_code"] == "unsupported_python_version"
 
+        # QA-15: Old-version .venv/bin/python is rejected using the scrubbed child env.
+        old_root = tmp_path / f"{name}_old_venv"
+        old_py = old_root / ".venv" / "bin" / "python"
+        old_py.parent.mkdir(parents=True, exist_ok=True)
+        old_probe_env_log = tmp_path / f"{name}_probe_env.txt"
+        old_py.write_text(
+            "#!/bin/sh\n"
+            f'printf "%s|%s\\n" "${{OPENAI_BASE_URL:-UNSET}}" "${{UV_ENV_FILE:-UNSET}}" > {old_probe_env_log}\n'
+            "exit 1\n",
+            encoding="utf-8",
+        )
+        old_py.chmod(0o755)
+        old_mod = _load_script_path(path, f"{name}_old")
+        monkeypatch.setattr(old_mod.sys, "version_info", (3, 9, 18, "final", 0))
+        monkeypatch.setattr(old_mod.shutil, "which", lambda _cmd: None)
+        assert old_mod._command(old_root, "print(1)", ["--version"], env) == []
+        assert old_probe_env_log.read_text(encoding="utf-8").strip() == "UNSET|UNSET"
+
+        # With uv + uv.lock present, rejecting old .venv falls back cleanly to isolated uv run.
+        (old_root / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+        monkeypatch.setattr(
+            old_mod.shutil, "which", lambda cmd: "/usr/bin/uv" if cmd == "uv" else None
+        )
+        uv_cmd = old_mod._command(old_root, "print(1)", ["--version"], env)
+        assert uv_cmd[:5] == ["/usr/bin/uv", "--project", str(old_root), "run", "--frozen"]
+        assert "--no-dev" in uv_cmd
+
         # Simulate Python 3.9 with an available 3.12+ .venv -> re-exec selects venv with -I -P.
         fake_root = tmp_path / f"{name}_venv"
         fake_venv_py = fake_root / ".venv" / "bin" / "python"
@@ -349,7 +378,7 @@ def test_agent_gen_launchers_python39_reexec_and_exit2_diagnostics(
         fake_venv_py.symlink_to(sys.executable)
         reloaded = _load_script_path(path, f"{name}_reexec")
         monkeypatch.setattr(reloaded.sys, "version_info", (3, 9, 18, "final", 0))
-        cmd = reloaded._command(fake_root, "print(1)", ["--version"])
+        cmd = reloaded._command(fake_root, "print(1)", ["--version"], env)
         assert cmd[:5] == [str(fake_venv_py), "-I", "-P", "-c", "print(1)"]
 
 

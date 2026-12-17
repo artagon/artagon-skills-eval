@@ -51,7 +51,7 @@ METERED_BILLING_ENV_PREFIXES = (
     "ANTHROPIC_VERTEX_",
     "COPILOT_PROVIDER_",
 )
-INTERPRETER_PATH_ENV_VARS = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")
+INTERPRETER_PATH_ENV_VARS = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "UV_ENV_FILE")
 
 
 def _infer_format(raw_argv: Sequence[str]) -> str:
@@ -100,11 +100,31 @@ def _child_env() -> dict[str, str]:
     }
 
 
-def _command(root: Path, code: str, args: list[str]) -> list[str]:
+def _interpreter_is_312_plus(py_bin: Path, env: dict[str, str]) -> bool:
+    try:
+        res = subprocess.run(  # noqa: S603 - isolated interpreter version probe
+            [
+                str(py_bin),
+                "-I",
+                "-P",
+                "-c",
+                "import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)",
+            ],
+            env=env,
+            capture_output=True,
+            timeout=5.0,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return res.returncode == 0
+
+
+def _command(root: Path, code: str, args: list[str], env: dict[str, str]) -> list[str]:
     """Build the isolated target-interpreter argv (`-I -P` keeps cwd and PYTHON* off `sys.path`)."""
     venv_python = root / ".venv" / "bin" / "python"
     uv = shutil.which("uv")
-    if venv_python.is_file():
+    if venv_python.is_file() and _interpreter_is_312_plus(venv_python, env):
         return [str(venv_python), "-I", "-P", "-c", code, *args]
     if uv and (root / "uv.lock").is_file():
         return [
@@ -134,18 +154,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     root = Path(__file__).resolve().parent.parent
     args = list(sys.argv[1:] if argv is None else argv)
     fmt = _infer_format(args)
+    env = _child_env()
     code = (
         "import sys; sys.argv[0] = 'agent-gen'; "
         "from artagon_agent_gen.cli import main; raise SystemExit(main(sys.argv[1:]))"
     )
-    command = _command(root, code, args)
+    command = _command(root, code, args, env)
     if not command:
         return _emit_error(
             fmt,
             "unsupported_python_version",
             f"agent-gen requires Python >= 3.12 or a workspace uv environment (running {sys.version.split()[0]})",
         )
-    env = _child_env()
     try:
         result = subprocess.run(command, env=env, check=False)  # noqa: S603 - argv is intentional
     except OSError:

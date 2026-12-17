@@ -47,6 +47,7 @@ fn client_https_pins_ca_and_ignores_proxy_and_redirect() {
     .unwrap();
     let config = Arc::new(config);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
     let address = listener.local_addr().unwrap();
     let decoy = TcpListener::bind("127.0.0.1:0").unwrap();
     decoy.set_nonblocking(true).unwrap();
@@ -58,7 +59,23 @@ fn client_https_pins_ca_and_ignores_proxy_and_redirect() {
                 "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{decoy_address}/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             ),
         ] {
-            let (socket, _) = listener.accept().unwrap();
+            let deadline = std::time::Instant::now() + Duration::from_secs(10);
+            let socket = loop {
+                match listener.accept() {
+                    Ok((sock, _)) => {
+                        sock.set_nonblocking(false).unwrap();
+                        break sock;
+                    }
+                    Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "timed out waiting for HTTPS client connection"
+                        );
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(err) => panic!("HTTPS test accept failed: {err}"),
+                }
+            };
             socket
                 .set_read_timeout(Some(Duration::from_secs(2)))
                 .unwrap();

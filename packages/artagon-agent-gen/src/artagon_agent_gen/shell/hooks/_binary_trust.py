@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import stat
+from collections import deque
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
 from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
+
+_MAX_SYMLINK_HOPS: Final[int] = 40
 
 _ALLOWED_ENV_KEYS: Final[frozenset[str]] = frozenset(
     {
@@ -82,32 +85,77 @@ def _check_dir_stat(st: os.stat_result, label: str, *, allow_root_sticky: bool) 
         raise _io_error(f"Hook binary ancestor is group/world writable: {label}")
 
 
-def _validate_walk_path(path: Path) -> None:
-    """Validate every ancestor of ``path`` using POSIX symlink(7)-accurate rules."""
+def _check_parent_for_step(
+    cur: Path,
+    *,
+    allow_root_sticky: bool,
+    euid_set: frozenset[int],
+) -> None:
+    try:
+        parent_st = os.lstat(cur)
+    except OSError as exc:
+        raise _io_error(f"Cannot stat hook binary ancestor: {cur}") from exc
+    if stat.S_ISLNK(parent_st.st_mode):
+        if parent_st.st_uid not in euid_set:
+            raise _io_error(f"Hook binary symlink ancestor has untrusted owner: {cur}")
+        return
+    _check_dir_stat(parent_st, str(cur), allow_root_sticky=allow_root_sticky)
+
+
+def _expand_symlink_hop(
+    link_path: Path,
+    parent_dir: Path,
+    link_st: os.stat_result,
+    pending: deque[str],
+    euid_set: frozenset[int],
+) -> Path:
+    if link_st.st_uid not in euid_set:
+        raise _io_error(f"Hook binary symlink has untrusted owner: {link_path}")
+    # Every symlink hop must sit in a non-group/world-writable directory owned by root or euid.
+    _check_parent_for_step(parent_dir, allow_root_sticky=False, euid_set=euid_set)
+    try:
+        raw_target = os.readlink(link_path)
+    except OSError as exc:
+        raise _io_error(f"Cannot read hook binary symlink: {link_path}") from exc
+    target_path = Path(raw_target)
+    if target_path.is_absolute():
+        for part in reversed(target_path.parts[1:]):
+            pending.appendleft(part)
+        return Path(target_path.parts[0])
+    for part in reversed(target_path.parts):
+        pending.appendleft(part)
+    return parent_dir
+
+
+def _resolve_trusted_hop_by_hop(candidate: Path) -> Path:
+    """Resolve every symlink hop one step at a time, validating owner and parent at every hop."""
+    if not candidate.is_absolute() or not candidate.parts:
+        raise _io_error(f"Hook binary path must be absolute: {candidate}")
     euid_set = _trusted_uids()
-    parts = path.parts
-    if not parts or not path.is_absolute():
-        raise _io_error(f"Hook binary path must be absolute: {path}")
-    cur = Path(parts[0])
-    for idx, seg in enumerate(parts[1:], start=1):
-        parent_is_immediate = idx == len(parts) - 1
-        try:
-            parent_st = os.lstat(cur)
-        except OSError as exc:
-            raise _io_error(f"Cannot stat hook binary ancestor: {cur}") from exc
-        if stat.S_ISLNK(parent_st.st_mode):
-            if parent_st.st_uid not in euid_set:
-                raise _io_error(f"Hook binary symlink ancestor has untrusted owner: {cur}")
-        else:
-            _check_dir_stat(parent_st, str(cur), allow_root_sticky=not parent_is_immediate)
+    cur = Path(candidate.parts[0])
+    pending: deque[str] = deque(candidate.parts[1:])
+    hops = 0
+    while pending:
+        seg = pending.popleft()
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            cur = cur.parent
+            continue
+        _check_parent_for_step(cur, allow_root_sticky=bool(pending), euid_set=euid_set)
         nxt = cur / seg
         try:
             st = os.lstat(nxt)
         except OSError as exc:
             raise _io_error(f"Cannot stat hook binary path component: {nxt}") from exc
-        if stat.S_ISLNK(st.st_mode) and st.st_uid not in euid_set:
-            raise _io_error(f"Hook binary symlink has untrusted owner: {nxt}")
-        cur = nxt
+        if stat.S_ISLNK(st.st_mode):
+            hops += 1
+            if hops > _MAX_SYMLINK_HOPS:
+                raise _io_error(f"Too many symlink hops while resolving hook binary: {candidate}")
+            cur = _expand_symlink_hop(nxt, cur, st, pending, euid_set)
+        else:
+            cur = nxt
+    return cur
 
 
 def _validate_canonical_target(canonical: Path) -> None:
@@ -135,13 +183,8 @@ def _validate_canonical_target(canonical: Path) -> None:
 
 
 def validate_trusted_binary(candidate: Path) -> Path:
-    """Validate original path, symlinks, canonical ancestors, and canonical O_NOFOLLOW target."""
-    _validate_walk_path(candidate)
-    try:
-        canonical = candidate.resolve(strict=True)
-    except OSError as exc:
-        raise _io_error(f"Hook binary cannot be resolved: {candidate}") from exc
-    _validate_walk_path(canonical)
+    """Validate every symlink hop, real ancestor directory, and canonical O_NOFOLLOW target."""
+    canonical = _resolve_trusted_hop_by_hop(candidate)
     _validate_canonical_target(canonical)
     return canonical
 

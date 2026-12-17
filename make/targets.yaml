@@ -381,6 +381,66 @@ targets:
     examples:
       - make security
 
+  rust-fmt:
+    group: workspace
+    summary: Check Rust formatting for `rust/agent-gen-hooks-rs` with `cargo fmt --all --check`.
+    mutates: none
+    when_to_use: After editing Rust files under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running full Clippy and `cargo-deny` verification; use `make rust-check`.
+    variables: []
+    steps:
+      - Run `cargo fmt --all --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --check`.
+    exit_codes:
+      - "0: All Rust files are formatted cleanly."
+      - "2: Rust formatting drift detected."
+    examples:
+      - make rust-fmt
+
+  rust-clippy:
+    group: workspace
+    summary: Run locked Clippy `-D warnings` across all targets in `rust/agent-gen-hooks-rs`.
+    mutates: none
+    when_to_use: After editing Rust crates or tests under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running formatting or dependency policy audits alone; use `make rust-check`.
+    variables: []
+    steps:
+      - Run `cargo clippy --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings`.
+    exit_codes:
+      - "0: Zero Clippy warnings across all targets."
+      - "2: Compilation error or Clippy diagnostic detected."
+    examples:
+      - make rust-clippy
+
+  rust-deny:
+    group: workspace
+    summary: Run offline 4-graph `cargo-deny` policy checks for `rust/agent-gen-hooks-rs`.
+    mutates: none
+    when_to_use: After changing `Cargo.toml`, `Cargo.lock`, or `deny.toml` under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running online advisory freshness verification (use `make gate` or `scripts/run_cargo_deny.py --mode online`).
+    variables: []
+    steps:
+      - Run `scripts/run_cargo_deny.py --mode offline` across all 4 workspace-qualified feature graphs.
+    exit_codes:
+      - "0: All 4 offline cargo-deny graphs pass bans, licenses, and sources."
+      - "2: Policy, license, or source violation detected."
+    examples:
+      - make rust-deny
+
+  rust-build:
+    group: workspace
+    summary: Build locked release Rust binaries (`agent-gen-hooks`, `agent-gen-hook-dispatch`).
+    mutates: workspace
+    when_to_use: Before running prebuilt-only Python-to-Rust E2E tests or packaging native binaries.
+    do_not_use_when: Checking formatting or lints without compiling release binaries; use `make rust-check`.
+    variables: []
+    steps:
+      - Run `cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace`.
+    exit_codes:
+      - "0: Release binaries compiled cleanly."
+      - "2: Cargo release build failed."
+    examples:
+      - make rust-build
+
   rust-check:
     group: workspace
     summary: Verify Rust formatting, Clippy `-D warnings`, and offline 4-graph `cargo-deny` for `rust/agent-gen-hooks-rs`.
@@ -389,9 +449,9 @@ targets:
     do_not_use_when: Running online advisory freshness checks (performed automatically in `make gate` or via `scripts/run_cargo_deny.py --mode online`).
     variables: []
     steps:
-      - Run `cargo fmt --all --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --check`.
-      - Run `cargo clippy --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings`.
-      - Run `scripts/run_cargo_deny.py --mode offline` across all 4 workspace-qualified feature graphs.
+      - Run `make rust-fmt`.
+      - Run `make rust-clippy`.
+      - Run `make rust-deny`.
     exit_codes:
       - "0: Rust formatting, Clippy, and all 4 offline cargo-deny graphs pass."
       - "2: Formatting drift, Clippy warning, or policy/license/source violation."
@@ -407,10 +467,10 @@ targets:
     variables: []
     steps:
       - Run `cargo test --workspace --locked`.
-      - Run `cargo test --locked -p hook-ipc --features client-http`.
-      - Run `cargo test --locked -p hook-server --features otlp`.
+      - Run `cargo test --locked -p hook-ipc --features client-http --test https` and assert `client_https_pins_ca_and_ignores_proxy_and_redirect` passed.
+      - Run `cargo test --locked -p hook-server --features otlp --test transports` and assert `otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers` passed.
     exit_codes:
-      - "0: All Rust workspace and feature-gated tests pass."
+      - "0: All Rust workspace and named feature-gated tests pass."
       - "2: Rust compile or test failure."
     examples:
       - make rust-test
@@ -461,7 +521,7 @@ targets:
 
   check:
     group: workflows
-    summary: Full static, type, architecture, rules, OpenSpec, skills, and Nix check without running pytest.
+    summary: Full static, type, architecture, rules, OpenSpec, skills, Nix, and offline Rust check without running pytest.
     mutates: none
     when_to_use: Verifying every non-test quality gate cleanly before running the full test suite.
     do_not_use_when: You also need Hypothesis, hot-path, and full coverage pytest execution; use `make gate`.
@@ -470,9 +530,9 @@ targets:
         default: "0"
         description: Set `REQUIRE_CODEX=1` to fail closed if `codex` is absent on PATH.
     steps:
-      - Run `check-fast`, `typecheck`, `imports`, `openspec-check`, `skills-check`, and `nix-check`.
+      - Run `check-fast`, `typecheck`, `imports`, `openspec-check`, `skills-check`, `nix-check`, and `rust-check`.
     exit_codes:
-      - "0: Every static, architectural, rule, OpenSpec, skills, and Nix gate passed."
+      - "0: Every static, architectural, rule, OpenSpec, skills, Nix, and offline Rust gate passed."
       - "2: One or more static gates failed."
     examples:
       - make check

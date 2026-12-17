@@ -10,7 +10,7 @@ from pathlib import PurePosixPath
 import pytest
 from hypothesis import given, strategies as st
 
-from artagon_agent_gen.shims.glob import match_glob
+from artagon_agent_gen.shims.glob import match_glob, match_hook_path, normalize_posix_path
 from artagon_agent_gen.shims.parsing import (
     DuplicateJsonKeyError,
     FrontmatterSplitError,
@@ -324,3 +324,18 @@ def test_split_frontmatter_valid_and_error_cases() -> None:
         split_frontmatter("no delimiter\n---\n")
     with pytest.raises(FrontmatterSplitError):
         split_frontmatter("---\nname: demo\nno closing delimiter")
+
+
+def test_match_hook_path_normalizes_and_matches_absolute_paths_with_cwd_and_doublestar() -> None:
+    """F1 parity: absolute Claude tool paths match **/.env* and cwd-relative secrets/**."""
+    assert normalize_posix_path("/work//proj/sub/../.env") == "/work/proj/.env"
+    assert normalize_posix_path("a/./b/../.env") == "a/.env"
+    assert match_hook_path("/work/proj/.env", "**/.env*") is True
+    assert match_hook_path("/work/proj/a/.env.local", "**/.env*") is True
+    assert match_hook_path("/work/proj/secrets/prod.key", "secrets/**", cwd="/work/proj") is True
+    assert (
+        match_hook_path("/work/proj/sub/../secrets/prod.key", "secrets/**", cwd="/work/proj")
+        is True
+    )
+    assert match_hook_path("/other/place/secrets/prod.key", "secrets/**", cwd="/work/proj") is False
+    assert match_hook_path("/work/proj/src/app.py", "**/.env*", cwd="/work/proj") is False

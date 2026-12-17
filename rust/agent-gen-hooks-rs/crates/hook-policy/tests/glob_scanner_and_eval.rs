@@ -688,3 +688,118 @@ proptest! {
         prop_assert_eq!(warn_scan.is_some(), has_crit || has_warn);
     }
 }
+
+#[test]
+fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced() {
+    use hook_policy::{match_hook_path, normalize_posix_path};
+
+    assert_eq!(
+        normalize_posix_path("/work//proj/sub/../.env"),
+        "/work/proj/.env"
+    );
+    assert_eq!(normalize_posix_path("a/./b/../.env"), "a/.env");
+    assert!(match_hook_path("/work/proj/.env", "**/.env*", None));
+    assert!(match_hook_path("/work/proj/a/.env.local", "**/.env*", None));
+    assert!(match_hook_path(
+        "/work/proj/secrets/prod.key",
+        "secrets/**",
+        Some("/work/proj"),
+    ));
+    assert!(match_hook_path(
+        "/work/proj/sub/../secrets/prod.key",
+        "secrets/**",
+        Some("/work/proj"),
+    ));
+    assert!(!match_hook_path(
+        "/other/place/secrets/prod.key",
+        "secrets/**",
+        Some("/work/proj"),
+    ));
+
+    let ir_json = r#"{
+      "schema_version": "hook-policy/v1",
+      "bundle_name": "security-guards",
+      "ir_generator_version": "2.1.0",
+      "rules": [
+        {
+          "rule_id": "security-guards-r0",
+          "event": { "kind": "canonical", "event": "pre_tool_use" },
+          "wire_events": { "claude": "PreToolUse" },
+          "fail_closed": true,
+          "timeout_ms": 2000,
+          "matcher": "Bash|Write|Edit",
+          "policy": {
+            "action": "block",
+            "reason": "Blocked security violation",
+            "tools": ["Bash", "Write", "Edit"],
+            "command_regex": ["\\brm\\s+-[a-zA-Z]*r[a-zA-Z]*f\\b"],
+            "path_globs": ["**/.env*", "secrets/**"],
+            "prompt_regex": [],
+            "scan_secrets": true,
+            "scan_hidden_unicode": true,
+            "hidden_unicode_severity": "critical"
+          }
+        }
+      ]
+    }"#;
+    let evaluator = HookPolicyEvaluator::from_ir_json_bytes(ir_json.as_bytes()).unwrap();
+    let r0 = RuleId::new("security-guards-r0").unwrap();
+
+    // F1: Claude Code sends absolute `tool_input.file_path` plus `cwd`.
+    let abs_env = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj","tool_name":"Write","tool_input":{"file_path":"/work/proj/.env"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, abs_env)
+            .unwrap()
+            .is_block()
+    );
+    let abs_secret = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj","tool_name":"Write","tool_input":{"file_path":"/work/proj/sub/../secrets/prod.key"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, abs_secret)
+            .unwrap()
+            .is_block()
+    );
+
+    // F4: Multiple command keys and array commands both match `command_regex`.
+    let multi_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"cmd":"ls","command":"rm -rf /tmp/x"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, multi_cmd)
+            .unwrap()
+            .is_block()
+    );
+    let array_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":["bash","-lc","rm -rf /tmp/x"]}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, array_cmd)
+            .unwrap()
+            .is_block()
+    );
+
+    // F7: Credential in JSON object key is scanned and blocked (non-exempt AWS key id).
+    let key_secret = br#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"AKIA1234567890ABCDEF":"ok"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, key_secret)
+            .unwrap()
+            .is_block()
+    );
+
+    // F7: Deeply nested payload (> 16 levels) fails closed with a validation error instead of Allow.
+    let mut deep =
+        String::from(r#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":"#);
+    for _ in 0..20 {
+        deep.push_str(r#"{"a":"#);
+    }
+    deep.push_str(r#""AKIAIOSFODNN7EXAMPLE""#);
+    for _ in 0..20 {
+        deep.push('}');
+    }
+    deep.push('}');
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, deep.as_bytes())
+            .is_err()
+    );
+}

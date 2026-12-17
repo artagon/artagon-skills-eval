@@ -118,16 +118,23 @@ jobs:
       - name: Build and package deterministic Rust release tarball
         shell: bash
         env:
+          RUST_TOOLCHAIN: "1.95.0"
           RUST_VERSION: ${{ needs.build-python.outputs.rust_hooks_version }}
           SOURCE_DATE_EPOCH: ${{ needs.build-python.outputs.source_date_epoch }}
           TARGET_TRIPLE: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace
+          rustup toolchain install "${RUST_TOOLCHAIN}" --profile minimal --target "${TARGET_TRIPLE}"
+          cargo "+${RUST_TOOLCHAIN}" --version
+          rustc "+${RUST_TOOLCHAIN}" --version
+          cargo "+${RUST_TOOLCHAIN}" build \
+            --manifest-path rust/agent-gen-hooks-rs/Cargo.toml \
+            --target "${TARGET_TRIPLE}" \
+            --release --locked --workspace
           stage="$(mktemp -d "$RUNNER_TEMP/rust-pkg.XXXXXX")"
           mkdir -p "$stage/bin" dist-rust
-          install -m 0755 rust/agent-gen-hooks-rs/target/release/agent-gen-hooks "$stage/bin/agent-gen-hooks"
-          install -m 0755 rust/agent-gen-hooks-rs/target/release/agent-gen-hook-dispatch "$stage/bin/agent-gen-hook-dispatch"
+          install -m 0755 "rust/agent-gen-hooks-rs/target/${TARGET_TRIPLE}/release/agent-gen-hooks" "$stage/bin/agent-gen-hooks"
+          install -m 0755 "rust/agent-gen-hooks-rs/target/${TARGET_TRIPLE}/release/agent-gen-hook-dispatch" "$stage/bin/agent-gen-hook-dispatch"
           python3 - "$stage" "dist-rust/agent-gen-hooks-${RUST_VERSION}-${TARGET_TRIPLE}.tar.gz" "$SOURCE_DATE_EPOCH" <<'PY'
           import gzip, os, tarfile, sys
           from pathlib import Path
@@ -200,8 +207,75 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  verify-python-consumers:
+    name: Candidate Python installs & extracted sdist (Python ${{ matrix.python-version }})
+    needs: [build-python, assemble]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.13']
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Download release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist
+      - name: Verify candidate sdist build, standalone, default umbrella, and [agent-gen] installs
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          # 1. Standalone candidate artagon-agent-gen wheel (zero eval/duckdb/pyarrow/otel/detect-secrets)
+          python -m venv "$RUNNER_TEMP/venv-standalone"
+          "$RUNNER_TEMP/venv-standalone/bin/python" -m pip install --disable-pip-version-check \
+            --find-links dist dist/artagon_agent_gen-*.whl
+          "$RUNNER_TEMP/venv-standalone/bin/agent-gen" --version
+          "$RUNNER_TEMP/venv-standalone/bin/python" - <<'PY'
+          import importlib.resources as res, importlib.util
+          from pathlib import Path
+          for forbidden in ("artagon_eval_core", "artagon_eval_skills", "duckdb", "pyarrow", "opentelemetry", "detect_secrets"):
+              assert importlib.util.find_spec(forbidden) is None, f"Forbidden module leaked: {forbidden}"
+          providers = [p for p in Path(str(res.files("artagon_agent_gen").joinpath("data/schemas/providers"))).rglob("*.schema.json")]
+          assert len(providers) == 31, f"Expected 31 provider schemas, found {len(providers)}"
+          PY
+          # 2. Rebuild extracted candidate artagon-agent-gen sdist outside checkout + launcher smoke
+          sdist_work="$(mktemp -d "$RUNNER_TEMP/sdist-work.XXXXXX")"
+          tar -xzf dist/artagon_agent_gen-*.tar.gz -C "$sdist_work"
+          pkg_dir="$(find "$sdist_work" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          python -m venv "$RUNNER_TEMP/venv-sdist"
+          "$RUNNER_TEMP/venv-sdist/bin/python" -m pip install --disable-pip-version-check \
+            --find-links dist "$pkg_dir"
+          "$RUNNER_TEMP/venv-sdist/bin/agent-gen" --version
+          (cd "$pkg_dir" && "$RUNNER_TEMP/venv-sdist/bin/python" -I scripts/agent-gen.py --version)
+          # 3. Clean default umbrella install (agent-gen MUST NOT be installed by default)
+          python -m venv "$RUNNER_TEMP/venv-default"
+          "$RUNNER_TEMP/venv-default/bin/python" -m pip install --disable-pip-version-check \
+            --find-links dist dist/artagon_skills_eval-*.whl
+          "$RUNNER_TEMP/venv-default/bin/harness-eval" --help >/dev/null
+          "$RUNNER_TEMP/venv-default/bin/skill-eval" --help >/dev/null
+          "$RUNNER_TEMP/venv-default/bin/skill-lint" --help >/dev/null
+          "$RUNNER_TEMP/venv-default/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("artagon_agent_gen") is None'
+          # 4. Clean umbrella [agent-gen] extra install
+          python -m venv "$RUNNER_TEMP/venv-extra"
+          "$RUNNER_TEMP/venv-extra/bin/python" -m pip install --disable-pip-version-check \
+            --find-links dist "artagon-skills-eval[agent-gen]"
+          "$RUNNER_TEMP/venv-extra/bin/harness-eval" --help >/dev/null
+          "$RUNNER_TEMP/venv-extra/bin/agent-gen" --version
+
   verify-consumers:
-    name: Polyglot consumer smoke & PATH-hijack resistance (${{ matrix.target }})
+    name: Polyglot consumer UDS round-trip & PATH-hijack resistance (${{ matrix.target }})
     needs: [build-python, assemble]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -230,7 +304,7 @@ jobs:
         with:
           name: release-bundle
           path: dist
-      - name: Verify checksums, packaged schemas, binaries, and mutated-PATH emitted-hook binding
+      - name: Verify checksums, packaged schemas, Rust UDS round-trip, and mutated-PATH emitted-hook binding
         shell: bash
         env:
           RUST_VERSION: ${{ needs.build-python.outputs.rust_hooks_version }}
@@ -238,72 +312,127 @@ jobs:
         run: |
           set -euo pipefail
           (cd dist && shasum -a 256 -c SHA256SUMS)
-          prefix="$RUNNER_TEMP/consumer-prefix"
-          mkdir -p "$prefix"
+          prefix="$(mktemp -d "$RUNNER_TEMP/consumer-prefix.XXXXXX")"
+          chmod 0700 "$prefix"
           tar -xzf "dist/agent-gen-hooks-${RUST_VERSION}-${TARGET_TRIPLE}.tar.gz" -C "$prefix"
+          chmod 0755 "$prefix/bin"
           "$prefix/bin/agent-gen-hooks" --version
           "$prefix/bin/agent-gen-hook-dispatch" --version
           python -m venv "$RUNNER_TEMP/consumer-venv"
           "$RUNNER_TEMP/consumer-venv/bin/python" -m pip install --disable-pip-version-check \
-            dist/artagon_agent_gen-*.whl
+            --find-links dist dist/artagon_agent_gen-*.whl
           "$RUNNER_TEMP/consumer-venv/bin/agent-gen" --version
           "$RUNNER_TEMP/consumer-venv/bin/python" - "$prefix/bin" <<'PY'
-          import importlib.resources as res, json, os, shlex, subprocess, sys, tempfile
+          import importlib.resources as res, json, os, signal, subprocess, sys, tempfile, time
           from pathlib import Path
           bin_dir = Path(sys.argv[1]).resolve()
+          hooks_bin = bin_dir / "agent-gen-hooks"
+          dispatch_bin = bin_dir / "agent-gen-hook-dispatch"
           schemas_root = res.files("artagon_agent_gen").joinpath("data/schemas")
           assert schemas_root.joinpath("hook-policy.v1.schema.json").is_file()
           providers = [p for p in Path(str(schemas_root.joinpath("providers"))).rglob("*.schema.json")]
           assert len(providers) == 31, f"Expected 31 provider schemas, found {len(providers)}"
-          with tempfile.TemporaryDirectory(prefix="consumer-hook-") as td:
+          agent_gen = str(Path(sys.executable).parent / "agent-gen")
+          with tempfile.TemporaryDirectory(prefix="ch-") as td:
               root = Path(td)
-              spec = root / "hooks.yaml"
-              spec.write_text(
-                  "name: consumer-test\n"
-                  "description: Release consumer fail-closed test.\n"
-                  "rules:\n"
-                  "  - event:\n"
-                  "      kind: canonical\n"
-                  "      event: pre_tool_use\n"
-                  "    matcher: Bash\n"
-                  "    handler:\n"
-                  "      kind: command\n"
-                  "      command: echo ok\n",
-                  encoding="utf-8",
-              )
-              out_dir = root / "out"
-              out_dir.mkdir()
-              env = {**os.environ, "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+              root.chmod(0o700)
+              project, run_dir, cfg_dir, out_dir = root / "p", root / "r", root / "c", root / "o"
+              for d in (project, run_dir, cfg_dir, out_dir):
+                  d.mkdir(mode=0o700)
+              spec = project / "hooks.json"
+              spec.write_text(json.dumps({
+                  "name": "consumer-guards",
+                  "rules": [{
+                      "event": {"kind": "canonical", "event": "pre_tool_use"},
+                      "matcher": "Bash",
+                      "fail_closed": True,
+                      "handler": {
+                          "kind": "policy",
+                          "reason": "Blocked destructive command",
+                          "tools": ["Bash"],
+                          "command_regex": [r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f\b"],
+                      },
+                  }],
+              }), encoding="utf-8")
+              env = {
+                  **os.environ,
+                  "AGENT_GEN_HOOKS_BIN": str(hooks_bin),
+                  "AGENT_GEN_HOOK_DISPATCH_BIN": str(dispatch_bin),
+                  "XDG_CONFIG_HOME": str(cfg_dir),
+                  "XDG_RUNTIME_DIR": str(run_dir),
+                  "TMPDIR": str(run_dir),
+                  "NO_COLOR": "1",
+              }
               comp = subprocess.run(
                   [
-                      str(Path(sys.executable).parent / "agent-gen"),
-                      "hooks", "compile", str(spec),
-                      "--target", "claude", "--output-dir", str(out_dir),
-                      "--allow-bundled-hooks", "--policy-mode", "fail-closed",
+                      agent_gen, "hooks", "compile", str(spec),
+                      "--targets", "claude", "--output-dir", str(out_dir),
+                      "--allow-bundled-hooks", "--fast-server", "--format", "json",
                   ],
-                  env=env, text=True, capture_output=True, check=False,
+                  cwd=project, env=env, text=True, capture_output=True, check=False,
               )
               assert comp.returncode == 0, comp.stdout + comp.stderr
-              emitted = json.loads((out_dir / ".claude/settings.json").read_text(encoding="utf-8"))
+              ir_path = out_dir / "hooks" / "policy-ir.json"
+              assert ir_path.is_file()
+              emitted = json.loads((out_dir / "claude" / "hooks.json").read_text(encoding="utf-8"))
               cmd = emitted["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-              assert str(bin_dir / "agent-gen-hook-dispatch") in cmd, cmd
-              # Prepend a decoy hijack binary on PATH and verify emitted hook does not run it.
-              hijack_dir = root / "hijack"
-              hijack_dir.mkdir()
-              decoy = hijack_dir / "agent-gen-hook-dispatch"
-              decoy.write_text("#!/bin/sh\necho HIJACKED >&2\nexit 99\n", encoding="utf-8")
-              decoy.chmod(0o755)
-              probe = subprocess.run(
-                  ["/bin/sh", "-c", cmd],
-                  input='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"echo hi"}}',
-                  env={**os.environ, "PATH": f"{hijack_dir}:/usr/bin:/bin"},
-                  text=True, capture_output=True, check=False,
+              assert str(dispatch_bin) in cmd, cmd
+              pin = subprocess.run(
+                  [agent_gen, "hooks", "pin", str(ir_path), "--write", "--format", "json"],
+                  cwd=project, env=env, text=True, capture_output=True, check=False,
               )
-              assert probe.returncode != 99 and "HIJACKED" not in probe.stderr, (probe.returncode, probe.stderr)
+              assert pin.returncode == 0, pin.stdout + pin.stderr
+              server = subprocess.Popen(
+                  [str(hooks_bin), "serve", "--ir", str(ir_path)],
+                  cwd=project, env=env, stdin=subprocess.DEVNULL,
+                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+              )
+              try:
+                  deadline = time.monotonic() + 15.0
+                  while True:
+                      st = subprocess.run(
+                          [agent_gen, "hooks", "status", "--format", "json"],
+                          cwd=project, env=env, text=True, capture_output=True, check=False,
+                      )
+                      if st.returncode == 0:
+                          break
+                      assert server.poll() is None, f"server exited early: {server.stderr.read().decode(errors='replace')}"
+                      assert time.monotonic() < deadline, "hook server did not become ready"
+                      time.sleep(0.05)
+                  # Mutate PATH with a decoy binary exiting 99 and verify exact allow (0) & block (2).
+                  hijack_dir = root / "hijack"
+                  hijack_dir.mkdir(mode=0o700)
+                  decoy = hijack_dir / "agent-gen-hook-dispatch"
+                  decoy.write_text("#!/bin/sh\necho HIJACKED >&2\nexit 99\n", encoding="utf-8")
+                  decoy.chmod(0o755)
+                  hijack_env = {**env, "PATH": f"{hijack_dir}:/usr/bin:/bin"}
+                  allow_payload = json.dumps({
+                      "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                      "tool_input": {"command": "ls -la"},
+                  })
+                  block_payload = json.dumps({
+                      "hook_event_name": "PreToolUse", "tool_name": "Bash",
+                      "tool_input": {"command": "rm -rf /tmp/release-consumer-test"},
+                  })
+                  allow_res = subprocess.run(
+                      ["/bin/sh", "-c", cmd], input=allow_payload, cwd=project,
+                      env=hijack_env, text=True, capture_output=True, check=False, timeout=30,
+                  )
+                  assert allow_res.returncode == 0, (allow_res.returncode, allow_res.stdout, allow_res.stderr)
+                  assert "HIJACKED" not in allow_res.stderr
+                  block_res = subprocess.run(
+                      ["/bin/sh", "-c", cmd], input=block_payload, cwd=project,
+                      env=hijack_env, text=True, capture_output=True, check=False, timeout=30,
+                  )
+                  assert block_res.returncode == 2, (block_res.returncode, block_res.stdout, block_res.stderr)
+                  assert "HIJACKED" not in block_res.stderr
+              finally:
+                  server.send_signal(signal.SIGTERM)
+                  server.communicate(timeout=15)
           PY
 
   publish:
-    needs: [build-python, assemble, verify-consumers]
+    needs: [build-python, assemble, verify-python-consumers, verify-consumers]
     if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -331,13 +460,15 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
-      - name: Smoke install umbrella wheel
+      - name: Smoke install umbrella wheel from candidate dist
         shell: bash
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/release-wheel-smoke"
-          "$RUNNER_TEMP/release-wheel-smoke/bin/python" -m pip install --no-deps dist/artagon_skills_eval-*.whl
+          "$RUNNER_TEMP/release-wheel-smoke/bin/python" -m pip install --disable-pip-version-check \
+            --find-links dist dist/artagon_skills_eval-*.whl
           "$RUNNER_TEMP/release-wheel-smoke/bin/python" -c 'import artagon_skills_eval'
+          "$RUNNER_TEMP/release-wheel-smoke/bin/harness-eval" --help >/dev/null
       - name: Create GitHub release
         shell: bash
         env:

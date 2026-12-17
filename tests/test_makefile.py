@@ -98,13 +98,30 @@ def test_makefile_gate_contract_and_cli_narrowing_refusal(make_bin: str) -> None
     assert proc_args.returncode == 2
     assert "FILES and PYTEST_ARGS must be empty" in proc_args.stderr
 
-    # Verify dry-run gate recipe clears PYTEST_ADDOPTS, forces ci profile, and enforces polyglot gates.
-    proc_dry = _run_make(make_bin, "-n", "gate")
+    # Verify dry-run gate recipe clears PYTEST_ADDOPTS on EVERY pytest leg and enforces polyglot gates.
+    proc_check = _run_make(make_bin, "-n", "check")
+    assert proc_check.returncode == 0, proc_check.stderr
+    assert "run_cargo_deny.py" in proc_check.stdout
+    assert "--mode offline" in proc_check.stdout
+    for target_name in ("rust-fmt", "rust-clippy", "rust-deny", "rust-build"):
+        proc_t = _run_make(make_bin, "-n", target_name)
+        assert proc_t.returncode == 0, (target_name, proc_t.stderr)
+
+    proc_dry = _run_make(make_bin, "-n", "gate", env={"PYTEST_ADDOPTS": "--collect-only"})
     assert proc_dry.returncode == 0, proc_dry.stderr
     assert "env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci" in proc_dry.stdout
     assert "run_cargo_deny.py" in proc_dry.stdout
     assert "--mode online" in proc_dry.stdout
+    assert "--path-prefix packages/artagon-agent-gen/src/" in proc_dry.stdout
     assert 'pytest -m "not typing and not rust_e2e" --cov --fail-on-skip -q' in proc_dry.stdout
+    # Every pytest invocation emitted by `make -n gate` (after joining \\\n continuations) must clear PYTEST_ADDOPTS.
+    joined_commands = proc_dry.stdout.replace("\\\n", " ")
+    pytest_lines = [line for line in joined_commands.splitlines() if "pytest" in line]
+    assert len(pytest_lines) >= 5, pytest_lines
+    for line in pytest_lines:
+        assert "env -u PYTEST_ADDOPTS" in line, (
+            f"Gate pytest command missing PYTEST_ADDOPTS clear: {line}"
+        )
 
 
 @pytest.mark.parametrize("make_bin", _available_makes())

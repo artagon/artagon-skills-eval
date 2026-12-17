@@ -45,12 +45,15 @@ def _write_report(
             "num_branches": total,
             "percent_covered": combined_pct,
         },
-        "files": files
-        or {
-            "packages/artagon-agent-gen/src/artagon_agent_gen/a.py": {
-                "summary": {"covered_branches": covered, "num_branches": total}
+        "files": (
+            files
+            if files is not None
+            else {
+                "packages/artagon-agent-gen/src/artagon_agent_gen/a.py": {
+                    "summary": {"covered_branches": covered, "num_branches": total}
+                }
             }
-        },
+        ),
     }
     _ = path.write_text(json.dumps(payload), encoding="utf-8")
     return path
@@ -118,6 +121,27 @@ def test_fails_closed_on_missing_symlink_malformed_zero_and_stale_reports(tmp_pa
 
     zero = _write_report(tmp_path / "zero.json", covered=0, total=0)
     assert mod.main(["--coverage-json", str(zero)]) == 2
+
+    # QA-07: Empty `files` with positive totals and disagreeing totals must fail closed.
+    empty_files = _write_report(tmp_path / "empty_files.json", covered=10, total=10, files={})
+    assert mod.main(["--coverage-json", str(empty_files)]) == 2
+
+    mismatch = _write_report(
+        tmp_path / "mismatch.json",
+        covered=100,
+        total=100,
+        files={
+            "packages/artagon-agent-gen/src/a.py": {
+                "summary": {"covered_branches": 1, "num_branches": 10}
+            }
+        },
+    )
+    assert mod.main(["--coverage-json", str(mismatch)]) == 2
+
+    valid = _write_report(tmp_path / "valid.json", covered=90, total=100)
+    assert mod.main(["--coverage-json", str(valid), "--max-age-seconds", "inf"]) == 2
+    assert mod.main(["--coverage-json", str(valid), "--max-age-seconds", "nan"]) == 2
+    assert mod.main(["--coverage-json", str(valid), "--min-branch-pct", "nan"]) == 2
 
     real = _write_report(tmp_path / "real.json", covered=90, total=100)
     link = tmp_path / "link.json"

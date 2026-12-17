@@ -27,9 +27,9 @@ from artagon_agent_gen.domain.hooks.policy_routing import (
 from artagon_agent_gen.domain.primitives import RawKebabSlug, RawSha256Hex
 from artagon_agent_gen.shell.bootstrap import AppContext
 from artagon_agent_gen.shell.hooks._delegate import (
-    BINARY_ENV,
     default_dev_release_dir,
     resolve_hooks_binary,
+    try_resolve_hooks_binary,
 )
 from artagon_agent_gen.shell.hooks._trust_pins import merge_hook_pins
 from artagon_agent_gen.shell.hooks.compiler import HookCompileResult
@@ -57,29 +57,32 @@ PinsOpt = Annotated[
 DEFAULT_PORT = DEFAULT_HOOK_SERVER_PORT
 
 
-def _resolve_dispatch_command() -> str:
+def _resolve_dispatch_command(*, require_binary: bool) -> str:
     env = os.environ
-    explicit = bool(env.get(BINARY_ENV["dispatch"]))
-    try:
-        resolved = resolve_hooks_binary(
-            "dispatch", env=env, dev_release_dir=default_dev_release_dir()
-        )
-    except Exception:
-        if explicit:
-            raise
-        return DEFAULT_DISPATCH_COMMAND
-    return str(resolved)
+    dev_dir = default_dev_release_dir()
+    if require_binary:
+        return str(resolve_hooks_binary("dispatch", env=env, dev_release_dir=dev_dir))
+    resolved = try_resolve_hooks_binary("dispatch", env=env, dev_release_dir=dev_dir)
+    return DEFAULT_DISPATCH_COMMAND if resolved is None else str(resolved)
 
 
 def build_policy_routing(
-    *, fast_server: bool, port: int, allow_loopback_http: bool
+    *,
+    fast_server: bool,
+    port: int,
+    allow_loopback_http: bool,
+    require_dispatch_binary: bool = True,
 ) -> PolicyRouting:
     """Build operator-selected policy routing, binding authenticated dispatch path when deployed."""
     return PolicyRouting(
         mode="dispatch" if fast_server else "http",
         port=port,
         allow_loopback_http=allow_loopback_http,
-        dispatch_command=_resolve_dispatch_command() if fast_server else DEFAULT_DISPATCH_COMMAND,
+        dispatch_command=(
+            _resolve_dispatch_command(require_binary=require_dispatch_binary)
+            if fast_server
+            else DEFAULT_DISPATCH_COMMAND
+        ),
     )
 
 

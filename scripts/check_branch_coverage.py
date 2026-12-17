@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import time
 from collections.abc import Sequence
@@ -77,8 +78,30 @@ def _summarize_totals(data: dict[str, object]) -> tuple[int, int, int]:
     covered = _parse_int(totals_map, "covered_branches", "totals")
     total = _parse_int(totals_map, "num_branches", "totals")
     files_obj = data.get("files")
-    file_count = len(cast(dict[str, object], files_obj)) if isinstance(files_obj, dict) else 0
+    if not isinstance(files_obj, dict) or not files_obj:
+        _fail("coverage JSON 'files' must be a non-empty object")
+    files_covered, files_total, file_count = _summarize_prefix(files_obj, "")
+    if files_covered != covered or files_total != total:
+        _fail(
+            f"coverage JSON totals ({covered}/{total}) disagree with files sum "
+            f"({files_covered}/{files_total})"
+        )
     return covered, total, file_count
+
+
+def _check_freshness(
+    coverage_json: Path,
+    max_age_seconds: float | None,
+    now_epoch: float | None,
+) -> None:
+    if max_age_seconds is None:
+        return
+    if not math.isfinite(max_age_seconds) or max_age_seconds < 0.0:
+        _fail("--max-age-seconds must be a finite non-negative number")
+    now = time.time() if now_epoch is None else now_epoch
+    age = now - coverage_json.stat().st_mtime
+    if age > max_age_seconds or age < -5.0:
+        _fail(f"Coverage JSON is stale (age={age:.1f}s, limit={max_age_seconds:.1f}s)")
 
 
 def _load_coverage_json(
@@ -89,11 +112,7 @@ def _load_coverage_json(
 ) -> dict[str, object]:
     if coverage_json.is_symlink() or not coverage_json.is_file():
         _fail(f"Coverage JSON is missing or not a regular file: {coverage_json}")
-    if max_age_seconds is not None:
-        now = time.time() if now_epoch is None else now_epoch
-        age = now - coverage_json.stat().st_mtime
-        if age > max_age_seconds or age < -5.0:
-            _fail(f"Coverage JSON is stale (age={age:.1f}s, limit={max_age_seconds:.1f}s)")
+    _check_freshness(coverage_json, max_age_seconds, now_epoch)
     try:
         loaded = cast(object, json.loads(coverage_json.read_text(encoding="utf-8")))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -167,8 +186,8 @@ def _emit(ok: bool, summary: BranchSummary | None, min_pct: float, fmt: str, msg
 
 
 def _validate_threshold(min_branch_pct: float) -> None:
-    if min_branch_pct <= 0.0 or min_branch_pct > 100.0:
-        _fail("--min-branch-pct must be in (0, 100]")
+    if not math.isfinite(min_branch_pct) or min_branch_pct <= 0.0 or min_branch_pct > 100.0:
+        _fail("--min-branch-pct must be a finite number in (0, 100]")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

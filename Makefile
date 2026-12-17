@@ -46,9 +46,9 @@ RUST_DENY_POLICY := rust/agent-gen-hooks-rs/deny.toml
 
 ALL_TARGETS := help doctor sync fmt fmt-check fix lint typecheck ast-test ast-scan ast \
 	complexity loc-check imports codex-rules-check rules-check arch openspec-check \
-	skills-check nix-check security rust-check rust-test check-fast check-diff check \
-	test-prop test-hotpath test-typing test-rust-e2e agent-gen-test test-fast \
-	test gate
+	skills-check nix-check security rust-fmt rust-clippy rust-deny rust-build rust-check \
+	rust-test check-fast check-diff check test-prop test-hotpath test-typing test-rust-e2e \
+	agent-gen-test test-fast test gate
 HELP_TARGETS := $(addprefix help-,$(ALL_TARGETS))
 
 .PHONY: $(ALL_TARGETS) $(HELP_TARGETS)
@@ -154,22 +154,35 @@ nix-check:
 security:
 	@$(STRICT) $(UV_RUN) bandit -r packages/artagon-agent-gen/src -ll -q
 
-rust-check:
-	@$(STRICT) cargo fmt --all --manifest-path $(RUST_MANIFEST) --check && \
-	cargo clippy --manifest-path $(RUST_MANIFEST) --workspace --all-targets --locked -- -D warnings && \
-	$(UV_RUN) python scripts/run_cargo_deny.py --manifest $(RUST_MANIFEST) --policy $(RUST_DENY_POLICY) --mode offline
+rust-fmt:
+	@$(STRICT) cargo fmt --all --manifest-path $(RUST_MANIFEST) --check
+
+rust-clippy:
+	@$(STRICT) cargo clippy --manifest-path $(RUST_MANIFEST) --workspace --all-targets --locked -- -D warnings
+
+rust-deny:
+	@$(STRICT) $(UV_RUN) python scripts/run_cargo_deny.py --manifest $(RUST_MANIFEST) --policy $(RUST_DENY_POLICY) --mode offline
+
+rust-build:
+	@$(STRICT) cargo build --manifest-path $(RUST_MANIFEST) --release --locked --workspace
+
+rust-check: rust-fmt rust-clippy rust-deny
 
 rust-test:
 	@$(STRICT) cargo test --manifest-path $(RUST_MANIFEST) --workspace --locked && \
-	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-ipc --features client-http --test https && \
-	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-server --features otlp --test transports
+	https_out="$$(cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-ipc --features client-http --test https)" && \
+	printf '%s\n' "$$https_out" && \
+	printf '%s\n' "$$https_out" | $(UV_RUN) python -c 'import sys; text = sys.stdin.read(); assert "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok" in text, text' && \
+	otlp_out="$$(cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-server --features otlp --test transports)" && \
+	printf '%s\n' "$$otlp_out" && \
+	printf '%s\n' "$$otlp_out" | $(UV_RUN) python -c 'import sys; text = sys.stdin.read(); assert "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok" in text, text'
 
 check-fast: lint fmt-check complexity loc-check ast rules-check
 
 check-diff:
 	@$(STRICT) $(UV_RUN) python scripts/check_diff.py
 
-check: check-fast typecheck imports openspec-check skills-check nix-check
+check: check-fast typecheck imports openspec-check skills-check nix-check rust-check
 
 test-prop:
 	@$(STRICT) $(UV_RUN) python scripts/check_diff.py --tool pytest-prop
@@ -178,11 +191,10 @@ test-hotpath:
 	@$(STRICT) $(UV_RUN) python scripts/check_diff.py --tool pytest-hotpath
 
 test-typing:
-	@$(STRICT) $(UV_RUN) pytest -m typing --fail-on-skip -q
+	@$(STRICT) env -u PYTEST_ADDOPTS $(UV_RUN) pytest -m typing --fail-on-skip -q
 
-test-rust-e2e:
-	@$(STRICT) cargo build --manifest-path $(RUST_MANIFEST) --release --locked --workspace && \
-	AGENT_GEN_HOOKS_NO_BUILD=1 $(UV_RUN) pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
+test-rust-e2e: rust-build
+	@$(STRICT) env -u PYTEST_ADDOPTS AGENT_GEN_HOOKS_NO_BUILD=1 $(UV_RUN) pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
 
 agent-gen-test:
 	@$(STRICT) cov_json="$$(mktemp "$${TMPDIR:-/tmp}/agent-gen-cov.XXXXXX.json")"; \
@@ -191,7 +203,7 @@ agent-gen-test:
 		$(UV_RUN) pytest packages/artagon-agent-gen/tests -m "not typing and not rust_e2e" \
 		--cov=artagon_agent_gen --cov-branch --cov-fail-under=0 --cov-report="json:$$cov_json" \
 		--fail-on-skip -q && \
-	$(UV_RUN) python scripts/check_branch_coverage.py --coverage-json "$$cov_json" --min-branch-pct 85 --max-age-seconds 600
+	$(UV_RUN) python scripts/check_branch_coverage.py --coverage-json "$$cov_json" --path-prefix packages/artagon-agent-gen/src/ --min-branch-pct 85 --max-age-seconds 600
 
 test-fast:
 	@$(STRICT) $(UV_RUN) python scripts/check_diff.py --tool pytest-fast
@@ -206,9 +218,7 @@ gate:
 	fi
 	@$(MAKE) check
 	@$(MAKE) security
-	@$(STRICT) cargo fmt --all --manifest-path $(RUST_MANIFEST) --check && \
-	cargo clippy --manifest-path $(RUST_MANIFEST) --workspace --all-targets --locked -- -D warnings && \
-	$(UV_RUN) python scripts/run_cargo_deny.py --manifest $(RUST_MANIFEST) --policy $(RUST_DENY_POLICY) --mode online
+	@$(STRICT) $(UV_RUN) python scripts/run_cargo_deny.py --manifest $(RUST_MANIFEST) --policy $(RUST_DENY_POLICY) --mode online
 	@$(MAKE) rust-test
 	@$(MAKE) test-rust-e2e
 	@$(MAKE) test-typing

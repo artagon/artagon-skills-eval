@@ -26,11 +26,17 @@ _CHILD = textwrap.dedent(
     from artagon_agent_gen.ports.filesystem import PinnedRootId
     from artagon_agent_gen.shell._fs_locks import root_write_lock
     rid = PinnedRootId(dev=int(sys.argv[1]), ino=int(sys.argv[2]), canonical_root="/x")
-    with root_write_lock(rid, env={"XDG_RUNTIME_DIR": sys.argv[3]}):
+    base_override = (sys.argv[3], ("ag", "locks")) if len(sys.argv) > 3 and sys.argv[3] else None
+    with root_write_lock(rid, base_override=base_override):
         print("locked", flush=True)
         sys.stdin.readline()
     """
 )
+
+
+def _override(base: Path) -> tuple[str, tuple[str, ...]]:
+    base.mkdir(exist_ok=True)
+    return str(base), ("ag", "locks")
 
 
 def _env(base: Path) -> dict[str, str]:
@@ -49,25 +55,18 @@ def _assert_unsafe(exc: pytest.ExceptionInfo[DomainError]) -> None:
 
 
 def test_lock_base_dir_precedence() -> None:
-    xdg = _fs_locks.lock_base_dir({"XDG_RUNTIME_DIR": "/run/u", "TMPDIR": "/t"})
-    assert xdg == ("/run/u", ("ag", "locks"))
-    # A06: process TMPDIR must NOT split lock identity across cooperating writers.
-    rel_xdg_base, rel_xdg_subdirs = _fs_locks.lock_base_dir(
-        {"XDG_RUNTIME_DIR": "rel", "TMPDIR": "/custom/tmp"}
-    )
-    assert rel_xdg_base != "/custom/tmp"
-    assert rel_xdg_base in ("/tmp", "/private/tmp")
-    assert rel_xdg_subdirs == (f"ag-{os.geteuid()}", "locks")
-    base_a, subdirs_a = _fs_locks.lock_base_dir({"TMPDIR": "/tmp/a"})
-    base_b, subdirs_b = _fs_locks.lock_base_dir({"TMPDIR": "/tmp/b"})
-    assert (base_a, subdirs_a) == (base_b, subdirs_b)
-    assert os.path.isabs(base_a)
-    assert subdirs_a == (f"ag-{os.geteuid()}", "locks")
+    # QA-11 / F9: Neither XDG_RUNTIME_DIR nor TMPDIR may split lock identity across writers.
+    xdg_a = _fs_locks.lock_base_dir({"XDG_RUNTIME_DIR": "/run/u1", "TMPDIR": "/t1"})
+    xdg_b = _fs_locks.lock_base_dir({"XDG_RUNTIME_DIR": "/run/u2", "TMPDIR": "/t2"})
+    empty = _fs_locks.lock_base_dir({})
+    assert xdg_a == xdg_b == empty
+    assert xdg_a[0] in ("/tmp", "/private/tmp")
+    assert xdg_a[1] == (f"ag-{os.geteuid()}", "locks")
 
 
 def test_lock_dirs_private_and_lockfile_never_unlinked(tmp_path: Path) -> None:
-    env = _env(tmp_path / "run")
-    with _fs_locks.root_write_lock(_RID, env=env):
+    override = _override(tmp_path / "run")
+    with _fs_locks.root_write_lock(_RID, base_override=override):
         lock_dir = tmp_path / "run" / "ag" / "locks"
         for d in (lock_dir.parent, lock_dir):
             st = d.lstat()
@@ -76,11 +75,14 @@ def test_lock_dirs_private_and_lockfile_never_unlinked(tmp_path: Path) -> None:
         lock_file = lock_dir / "11-22.lock"
         ino = lock_file.lstat().st_ino
         # Same-process second acquisition contends (flock is per open file description).
-        with pytest.raises(DomainError) as exc, _fs_locks.root_write_lock(_RID, env=env):
+        with (
+            pytest.raises(DomainError) as exc,
+            _fs_locks.root_write_lock(_RID, base_override=override),
+        ):
             pass
         _assert_conflict(exc)
     assert lock_file.lstat().st_ino == ino
-    with _fs_locks.root_write_lock(_RID, env=env):
+    with _fs_locks.root_write_lock(_RID, base_override=override):
         pass
     assert lock_file.lstat().st_ino == ino
 
@@ -91,7 +93,10 @@ def test_lock_dir_wrong_mode_symlink_and_owner_rejected(
     wide = tmp_path / "wide"
     (wide / "ag").mkdir(parents=True)
     (wide / "ag").chmod(0o755)
-    with pytest.raises(DomainError) as mode_exc, _fs_locks.root_write_lock(_RID, env=_env(wide)):
+    with (
+        pytest.raises(DomainError) as mode_exc,
+        _fs_locks.root_write_lock(_RID, base_override=_override(wide)),
+    ):
         pass
     _assert_unsafe(mode_exc)
 
@@ -100,52 +105,75 @@ def test_lock_dir_wrong_mode_symlink_and_owner_rejected(
     real = tmp_path / "real"
     real.mkdir(mode=0o700)
     (linked / "ag").symlink_to(real)
-    with pytest.raises(DomainError) as link_exc, _fs_locks.root_write_lock(_RID, env=_env(linked)):
+    with (
+        pytest.raises(DomainError) as link_exc,
+        _fs_locks.root_write_lock(_RID, base_override=_override(linked)),
+    ):
         pass
     _assert_unsafe(link_exc)
 
     monkeypatch.setattr(_fs_locks, "_current_euid", lambda: os.geteuid() + 1)
     with (
         pytest.raises(DomainError) as own_exc,
-        _fs_locks.root_write_lock(_RID, env=_env(tmp_path / "own")),
+        _fs_locks.root_write_lock(_RID, base_override=_override(tmp_path / "own")),
     ):
         pass
     _assert_unsafe(own_exc)
 
 
 def test_lockfile_symlink_rejected(tmp_path: Path) -> None:
-    env = _env(tmp_path / "run")
-    with _fs_locks.root_write_lock(_RID, env=env):
+    override = _override(tmp_path / "run")
+    with _fs_locks.root_write_lock(_RID, base_override=override):
         pass
     lock_file = tmp_path / "run" / "ag" / "locks" / "11-22.lock"
     lock_file.unlink()
     lock_file.symlink_to(tmp_path / "elsewhere.lock")
-    with pytest.raises(DomainError) as exc, _fs_locks.root_write_lock(_RID, env=env):
+    with pytest.raises(DomainError) as exc, _fs_locks.root_write_lock(_RID, base_override=override):
         pass
     _assert_unsafe(exc)
 
 
 def test_child_process_holding_lock_causes_cas_conflict(tmp_path: Path) -> None:
-    env = _env(tmp_path / "run")
+    # QA-11: Two processes with DIFFERENT XDG_RUNTIME_DIR and TMPDIR contend on the SAME real root.
+    work = _work(tmp_path, {"seed.txt": b"initial"})
+    st = work.stat()
+    rid = PinnedRootId(dev=st.st_dev, ino=st.st_ino, canonical_root=str(work))
+    xdg_a = tmp_path / "xdg_a"
+    xdg_b = tmp_path / "xdg_b"
+    tmp_a = tmp_path / "tmp_a"
+    tmp_b = tmp_path / "tmp_b"
+    for d in (xdg_a, xdg_b, tmp_a, tmp_b):
+        d.mkdir(mode=0o700)
+    child_env = {**os.environ, "XDG_RUNTIME_DIR": str(xdg_a), "TMPDIR": str(tmp_a)}
     proc = subprocess.Popen(
-        [sys.executable, "-c", _CHILD, "11", "22", env["XDG_RUNTIME_DIR"]],
+        [sys.executable, "-c", _CHILD, str(rid.dev), str(rid.ino), ""],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
+        env=child_env,
         text=True,
     )
     assert proc.stdin is not None
     assert proc.stdout is not None
+    fs = DirFdFilesystemAdapter()
     try:
         assert proc.stdout.readline().strip() == "locked"
-        with pytest.raises(DomainError) as exc, _fs_locks.root_write_lock(_RID, env=env):
-            pass
+        with (
+            fs.open_root(work, writable=True) as root,
+            pytest.raises(DomainError) as exc,
+        ):
+            fs.write_batch_atomic_cas(
+                root,
+                [_entry("seed.txt", b"should-not-write", None)],
+                lock_env={"XDG_RUNTIME_DIR": str(xdg_b), "TMPDIR": str(tmp_b)},
+            )
         _assert_conflict(exc)
+        assert (work / "seed.txt").read_bytes() == b"initial"
     finally:
         proc.stdin.write("\n")
         proc.stdin.close()
         assert proc.wait(timeout=30) == 0
         proc.stdout.close()
-    with _fs_locks.root_write_lock(_RID, env=env):
+    with _fs_locks.root_write_lock(rid, env={"XDG_RUNTIME_DIR": str(xdg_b), "TMPDIR": str(tmp_b)}):
         pass
 
 
@@ -169,14 +197,14 @@ def _swap_after_flock(monkeypatch: pytest.MonkeyPatch, lock_file: Path, times: i
 def test_inode_swap_retries_once_then_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    env = _env(tmp_path / "run")
+    override = _override(tmp_path / "run")
     lock_file = tmp_path / "run" / "ag" / "locks" / "11-22.lock"
     calls = _swap_after_flock(monkeypatch, lock_file, times=1)
-    with _fs_locks.root_write_lock(_RID, env=env):
+    with _fs_locks.root_write_lock(_RID, base_override=override):
         assert len(calls) == 2  # first inode swapped away, retry locked the live inode
     monkeypatch.undo()
     calls = _swap_after_flock(monkeypatch, lock_file, times=99)
-    with pytest.raises(DomainError) as exc, _fs_locks.root_write_lock(_RID, env=env):
+    with pytest.raises(DomainError) as exc, _fs_locks.root_write_lock(_RID, base_override=override):
         pass
     _assert_conflict(exc)
     assert len(calls) == 2
@@ -221,7 +249,8 @@ def test_batch_creates_and_replaces_under_lock(tmp_path: Path) -> None:
     assert (work / "nested" / "fresh.txt").stat().st_nlink == 1
     assert snaps[1].ino == (work / "nested" / "fresh.txt").stat().st_ino
     assert _tmp_leftovers(work) == []
-    assert (tmp_path / "run" / "ag" / "locks").is_dir()
+    lock_base, lock_subdirs = _fs_locks.lock_base_dir(env)
+    assert Path(lock_base, *lock_subdirs).is_dir()
     assert not (work / "ag").exists()  # lock lives off-worktree
 
 

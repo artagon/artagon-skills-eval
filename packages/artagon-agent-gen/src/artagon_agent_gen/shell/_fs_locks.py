@@ -1,9 +1,11 @@
 """Off-worktree, never-unlinked ``fcntl.flock`` root write locks (WP6).
 
-Lockfiles live at ``$XDG_RUNTIME_DIR/ag/locks/<dev>-<ino>.lock``, else
-``$TMPDIR/ag/locks/<dev>-<ino>.lock``. When neither variable holds an absolute path,
-the shared ``tempfile.gettempdir()`` fallback uses a per-UID ``ag-<euid>/locks``
-directory so users never contend for one shared ``ag`` directory.
+Lockfiles live under a single canonical per-UID temporary directory
+(``/private/tmp/ag-<euid>/locks/<dev>-<ino>.lock`` on macOS,
+``/tmp/ag-<euid>/locks/<dev>-<ino>.lock`` on Linux) independent of ambient
+``TMPDIR`` and ``XDG_RUNTIME_DIR`` so cooperating writers for the same UID
+and target root always contend on the exact same lock inode regardless of
+invocation environment.
 
 Every lock directory is created ``0o700``, opened ``O_DIRECTORY | O_NOFOLLOW``, and
 ``fstat``-verified (directory, owned by ``geteuid()``, no group/other bits); any
@@ -58,11 +60,9 @@ def _conflict(message: str) -> DomainError:
     )
 
 
-def lock_base_dir(env: Mapping[str, str]) -> tuple[str, tuple[str, ...]]:
-    """Return ``(base_dir, subdirs)`` independent of process ``TMPDIR``."""
-    xdg = env.get("XDG_RUNTIME_DIR", "")
-    if xdg and os.path.isabs(xdg):
-        return xdg, ("ag", "locks")
+def lock_base_dir(env: Mapping[str, str] | None = None) -> tuple[str, tuple[str, ...]]:
+    """Return canonical per-UID ``(base_dir, subdirs)`` independent of ``TMPDIR`` and ``XDG_RUNTIME_DIR``."""
+    _ = env
     base = (
         "/private/tmp"  # nosec B108
         if sys.platform == "darwin" and os.path.isdir("/private/tmp")
@@ -109,9 +109,13 @@ def _open_private_dir(parent_fd: int, seg: str) -> int:
     return fd
 
 
-def open_lock_dir(env: Mapping[str, str]) -> int:
+def open_lock_dir(
+    env: Mapping[str, str] | None = None,
+    *,
+    base_override: tuple[str, tuple[str, ...]] | None = None,
+) -> int:
     """Open (creating as needed) the verified per-UID lock directory; caller closes it."""
-    base, subdirs = lock_base_dir(env)
+    base, subdirs = lock_base_dir(env) if base_override is None else base_override
     cur_fd, _ = open_root_dirfd(Path(base))
     try:
         for seg in subdirs:
@@ -202,9 +206,10 @@ def root_write_lock(
     root_id: PinnedRootId,
     *,
     env: Mapping[str, str] | None = None,
+    base_override: tuple[str, tuple[str, ...]] | None = None,
 ) -> Generator[None]:
     """Hold the exclusive off-worktree write lock for ``root_id`` (never unlinked)."""
-    dir_fd = open_lock_dir(os.environ if env is None else env)
+    dir_fd = open_lock_dir(os.environ if env is None else env, base_override=base_override)
     try:
         lock_fd = acquire_lock(dir_fd, lock_name(root_id))
     finally:

@@ -8,6 +8,7 @@ from typing import cast
 
 import pytest
 import yaml
+from expression import Ok
 
 from artagon_agent_gen.domain.harnesses import (
     HARNESS_REGISTRY,
@@ -15,6 +16,7 @@ from artagon_agent_gen.domain.harnesses import (
     get_harness_profile,
 )
 from artagon_agent_gen.domain.harnesses.registry import assert_all_descriptors_consistent
+from artagon_eval_core.shell.catalog_loader import load_all_capabilities
 
 _EVAL_TO_AGENT_GEN_ID: dict[str, HarnessId] = {
     "agy": HarnessId.ANTIGRAVITY,
@@ -22,6 +24,10 @@ _EVAL_TO_AGENT_GEN_ID: dict[str, HarnessId] = {
     "codex": HarnessId.CODEX,
     "copilot": HarnessId.COPILOT,
     "grok": HarnessId.GROK,
+}
+_EXPECTED_CAMPAIGN_HARNESSES: frozenset[str] = frozenset({"agy", "claude", "codex", "copilot"})
+_PINNED_NON_CAMPAIGN_DIVERGENCE: dict[str, tuple[str, str]] = {
+    "grok": (".grok/settings.json", ".grok/hooks"),
 }
 
 
@@ -41,6 +47,9 @@ def test_every_eval_core_harness_maps_to_canonical_agent_gen_profile() -> None:
     assert_all_descriptors_consistent()
     eval_harnesses = _load_eval_harness_yamls()
     assert set(eval_harnesses) == set(_EVAL_TO_AGENT_GEN_ID)
+    campaign_loaded = load_all_capabilities(campaign_only=True)
+    assert isinstance(campaign_loaded, Ok)
+    assert set(campaign_loaded.ok) == _EXPECTED_CAMPAIGN_HARNESSES
     for eval_name, expected_id in _EVAL_TO_AGENT_GEN_ID.items():
         profile = get_harness_profile(eval_name)
         assert profile.harness_id is expected_id
@@ -51,6 +60,9 @@ def test_every_eval_core_harness_maps_to_canonical_agent_gen_profile() -> None:
 def test_shared_harness_hook_env_and_workspace_paths_align(eval_name: str) -> None:
     eval_doc = _load_eval_harness_yamls()[eval_name]
     profile = get_harness_profile(eval_name)
+    campaign_loaded = load_all_capabilities(campaign_only=True)
+    assert isinstance(campaign_loaded, Ok)
+    campaign_names = set(campaign_loaded.ok)
 
     hooks_section = cast(dict[str, object], eval_doc["hooks"])
     home_env = hooks_section.get("home_env_var")
@@ -63,19 +75,24 @@ def test_shared_harness_hook_env_and_workspace_paths_align(eval_name: str) -> No
         )
 
     workspace_hook_rel = str(hooks_section["workspace_hook_rel"])
-    if "hooks" in profile.paths:
-        ag_hook_projects = {str(p) for p in profile.paths["hooks"].project}
-        if bool(eval_doc.get("campaign_v1_supported")):
-            # Active eval harnesses must align directly with agent-gen project hook paths.
-            assert any(
-                workspace_hook_rel == proj or workspace_hook_rel.startswith(f"{proj}/")
-                for proj in ag_hook_projects
-            ), f"{eval_name}: {workspace_hook_rel!r} not aligned with {sorted(ag_hook_projects)}"
-        else:
-            # Non-campaign harnesses (e.g. grok) must share the same top-level workspace dot-root.
-            eval_root = workspace_hook_rel.split("/", 1)[0]
-            ag_roots = {proj.split("/", 1)[0] for proj in ag_hook_projects}
-            assert eval_root in ag_roots, f"{eval_name}: {eval_root!r} not in {sorted(ag_roots)}"
+    assert "hooks" in profile.paths, f"{eval_name}: agent-gen profile missing hooks surface"
+    ag_hook_projects = {str(p) for p in profile.paths["hooks"].project}
+    assert ag_hook_projects, f"{eval_name}: agent-gen profile has empty hooks.project paths"
+    if eval_name in campaign_names:
+        # Active eval harnesses must align directly with agent-gen project hook paths.
+        assert any(
+            workspace_hook_rel == proj or workspace_hook_rel.startswith(f"{proj}/")
+            for proj in ag_hook_projects
+        ), f"{eval_name}: {workspace_hook_rel!r} not aligned with {sorted(ag_hook_projects)}"
+    else:
+        # Non-campaign divergence must be explicitly pinned (currently only grok).
+        assert eval_name in _PINNED_NON_CAMPAIGN_DIVERGENCE, (
+            f"Unpinned non-campaign harness: {eval_name}"
+        )
+        expected_eval_path, expected_ag_path = _PINNED_NON_CAMPAIGN_DIVERGENCE[eval_name]
+        assert workspace_hook_rel == expected_eval_path
+        assert expected_ag_path in ag_hook_projects
+        assert workspace_hook_rel.split("/", 1)[0] == expected_ag_path.split("/", 1)[0]
 
 
 def test_eval_core_and_agent_gen_share_canonical_plugin_manifest_roots() -> None:

@@ -79,6 +79,7 @@ def _compile(
     opts: _HooksOptions,
     *,
     extra_roots: tuple[Path, ...] = (),
+    require_dispatch_binary: bool = True,
 ) -> tuple[HookCompileResult, AppContext]:
     app_ctx, trust = build_hooks_trust(
         ctx,
@@ -91,6 +92,7 @@ def _compile(
         fast_server=opts.fast_server,
         port=opts.port,
         allow_loopback_http=opts.allow_loopback_http,
+        require_dispatch_binary=require_dispatch_binary,
     )
     result = load_and_compile_hooks(
         spec,
@@ -250,7 +252,7 @@ def cmd_hooks_validate(
         allow_loopback_http=allow_loopback_http,
     )
     try:
-        result, _ = _compile(ctx, spec, opts)
+        result, _ = _compile(ctx, spec, opts, require_dispatch_binary=False)
     except DomainError as exc:
         emit_domain_error(output_format, "hooks validate", exc)
         raise typer.Exit(code=int(exc.exit_code)) from None

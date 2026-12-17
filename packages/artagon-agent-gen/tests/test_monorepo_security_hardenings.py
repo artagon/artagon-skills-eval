@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import builtins
+import contextlib
 import json
 import os
 import resource
 import shutil
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -275,18 +278,39 @@ def test_a02_trust_pin_loader_hardened_negative_matrix(tmp_path: Path) -> None:
         _trust_pins.load_hook_allowlist(hard_a, project_roots=(project_root,))
     assert hard_exc.value.exit_code is ExitCode.TRUST_DENIED
 
-    # 5. FIFO rejected immediately without blocking (O_NONBLOCK | O_NOFOLLOW).
+    # 5. FIFO rejected immediately without blocking (verified via timed subprocess).
     fifo = user_dir / "pipe.toml"
     os.mkfifo(fifo, 0o600)
-    t0 = time.monotonic()
-    with pytest.raises(DomainError) as fifo_exc:
-        _trust_pins.load_hook_allowlist(fifo, project_roots=(project_root,))
-    assert fifo_exc.value.exit_code is ExitCode.TRUST_DENIED
-    assert (time.monotonic() - t0) < 2.0
+    fifo_probe = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys\n"
+                "from pathlib import Path\n"
+                "from artagon_agent_gen.domain.errors import DomainError, ExitCode\n"
+                "from artagon_agent_gen.shell.hooks import _trust_pins\n"
+                "try:\n"
+                "    _trust_pins.load_hook_allowlist(Path(sys.argv[1]), project_roots=(Path(sys.argv[2]),))\n"
+                "    raise SystemExit(99)\n"
+                "except DomainError as exc:\n"
+                "    raise SystemExit(0 if exc.exit_code is ExitCode.TRUST_DENIED else 98)\n"
+            ),
+            str(fifo),
+            str(project_root),
+        ],
+        timeout=3.0,
+        capture_output=True,
+        check=False,
+    )
+    assert fifo_probe.returncode == 0, fifo_probe.stderr
 
-    # 6. Unknown top-level TOML key rejected.
+    # 6. Unknown top-level TOML key placed BEFORE [bundle_pins] with otherwise valid pins rejected.
     extra_key = user_dir / "extra.toml"
-    extra_key.write_text(valid_toml + 'unknown_section = "bad"\n', encoding="utf-8")
+    extra_key.write_text(
+        f'schema_version = "hook-trust/v1"\nunknown_top = "bad"\n[bundle_pins]\ndemo = "{"a" * 64}"\n',
+        encoding="utf-8",
+    )
     extra_key.chmod(0o600)
     with pytest.raises(DomainError) as key_exc:
         _trust_pins.load_hook_allowlist(extra_key, project_roots=(project_root,))
@@ -363,16 +387,17 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
     assert isinstance(flood_res, Error)
     assert flood_res.error.exit_code is ExitCode.POLICY
 
-    # 3. Timeout kills entire process group (child process does not outlive worker).
+    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8).
     pid_file = tmp_path / "child.pid"
     pgroup_dsl = proj / "spawn_child.py"
     pgroup_dsl.write_text(
-        "import subprocess, sys, time\n"
+        "import os, subprocess, sys\n"
         "def build_bundle():\n"
-        f"    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-        f"    open({str(pid_file)!r}, 'w').write(str(p.pid))\n"
-        "    time.sleep(60)\n"
-        "    return {}\n",
+        "    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"    with open({str(pid_file)!r}, 'w', encoding='utf-8') as fh:\n"
+        "        fh.write(str(p.pid))\n"
+        "        fh.flush()\n"
+        "    os._exit(0)\n",
         encoding="utf-8",
     )
     pgroup_dsl.chmod(0o600)
@@ -382,15 +407,25 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
         model_cls=HookBundle,
         project_root=proj,
         trust_python_dsl=True,
-        timeout_sec=1.0,
+        timeout_sec=0.8,
     )
     assert isinstance(pg_res, Error)
     assert pg_res.error.exit_code is ExitCode.POLICY
-    if pid_file.is_file():
-        child_pid = int(pid_file.read_text(encoding="utf-8").strip())
-        time.sleep(0.15)
-        with pytest.raises(ProcessLookupError):
+    assert pid_file.is_file(), "worker must have spawned child before exiting"
+    child_pid = int(pid_file.read_text(encoding="utf-8").strip())
+    deadline = time.monotonic() + 3.0
+    dead = False
+    while time.monotonic() < deadline:
+        try:
             os.kill(child_pid, 0)
+        except ProcessLookupError:
+            dead = True
+            break
+        time.sleep(0.05)
+    if not dead:
+        with contextlib.suppress(OSError):
+            os.kill(child_pid, signal.SIGKILL)
+        pytest.fail(f"Forked DSL descendant pid={child_pid} survived timeout cleanup")
 
 
 # ---------------------------------------------------------------------------
@@ -493,10 +528,19 @@ def test_a04_check_and_hooks_check_never_leak_preexisting_printable_canary(
 def test_a05_ancestor_symlink_rejected_for_read_and_write_roots(
     tmp_path: Path,
     writable: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from artagon_agent_gen.shell import _fs_ops
+
     real_parent = tmp_path / "real_parent"
     real_child = real_parent / "child"
     real_child.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside_child = outside / "child"
+    outside_child.mkdir(parents=True)
+    outside_marker = outside_child / "sentinel.txt"
+    outside_marker.write_text("untouched\n", encoding="utf-8")
+
     sym_parent = tmp_path / "sym_parent"
     sym_parent.symlink_to(real_parent)
     fs = DirFdFilesystemAdapter()
@@ -504,6 +548,28 @@ def test_a05_ancestor_symlink_rejected_for_read_and_write_roots(
         _ = fs.open_root(sym_parent / "child", writable=writable)
     assert exc.value.exit_code is ExitCode.PATH_SAFETY
     assert exc.value.reason_code is ReasonCode.SYMLINK_REJECTED
+
+    # Synchronized swap between parent-dir resolution and child open must fail closed without touching outside.
+    swap_parent = tmp_path / "swap_parent"
+    swap_child = swap_parent / "child"
+    swap_child.mkdir(parents=True)
+    real_open = os.open
+    swapped = False
+
+    def _swap_before_child(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        nonlocal swapped
+        if not swapped and str(path) == "child" and "dir_fd" in kwargs:
+            swapped = True
+            swap_child.rmdir()
+            swap_child.symlink_to(outside_child)
+        return real_open(path, flags, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(_fs_ops.os, "open", _swap_before_child)
+    with pytest.raises(DomainError) as swap_exc:
+        _ = fs.open_root(swap_child, writable=writable)
+    assert swap_exc.value.exit_code is ExitCode.PATH_SAFETY
+    assert swap_exc.value.reason_code is ReasonCode.SYMLINK_REJECTED
+    assert outside_marker.read_text(encoding="utf-8") == "untouched\n"
 
 
 # ---------------------------------------------------------------------------
@@ -513,9 +579,14 @@ def test_a05_ancestor_symlink_rejected_for_read_and_write_roots(
 
 def test_a06_hook_bundle_write_locks_across_tmpdir_and_refuses_absent_clobber(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # 1. Cooperating writers with different TMPDIR values share one lock identity.
-    assert lock_base_dir({"TMPDIR": "/tmp/writer-a"}) == lock_base_dir({"TMPDIR": "/tmp/writer-b"})
+    from artagon_agent_gen.shell import _fs_io
+
+    # 1. Cooperating writers with different TMPDIR and XDG_RUNTIME_DIR share one lock identity.
+    assert lock_base_dir({"TMPDIR": "/tmp/a", "XDG_RUNTIME_DIR": "/run/a"}) == lock_base_dir(
+        {"TMPDIR": "/tmp/b", "XDG_RUNTIME_DIR": "/run/b"}
+    )
 
     bundle = HookBundle(
         name=RawKebabSlug("noclobber-hooks"),
@@ -567,6 +638,115 @@ def test_a06_hook_bundle_write_locks_across_tmpdir_and_refuses_absent_clobber(
             assert report.written == ()
     finally:
         fs.close_root(root)
+
+    # 4. QA-16: Real write_hook_bundle competing creator injected between absent snapshot and publish.
+    race_out = _make_private_root(tmp_path, "hook_race")
+    race_target = race_out / "claude" / "hooks.json"
+    real_link = os.link
+    injected = False
+
+    def _inject_creator(src: str, dst: str, **kwargs: int | bool) -> None:
+        nonlocal injected
+        if not injected and dst == "hooks.json":
+            injected = True
+            race_target.parent.mkdir(parents=True, exist_ok=True)
+            race_target.write_bytes(b'{"competing":"winner"}\n')
+        real_link(src, dst, **kwargs)
+
+    monkeypatch.setattr(_fs_io.os, "link", _inject_creator)
+    race_root = fs.open_root(race_out, writable=True)
+    try:
+        race_report = write_hook_bundle(compiled, race_root, fs)
+    finally:
+        fs.close_root(race_root)
+    assert injected is True
+    assert race_report.error is not None
+    assert race_report.error.reason_code is ReasonCode.CAS_CONFLICT
+    assert race_report.failed_at == RawSafeRelPath("claude/hooks.json")
+    assert race_target.read_bytes() == b'{"competing":"winner"}\n'
+    assert list(race_out.rglob(".*.tmp")) == []
+
+
+def test_council_r1_intermediate_symlink_hop_dispatch_trust_and_http_warning(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify F5 (intermediate symlink hop), F2/QA-12 (no untrusted bare fallback), and F6 (onFailure warning)."""
+    from artagon_agent_gen.cli.commands._hooks_support import build_policy_routing
+    from artagon_agent_gen.shell.hooks._binary_trust import validate_trusted_binary
+
+    # F5: Intermediate symlink sitting in a world-writable dir must be rejected even if outer & target are trusted.
+    trusted_a = _make_private_root(tmp_path, "trusted_a")
+    trusted_b = _make_private_root(tmp_path, "trusted_b")
+    world_mid = tmp_path / "world_mid"
+    world_mid.mkdir()
+    world_mid.chmod(0o777)
+    real_bin = trusted_b / "agent-gen-hook-dispatch"
+    real_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    real_bin.chmod(0o755)
+    mid_link = world_mid / "mid-link"
+    mid_link.symlink_to(real_bin)
+    outer_link = trusted_a / "agent-gen-hook-dispatch"
+    outer_link.symlink_to(mid_link)
+    with pytest.raises(DomainError) as hop_exc:
+        _ = validate_trusted_binary(outer_link)
+    assert hop_exc.value.exit_code is ExitCode.IO_CONFIG
+
+    # F2 / QA-12: Untrusted PATH binary must raise DomainError (NEVER silently fall back to bare command).
+    bad_dir = tmp_path / "writable_path"
+    bad_dir.mkdir()
+    bad_dir.chmod(0o777)
+    bad_dispatch = bad_dir / "agent-gen-hook-dispatch"
+    bad_dispatch.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    bad_dispatch.chmod(0o755)
+    monkeypatch.delenv("AGENT_GEN_HOOK_DISPATCH_BIN", raising=False)
+    monkeypatch.setenv("PATH", f"{bad_dir}:/usr/bin:/bin")
+    monkeypatch.setattr(
+        "artagon_agent_gen.cli.commands._hooks_support.default_dev_release_dir", lambda: None
+    )
+    with pytest.raises(DomainError) as path_exc:
+        _ = build_policy_routing(
+            fast_server=True, port=8735, allow_loopback_http=False, require_dispatch_binary=True
+        )
+    assert path_exc.value.exit_code is ExitCode.IO_CONFIG
+    # Even portable validation (require_dispatch_binary=False) MUST reject an untrusted PATH candidate!
+    with pytest.raises(DomainError) as val_exc:
+        _ = build_policy_routing(
+            fast_server=True, port=8735, allow_loopback_http=False, require_dispatch_binary=False
+        )
+    assert val_exc.value.exit_code is ExitCode.IO_CONFIG
+
+    # Missing implicit binary (no overrides, empty PATH) fails closed on compile (require_dispatch_binary=True).
+    monkeypatch.setenv("PATH", str(_make_private_root(tmp_path, "empty_path")))
+    with pytest.raises(DomainError) as miss_exc:
+        _ = build_policy_routing(
+            fast_server=True, port=8735, allow_loopback_http=False, require_dispatch_binary=True
+        )
+    assert miss_exc.value.exit_code is ExitCode.IO_CONFIG
+
+    # F6: HTTP fail-closed rule emits minimum Claude Code version warning naming >= 2.1.295 & --fast-server.
+    bundle = HookBundle(
+        name=RawKebabSlug("http-warn-hooks"),
+        rules=(
+            HookRule(
+                event=CanonicalHookEvent(kind="canonical", event=CoreHookEvent.PRE_TOOL_USE),
+                matcher="Bash",
+                fail_closed=True,
+                handler=PolicyHook(kind="policy", reason="Block", tools=("Bash",)),
+            ),
+        ),
+    )
+    from artagon_agent_gen.domain.harnesses import HarnessId
+
+    http_compiled = compile_hook_bundle(
+        bundle,
+        targets=(HarnessId.CLAUDE,),
+        trust=mint_operator_trust_context(trust_bundled_hooks=True),
+        routing=PolicyRouting(mode="http"),
+    )
+    assert any("2.1.295" in w and "--fast-server" in w for w in http_compiled.warnings), (
+        http_compiled.warnings
+    )
 
 
 # ---------------------------------------------------------------------------
