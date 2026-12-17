@@ -745,7 +745,7 @@ fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced()
     let evaluator = HookPolicyEvaluator::from_ir_json_bytes(ir_json.as_bytes()).unwrap();
     let r0 = RuleId::new("security-guards-r0").unwrap();
 
-    // F1: Claude Code sends absolute `tool_input.file_path` plus `cwd`.
+    // F1 + R2-1: Claude Code sends absolute `tool_input.file_path` plus `cwd` (root, subdir, or guarded dir).
     let abs_env = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj","tool_name":"Write","tool_input":{"file_path":"/work/proj/.env"}}"#;
     assert!(
         evaluator
@@ -760,12 +760,95 @@ fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced()
             .unwrap()
             .is_block()
     );
+    // R2-1: `cwd` inside a subdirectory (`/work/proj/sub`) or inside the guarded directory itself (`/work/proj/secrets`) still blocks `/work/proj/secrets/prod.key`.
+    let subdir_cwd = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj/sub","tool_name":"Write","tool_input":{"file_path":"/work/proj/secrets/prod.key"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, subdir_cwd)
+            .unwrap()
+            .is_block()
+    );
+    let inside_guarded_cwd = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj/secrets","tool_name":"Write","tool_input":{"file_path":"/work/proj/secrets/prod.key"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, inside_guarded_cwd)
+            .unwrap()
+            .is_block()
+    );
+    // R2-1: Relative payload path `k` with `cwd: /work/proj/secrets` joins to `/work/proj/secrets/k` and matches `secrets/**`.
+    let rel_in_guarded = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj/secrets","tool_name":"Write","tool_input":{"file_path":"k"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, rel_in_guarded)
+            .unwrap()
+            .is_block()
+    );
+    // R2-1: Unrelated tree `/other/place/secrets/k` does NOT falsely match `secrets/**` from `cwd: /work/proj/sub`.
+    let unrelated_secret = br#"{"hook_event_name":"PreToolUse","cwd":"/work/proj/sub","tool_name":"Write","tool_input":{"file_path":"/other/place/secrets/k"}}"#;
+    assert_eq!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, unrelated_secret)
+            .unwrap(),
+        HookVerdict::Allow
+    );
+    // R2-1: Missing `cwd` + relative `secrets/**` + absolute path returns ValidationFailed (fail-closed server blocks).
+    let missing_cwd_abs = br#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/work/proj/secrets/prod.key"}}"#;
+    let missing_cwd_err = evaluator
+        .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, missing_cwd_abs)
+        .unwrap_err();
+    assert_eq!(
+        missing_cwd_err.reason_code(),
+        hook_policy::ReasonCode::ValidationFailed
+    );
+    // R2-1: Leading `**` (`**/.env*`) still matches absolute path even without `cwd`.
+    let missing_cwd_doublestar = br#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"/work/proj/.env"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, missing_cwd_doublestar)
+            .unwrap()
+            .is_block()
+    );
+    // R2-1: Relative payload path joined to `cwd` matches absolute pattern `/p/secrets/**` and `**/secrets/**`.
+    assert!(hook_policy::match_hook_path(
+        "secrets/k",
+        "/p/secrets/**",
+        Some("/p")
+    ));
+    assert!(hook_policy::match_hook_path(
+        "k",
+        "**/secrets/**",
+        Some("/p/secrets")
+    ));
+    // R2-2: Unnormalized hook path_globs patterns are rejected at compile time (and by `new_hook_pattern`).
+    for bad_glob in ["./secrets/**", "secrets//**", "secrets/", "../secrets/**"] {
+        assert_eq!(
+            PathGlob::new_hook_pattern(bad_glob)
+                .unwrap_err()
+                .reason_code(),
+            hook_policy::ReasonCode::ValidationFailed,
+            "pattern {bad_glob} must be rejected"
+        );
+        let bad_ir = ir_json.replace(r#""secrets/**""#, &format!(r#""{bad_glob}""#));
+        assert_eq!(
+            HookPolicyEvaluator::from_ir_json_bytes(bad_ir.as_bytes())
+                .unwrap_err()
+                .reason_code(),
+            hook_policy::ReasonCode::ValidationFailed
+        );
+    }
 
-    // F4: Multiple command keys and array commands both match `command_regex`.
+    // F4 + D2-10: Multiple command keys (both orders) and array commands (single-element AND split-argv joined + benign control).
     let multi_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"cmd":"ls","command":"rm -rf /tmp/x"}}"#;
     assert!(
         evaluator
             .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, multi_cmd)
+            .unwrap()
+            .is_block()
+    );
+    let reverse_multi_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /tmp/x","cmd":"ls"}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, reverse_multi_cmd)
             .unwrap()
             .is_block()
     );
@@ -775,6 +858,21 @@ fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced()
             .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, array_cmd)
             .unwrap()
             .is_block()
+    );
+    // Split argv: no individual element matches `rm -rf`, ONLY the space-joined command matches!
+    let split_argv_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":["rm","-rf","/tmp/x"]}}"#;
+    assert!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, split_argv_cmd)
+            .unwrap()
+            .is_block()
+    );
+    let benign_array_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":["ls","-la","/tmp"]}}"#;
+    assert_eq!(
+        evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, benign_array_cmd)
+            .unwrap(),
+        HookVerdict::Allow
     );
 
     // F7: Credential in JSON object key is scanned and blocked (non-exempt AWS key id).
@@ -786,20 +884,53 @@ fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced()
             .is_block()
     );
 
-    // F7: Deeply nested payload (> 16 levels) fails closed with a validation error instead of Allow.
-    let mut deep =
-        String::from(r#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":"#);
-    for _ in 0..20 {
-        deep.push_str(r#"{"a":"#);
-    }
-    deep.push_str(r#""AKIAIOSFODNN7EXAMPLE""#);
-    for _ in 0..20 {
-        deep.push('}');
-    }
-    deep.push('}');
+    // F7 + D2-10: Exact depth boundary — depth 16 is accepted and scanned; depth 17 fails closed with ValidationFailed.
+    let build_nested = |depth: usize, leaf: &str| -> String {
+        let mut s =
+            String::from(r#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":"#);
+        for _ in 0..depth {
+            s.push_str(r#"{"a":"#);
+        }
+        s.push('"');
+        s.push_str(leaf);
+        s.push('"');
+        for _ in 0..depth {
+            s.push('}');
+        }
+        s.push('}');
+        s
+    };
+    let depth_16_benign = build_nested(16, "safe-text");
+    assert_eq!(
+        evaluator
+            .evaluate_claude_http_payload(
+                ClaudeHookEvent::PreToolUse,
+                &r0,
+                depth_16_benign.as_bytes()
+            )
+            .unwrap(),
+        HookVerdict::Allow
+    );
+    let depth_16_secret = build_nested(16, "AKIA1234567890ABCDEF");
     assert!(
         evaluator
-            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, deep.as_bytes())
-            .is_err()
+            .evaluate_claude_http_payload(
+                ClaudeHookEvent::PreToolUse,
+                &r0,
+                depth_16_secret.as_bytes()
+            )
+            .unwrap()
+            .is_block()
+    );
+    let depth_17_err = evaluator
+        .evaluate_claude_http_payload(
+            ClaudeHookEvent::PreToolUse,
+            &r0,
+            build_nested(17, "safe-text").as_bytes(),
+        )
+        .unwrap_err();
+    assert_eq!(
+        depth_17_err.reason_code(),
+        hook_policy::ReasonCode::ValidationFailed
     );
 }

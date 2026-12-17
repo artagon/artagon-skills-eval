@@ -131,7 +131,7 @@ impl Engine {
                     "Hook payload event mismatch",
                 ));
             }
-            Ok(payload.with_eval_input(|input| route.rule.evaluate(&input)))
+            payload.with_eval_input(|input| route.rule.try_evaluate(&input))
         })
         .unwrap_or_else(|_| Err(DomainError::internal("Hook evaluator panicked")))
     }

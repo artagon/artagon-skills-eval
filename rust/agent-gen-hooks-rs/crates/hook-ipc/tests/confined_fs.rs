@@ -11,7 +11,8 @@ use std::fs::{self, DirBuilder};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt, symlink};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Barrier};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use hook_ipc::WriteRoot;
 use hook_policy::ReasonCode;
@@ -38,32 +39,73 @@ impl Drop for Temp {
     }
 }
 
+/// Run a contender closure under a bounded timeout; drops the held lock if the contender
+/// unexpectedly blocks or fails to open, preventing test deadlocks on regressions (D2-09).
+fn run_bounded_contender<F, G>(
+    timeout: Duration,
+    contender_fn: F,
+    release_held_lock: G,
+) -> Result<Result<(), ReasonCode>, String>
+where
+    F: FnOnce() -> Result<(), ReasonCode> + Send + 'static,
+    G: FnOnce(),
+{
+    let (tx, rx) = mpsc::channel();
+    let handle = std::thread::spawn(move || {
+        let outcome = contender_fn();
+        let _ = tx.send(outcome);
+    });
+    match rx.recv_timeout(timeout) {
+        Ok(outcome) => {
+            handle
+                .join()
+                .map_err(|_| "contender thread panicked".to_owned())?;
+            Ok(outcome)
+        }
+        Err(_) => {
+            // Release held lock first so a regressed blocking contender can unblock and exit cleanly.
+            release_held_lock();
+            let _ = rx.recv_timeout(Duration::from_secs(2));
+            let _ = handle.join();
+            Err(format!("contender exceeded {timeout:?} deadline"))
+        }
+    }
+}
+
 #[test]
 fn confined_private_files_and_never_unlink_lock_with_synchronized_contender() {
     let root = Temp::new();
     let dir = WriteRoot::open(&root.0).unwrap();
     let lock_name = OsStr::new("gate.lock");
-    let lock = dir.lock(lock_name).unwrap();
+    let mut lock_opt = Some(dir.lock(lock_name).unwrap());
     let lock_path = root.0.join("gate.lock");
     let lock_meta_before = fs::symlink_metadata(&lock_path).unwrap();
     let before_dev_ino = (lock_meta_before.dev(), lock_meta_before.ino());
 
-    // Synchronized contender thread verifies exclusive non-blocking flock rejection.
-    let barrier = Arc::new(Barrier::new(2));
+    // Bounded contender verifies non-blocking flock rejection with explicit CasConflict reason code.
     let contender_root = root.0.clone();
-    let contender_barrier = Arc::clone(&barrier);
-    let contender = std::thread::spawn(move || {
-        let other = WriteRoot::open(&contender_root).unwrap();
-        contender_barrier.wait();
-        let err = other.lock(OsStr::new("gate.lock")).err().unwrap();
-        assert_eq!(err.reason_code(), ReasonCode::HookServerError);
-    });
-    barrier.wait();
-    contender.join().unwrap();
+    let outcome = run_bounded_contender(
+        Duration::from_secs(5),
+        move || {
+            let other = WriteRoot::open(&contender_root).map_err(|e| e.reason_code())?;
+            other
+                .lock(OsStr::new("gate.lock"))
+                .map(|_| ())
+                .map_err(|e| e.reason_code())
+        },
+        || {
+            let _ = lock_opt.take();
+        },
+    )
+    .expect("contender must not block on held non-blocking lock");
+    assert_eq!(outcome, Err(ReasonCode::CasConflict));
 
+    let lock = lock_opt
+        .as_ref()
+        .expect("parent lock must still be held after contender returns");
     let name = OsStr::new("secret");
-    dir.atomic_write(name, b"first", &lock).unwrap();
-    dir.atomic_write(name, b"second", &lock).unwrap();
+    dir.atomic_write(name, b"first", lock).unwrap();
+    dir.atomic_write(name, b"second", lock).unwrap();
     assert_eq!(dir.reader().read(name, 6, true).unwrap(), b"second");
     assert!(dir.reader().read(name, 5, true).is_err());
     assert_eq!(
@@ -82,7 +124,7 @@ fn confined_private_files_and_never_unlink_lock_with_synchronized_contender() {
     assert!(dir.reader().read(OsStr::new("secret/"), 100, true).is_err());
     symlink(root.0.join("secret"), root.0.join("link")).unwrap();
     assert_eq!(
-        dir.atomic_write(OsStr::new("link"), b"no", &lock)
+        dir.atomic_write(OsStr::new("link"), b"no", lock)
             .unwrap_err()
             .reason_code(),
         ReasonCode::SymlinkRejected
@@ -93,7 +135,7 @@ fn confined_private_files_and_never_unlink_lock_with_synchronized_contender() {
         ReasonCode::HardlinkRejected
     );
 
-    drop(lock);
+    drop(lock_opt);
     let lock_meta_after = fs::symlink_metadata(&lock_path).unwrap();
     assert!(lock_meta_after.is_file());
     assert_eq!(
@@ -103,4 +145,40 @@ fn confined_private_files_and_never_unlink_lock_with_synchronized_contender() {
     );
     let reacquired = dir.lock(lock_name).expect("reacquire lock after release");
     drop(reacquired);
+}
+
+#[test]
+fn bounded_contender_reports_open_failure_and_timeout_without_deadlocking() {
+    // 1. Contender open failure returns cleanly instead of hanging a barrier.
+    let missing = Temp::new();
+    let missing_child = missing.0.join("does-not-exist");
+    let open_res = run_bounded_contender(
+        Duration::from_secs(2),
+        move || {
+            WriteRoot::open(&missing_child)
+                .map(|_| ())
+                .map_err(|e| e.reason_code())
+        },
+        || {},
+    )
+    .expect("open failure must return immediately");
+    assert!(open_res.is_err());
+    assert_ne!(open_res, Err(ReasonCode::CasConflict));
+
+    // 2. An unexpectedly blocking contender triggers the timeout and releases the held lock cleanly.
+    let (unblock_tx, unblock_rx) = mpsc::channel::<()>();
+    let blocked_res = run_bounded_contender(
+        Duration::from_millis(80),
+        move || {
+            let _ = unblock_rx.recv_timeout(Duration::from_secs(2));
+            Ok(())
+        },
+        move || {
+            let _ = unblock_tx.send(());
+        },
+    );
+    assert!(
+        blocked_res.is_err(),
+        "blocked contender must hit deadline instead of deadlocking"
+    );
 }

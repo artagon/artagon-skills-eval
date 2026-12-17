@@ -387,16 +387,30 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
     assert isinstance(flood_res, Error)
     assert flood_res.error.exit_code is ExitCode.POLICY
 
-    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8).
+    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8 / D2-08).
+    # Child holds an exclusive flock on `lock_file` until killed; kernel releases the lock immediately
+    # upon process death (even before init reaps a zombie), avoiding `/bin/ps` sandbox issues and PID reuse.
+    lock_file = tmp_path / "timeout_child.lock"
     pid_file = tmp_path / "child.pid"
+    child_code = (
+        "import fcntl, os, sys, time\n"
+        "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)\n"
+        "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+        "tmp = sys.argv[2] + '.tmp'\n"
+        "with open(tmp, 'w', encoding='utf-8') as fh:\n"
+        "    fh.write(str(os.getpid()))\n"
+        "    fh.flush()\n"
+        "os.replace(tmp, sys.argv[2])\n"
+        "time.sleep(60)\n"
+    )
     pgroup_dsl = proj / "spawn_child.py"
     pgroup_dsl.write_text(
-        "import os, subprocess, sys\n"
+        "import os, subprocess, sys, time\n"
         "def build_bundle():\n"
-        "    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-        f"    with open({str(pid_file)!r}, 'w', encoding='utf-8') as fh:\n"
-        "        fh.write(str(p.pid))\n"
-        "        fh.flush()\n"
+        f"    subprocess.Popen([sys.executable, '-c', {child_code!r}, {str(lock_file)!r}, {str(pid_file)!r}])\n"
+        "    deadline = time.monotonic() + 5.0\n"
+        f"    while not os.path.exists({str(pid_file)!r}) and time.monotonic() < deadline:\n"
+        "        time.sleep(0.02)\n"
         "    os._exit(0)\n",
         encoding="utf-8",
     )
@@ -407,25 +421,124 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
         model_cls=HookBundle,
         project_root=proj,
         trust_python_dsl=True,
-        timeout_sec=0.8,
+        timeout_sec=1.5,
     )
     assert isinstance(pg_res, Error)
     assert pg_res.error.exit_code is ExitCode.POLICY
-    assert pid_file.is_file(), "worker must have spawned child before exiting"
-    child_pid = int(pid_file.read_text(encoding="utf-8").strip())
-    deadline = time.monotonic() + 3.0
-    dead = False
-    while time.monotonic() < deadline:
+    assert pid_file.is_file(), "worker must have synchronized child readiness before exiting"
+    _wait_descendant_lock_released(
+        lock_file,
+        int(pid_file.read_text(encoding="utf-8").strip()),
+        "Timeout forked DSL descendant",
+    )
+
+
+def _try_acquire_exclusive_lock(lock_file: Path) -> bool:
+    import fcntl
+
+    fd = os.open(lock_file, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
         try:
-            os.kill(child_pid, 0)
-        except ProcessLookupError:
-            dead = True
-            break
-        time.sleep(0.05)
-    if not dead:
-        with contextlib.suppress(OSError):
-            os.kill(child_pid, signal.SIGKILL)
-        pytest.fail(f"Forked DSL descendant pid={child_pid} survived timeout cleanup")
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return True
+    finally:
+        os.close(fd)
+
+
+def _wait_descendant_lock_released(lock_file: Path, pid: int, label: str) -> None:
+    deadline = time.monotonic() + 3.0
+    released = False
+    try:
+        while time.monotonic() < deadline:
+            if _try_acquire_exclusive_lock(lock_file):
+                released = True
+                break
+            time.sleep(0.02)
+        assert released, f"{label} pid={pid} still held exclusive lock after process-group cleanup"
+    finally:
+        if not released:
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+
+
+def test_a03_dsl_success_path_sweeps_detached_background_children(tmp_path: Path) -> None:
+    """R2-3: Success-path background child with /dev/null stdio is swept before leader reap."""
+    proj = tmp_path / "proj"
+    proj.mkdir(mode=0o700)
+    ok_lock_file = tmp_path / "ok_child.lock"
+    ok_pid_file = tmp_path / "ok_child.pid"
+    child_code = (
+        "import fcntl, os, sys, time\n"
+        "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)\n"
+        "fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+        "tmp = sys.argv[2] + '.tmp'\n"
+        "with open(tmp, 'w', encoding='utf-8') as fh:\n"
+        "    fh.write(str(os.getpid()))\n"
+        "    fh.flush()\n"
+        "os.replace(tmp, sys.argv[2])\n"
+        "time.sleep(60)\n"
+    )
+    ok_dsl = proj / "spawn_detached_ok.py"
+    ok_dsl.write_text(
+        "import os, subprocess, sys, time\n"
+        "def build_bundle():\n"
+        "    subprocess.Popen(\n"
+        f"        [sys.executable, '-c', {child_code!r}, {str(ok_lock_file)!r}, {str(ok_pid_file)!r}],\n"
+        "        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,\n"
+        "    )\n"
+        "    deadline = time.monotonic() + 5.0\n"
+        f"    while not os.path.exists({str(ok_pid_file)!r}) and time.monotonic() < deadline:\n"
+        "        time.sleep(0.02)\n"
+        "    return {'name': 'ok-detached', 'rules': []}\n",
+        encoding="utf-8",
+    )
+    ok_dsl.chmod(0o600)
+    ok_res = load_python_dsl_for_domain(
+        ok_dsl,
+        domain="hooks",
+        model_cls=HookBundle,
+        project_root=proj,
+        trust_python_dsl=True,
+        timeout_sec=5.0,
+    )
+    assert not isinstance(ok_res, Error), f"Unexpected error: {ok_res}"
+    assert ok_pid_file.is_file()
+    _wait_descendant_lock_released(
+        ok_lock_file,
+        int(ok_pid_file.read_text(encoding="utf-8").strip()),
+        "Success-path detached DSL descendant",
+    )
+
+
+def test_python_hook_path_globs_cwd_ancestors_and_compile_validation() -> None:
+    """R2-1 & R2-2: Python match_hook_path and PolicyHook match Rust hook-policy semantics exactly."""
+    from pydantic import ValidationError
+
+    from artagon_agent_gen.domain.hooks.policy import PolicyHook
+    from artagon_agent_gen.shims.glob import match_hook_path, needs_cwd_for_hook_path
+
+    # Ancestor-aware cwd matching for subdirectory & guarded-dir sessions.
+    assert match_hook_path("/p/secrets/k", "secrets/**", "/p") is True
+    assert match_hook_path("/p/secrets/k", "secrets/**", "/p/sub") is True
+    assert match_hook_path("/p/secrets/k", "secrets/**", "/p/secrets") is True
+    assert match_hook_path("/other/place/secrets/k", "secrets/**", "/p/sub") is False
+    # Relative payload paths joined to cwd match absolute and leading-** patterns.
+    assert match_hook_path("secrets/k", "/p/secrets/**", "/p") is True
+    assert match_hook_path("k", "**/secrets/**", "/p/secrets") is True
+    assert match_hook_path("k", "secrets/**", "/p/secrets") is True
+    # Missing cwd flags indeterminate relative-pattern/absolute-path (and absolute-pattern/relative-path).
+    assert needs_cwd_for_hook_path("/p/secrets/k", "secrets/**", None) is True
+    assert needs_cwd_for_hook_path("/p/secrets/k", "**/.env*", None) is False
+    assert needs_cwd_for_hook_path("secrets/k", "/p/secrets/**", None) is True
+    assert needs_cwd_for_hook_path("/p/secrets/k", "secrets/**", "/p/sub") is False
+    # Unnormalized hook path_globs patterns are rejected at PolicyHook compile time.
+    for bad in ("./secrets/**", "secrets//**", "secrets/", "../secrets/**"):
+        assert match_hook_path("/p/secrets/k", bad, "/p") is False
+        with pytest.raises(ValidationError):
+            _ = PolicyHook(kind="policy", reason="block", path_globs=(bad,))
 
 
 # ---------------------------------------------------------------------------

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
-import os
 import re
 import subprocess
 import sys
@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Literal
+from typing import Final, Literal, cast
 
 Mode = Literal["offline", "online"]
 Runner = Callable[[Sequence[str]], subprocess.CompletedProcess[str]]
@@ -113,20 +113,15 @@ def _default_runner(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(list(argv), returncode=127, stdout="", stderr=str(exc))
 
 
-def _detect_advisory_db_freshness(advisory_db_dir: Path | None = None) -> str | None:
-    if advisory_db_dir is not None:
-        base = advisory_db_dir
-    else:
-        cargo_home = os.environ.get("CARGO_HOME")
-        base = (
-            Path(cargo_home) / "advisory-dbs"
-            if cargo_home
-            else Path.home() / ".cargo" / "advisory-dbs"
-        )
-    if not base.is_dir():
+def _detect_advisory_db_freshness(policy_path: Path, db_dir: Path | None = None) -> str | None:
+    helper_path = Path(__file__).resolve().with_name("_cargo_deny_advisory.py")
+    spec = importlib.util.spec_from_file_location("_cargo_deny_advisory", helper_path)
+    if spec is None or spec.loader is None:
         return None
-    mtimes = [head.stat().st_mtime for head in base.glob("*/.git/FETCH_HEAD") if head.is_file()]
-    return None if not mtimes else datetime.fromtimestamp(max(mtimes), tz=UTC).isoformat()
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    fn = cast(Callable[[Path, Path | None], str | None], mod.detect_advisory_db_freshness)
+    return fn(policy_path, db_dir)
 
 
 def _fail_receipt(config: CargoDenyRunConfig, version_str: str, message: str) -> CargoDenyReceipt:
@@ -144,9 +139,7 @@ def _fail_receipt(config: CargoDenyRunConfig, version_str: str, message: str) ->
 
 
 def _execute_graphs(
-    config: CargoDenyRunConfig,
-    parsed: tuple[int, int, int],
-    runner: Runner,
+    config: CargoDenyRunConfig, parsed: tuple[int, int, int], runner: Runner
 ) -> tuple[bool, tuple[GraphResult, ...]]:
     results: list[GraphResult] = []
     all_ok = True
@@ -154,27 +147,25 @@ def _execute_graphs(
         argv = build_graph_argv(config, parsed, feature_args)
         proc = runner(argv)
         results.append(GraphResult(graph_name, argv, proc.returncode, proc.stdout, proc.stderr))
-        if proc.returncode != 0:
-            all_ok = False
+        all_ok = all_ok and proc.returncode == 0
     return all_ok, tuple(results)
 
 
 def _evaluate_run_outcome(
-    mode: Mode,
-    all_ok: bool,
-    freshness: str | None,
+    mode: Mode, all_ok: bool, freshness: str | None
 ) -> tuple[bool, str | None]:
     if not all_ok:
         return False, "one or more cargo-deny feature graphs failed"
     if mode == "online" and freshness is None:
-        return False, "online cargo-deny advisory DB freshness unavailable in active CARGO_HOME"
+        return (
+            False,
+            "online cargo-deny advisory DB freshness unavailable for configured policy DBs",
+        )
     return True, None
 
 
 def run_cargo_deny(
-    config: CargoDenyRunConfig,
-    *,
-    runner: Runner = _default_runner,
+    config: CargoDenyRunConfig, *, runner: Runner = _default_runner
 ) -> CargoDenyReceipt:
     """Run cargo-deny across all 4 workspace-qualified feature graphs."""
     if not config.manifest_path.is_file():
@@ -189,7 +180,9 @@ def run_cargo_deny(
             config, raw_ver or "unknown", f"unsupported or unavailable cargo-deny: {raw_ver!r}"
         )
     graphs_ok, results = _execute_graphs(config, parsed, runner)
-    freshness = _detect_advisory_db_freshness() if config.mode == "online" else None
+    freshness = (
+        _detect_advisory_db_freshness(config.policy_path) if config.mode == "online" else None
+    )
     ok, error = _evaluate_run_outcome(config.mode, graphs_ok, freshness)
     return CargoDenyReceipt(
         ok=ok,
@@ -205,14 +198,13 @@ def run_cargo_deny(
 
 
 def _format_text_receipt(receipt: CargoDenyReceipt) -> str:
-    freshness_part = (
+    fresh = (
         f" advisory_db_freshness_utc={receipt.advisory_db_freshness_utc or 'unavailable'}"
         if receipt.mode == "online"
         else ""
     )
     lines = [
-        f"cargo-deny {receipt.cargo_deny_version} ({receipt.mode}) "
-        f"policy={receipt.policy_path}{freshness_part}"
+        f"cargo-deny {receipt.cargo_deny_version} ({receipt.mode}) policy={receipt.policy_path}{fresh}"
     ]
     for item in receipt.results:
         status = "OK" if item.returncode == 0 else f"FAIL(rc={item.returncode})"
@@ -258,8 +250,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     _ = parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv, namespace=_CliNamespace())
     mode: Mode = "online" if args.mode == "online" else "offline"
-    config = CargoDenyRunConfig(args.manifest, args.policy, mode, args.cargo_deny_bin)
-    receipt = run_cargo_deny(config)
+    receipt = run_cargo_deny(
+        CargoDenyRunConfig(args.manifest, args.policy, mode, args.cargo_deny_bin)
+    )
     stream = sys.stdout if receipt.ok or args.json else sys.stderr
     _ = stream.write(_format_receipt(receipt, as_json=args.json) + "\n")
     return 0 if receipt.ok else 2

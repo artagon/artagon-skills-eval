@@ -175,7 +175,7 @@ impl CompiledPolicyRule {
 
         let mut globs = Vec::with_capacity(ir.policy.path_globs.len());
         for pat in &ir.policy.path_globs {
-            globs.push(PathGlob::new(pat)?);
+            globs.push(PathGlob::new_hook_pattern(pat)?);
         }
 
         let scan_hidden_unicode = if ir.policy.scan_hidden_unicode {
@@ -213,16 +213,16 @@ impl CompiledPolicyRule {
         })
     }
 
-    /// Evaluate this single compiled rule against `input` with zero heap allocations on `Allow`.
-    #[must_use]
-    pub fn evaluate(&self, input: &HookEvalInput<'_>) -> HookVerdict {
+    /// Evaluate this single compiled rule against `input`, returning a validation error when a
+    /// `path_globs` predicate cannot be evaluated safely due to a missing absolute `cwd`.
+    pub fn try_evaluate(&self, input: &HookEvalInput<'_>) -> Result<HookVerdict, DomainError> {
         if !self.matches_tool_scope(input.tool_name) {
-            return HookVerdict::Allow;
+            return Ok(HookVerdict::Allow);
         }
-        if self.has_content_predicate && !self.matches_any_content_predicate(input) {
-            return HookVerdict::Allow;
+        if self.has_content_predicate && !self.matches_any_content_predicate(input)? {
+            return Ok(HookVerdict::Allow);
         }
-        match self.action {
+        Ok(match self.action {
             PolicyAction::Allow => HookVerdict::Allow,
             PolicyAction::Block => HookVerdict::Block {
                 reason: self.reason.clone(),
@@ -230,6 +230,19 @@ impl CompiledPolicyRule {
             PolicyAction::Ask => HookVerdict::Ask {
                 reason: self.reason.clone(),
             },
+        })
+    }
+
+    /// Evaluate this single compiled rule against `input`; converts indeterminate `path_globs`
+    /// evaluation errors into a fail-closed `Block` when `self.fail_closed` is enabled.
+    #[must_use]
+    pub fn evaluate(&self, input: &HookEvalInput<'_>) -> HookVerdict {
+        match self.try_evaluate(input) {
+            Ok(verdict) => verdict,
+            Err(_) if self.fail_closed => HookVerdict::Block {
+                reason: self.reason.clone(),
+            },
+            Err(_) => HookVerdict::Allow,
         }
     }
 
@@ -257,35 +270,49 @@ impl CompiledPolicyRule {
         true
     }
 
-    fn matches_any_content_predicate(&self, input: &HookEvalInput<'_>) -> bool {
+    fn matches_any_content_predicate(
+        &self,
+        input: &HookEvalInput<'_>,
+    ) -> Result<bool, DomainError> {
         if let Some(cmd_set) = &self.command_set
             && input.any_command(|cmd| cmd_set.is_match(cmd))
         {
-            return true;
+            return Ok(true);
         }
-        if !self.path_globs.is_empty()
-            && input.paths.iter().any(|p| {
-                self.path_globs
-                    .iter()
-                    .any(|g| g.is_hook_path_match(p, input.cwd))
-            })
-        {
-            return true;
+        let mut missing_cwd_for_glob = false;
+        if !self.path_globs.is_empty() {
+            for p in input.paths {
+                for g in &self.path_globs {
+                    if g.is_hook_path_match(p, input.cwd) {
+                        return Ok(true);
+                    }
+                    if g.needs_cwd_for_path(p, input.cwd) {
+                        missing_cwd_for_glob = true;
+                    }
+                }
+            }
         }
         if let (Some(prompt_set), Some(prompt)) = (&self.prompt_set, input.prompt)
             && prompt_set.is_match(prompt)
         {
-            return true;
+            return Ok(true);
         }
         if self.scan_secrets && input.any_text_field(|text| scan_credentials(text).is_some()) {
-            return true;
+            return Ok(true);
         }
         if let Some(threshold) = self.scan_hidden_unicode
             && input.any_text_field(|text| scan_hidden_unicode(text, threshold).is_some())
         {
-            return true;
+            return Ok(true);
         }
-        false
+        if missing_cwd_for_glob {
+            return Err(DomainError::validation(
+                ReasonCode::ValidationFailed,
+                "Hook payload requires absolute cwd to evaluate path_globs safely",
+            )
+            .with_detail("rule_id", self.rule_id.as_str()));
+        }
+        Ok(false)
     }
 }
 
@@ -506,7 +533,7 @@ impl HookPolicyEvaluator {
             )
             .with_detail("rule_id", rule_id.as_str()));
         };
-        Ok(rule.evaluate(input))
+        rule.try_evaluate(input)
     }
 
     /// Evaluate all rules matching `event` in declaration order (`Block` short-circuits and
@@ -588,7 +615,7 @@ impl HookPolicyEvaluator {
         let payload =
             ParsedHookPayload::from_json_bytes_for_harness(HookTargetId::Claude, body_bytes)?;
         verify_event_matches(url_event, payload.hook_event_name())?;
-        Ok(payload.with_eval_input(|input| rule.evaluate(&input)))
+        payload.with_eval_input(|input| rule.try_evaluate(&input))
     }
 }
 

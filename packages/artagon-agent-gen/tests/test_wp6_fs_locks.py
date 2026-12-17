@@ -134,7 +134,10 @@ def test_lockfile_symlink_rejected(tmp_path: Path) -> None:
 
 
 def test_child_process_holding_lock_causes_cas_conflict(tmp_path: Path) -> None:
-    # QA-11: Two processes with DIFFERENT XDG_RUNTIME_DIR and TMPDIR contend on the SAME real root.
+    # QA-11 / D2-13: Two processes with DIFFERENT XDG_RUNTIME_DIR and TMPDIR contend on the SAME root,
+    # with bounded readiness and an outer subprocess deadline so a blocking-lock regression never deadlocks.
+    import select
+
     work = _work(tmp_path, {"seed.txt": b"initial"})
     st = work.stat()
     rid = PinnedRootId(dev=st.st_dev, ino=st.st_ino, canonical_root=str(work))
@@ -145,34 +148,66 @@ def test_child_process_holding_lock_causes_cas_conflict(tmp_path: Path) -> None:
     for d in (xdg_a, xdg_b, tmp_a, tmp_b):
         d.mkdir(mode=0o700)
     child_env = {**os.environ, "XDG_RUNTIME_DIR": str(xdg_a), "TMPDIR": str(tmp_a)}
-    proc = subprocess.Popen(
+    holder = subprocess.Popen(
         [sys.executable, "-c", _CHILD, str(rid.dev), str(rid.ino), ""],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         env=child_env,
         text=True,
     )
-    assert proc.stdin is not None
-    assert proc.stdout is not None
-    fs = DirFdFilesystemAdapter()
+    assert holder.stdin is not None
+    assert holder.stdout is not None
+    contender_code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode\n"
+        "from artagon_agent_gen.domain.primitives import RawSafeRelPath\n"
+        "from artagon_agent_gen.ports.filesystem import WriteEntry\n"
+        "from artagon_agent_gen.shell.fs import DirFdFilesystemAdapter\n"
+        "fs = DirFdFilesystemAdapter()\n"
+        "with fs.open_root(Path(sys.argv[1]), writable=True) as root:\n"
+        "    try:\n"
+        "        fs.write_batch_atomic_cas(\n"
+        "            root,\n"
+        "            [WriteEntry(rel_path=RawSafeRelPath('seed.txt'), payload=b'should-not-write', expected_snapshot=None)],\n"
+        "        )\n"
+        "    except DomainError as exc:\n"
+        "        if exc.exit_code is ExitCode.IO_CONFIG and exc.reason_code is ReasonCode.CAS_CONFLICT:\n"
+        "            print('CAS_CONFLICT')\n"
+        "            raise SystemExit(0)\n"
+        "        raise SystemExit(3)\n"
+        "raise SystemExit(4)\n"
+    )
+    contender_env = {**os.environ, "XDG_RUNTIME_DIR": str(xdg_b), "TMPDIR": str(tmp_b)}
     try:
-        assert proc.stdout.readline().strip() == "locked"
-        with (
-            fs.open_root(work, writable=True) as root,
-            pytest.raises(DomainError) as exc,
-        ):
-            fs.write_batch_atomic_cas(
-                root,
-                [_entry("seed.txt", b"should-not-write", None)],
-                lock_env={"XDG_RUNTIME_DIR": str(xdg_b), "TMPDIR": str(tmp_b)},
-            )
-        _assert_conflict(exc)
+        ready, _, _ = select.select([holder.stdout], [], [], 10.0)
+        assert ready, "lock holder did not signal ready within 10s"
+        assert holder.stdout.readline().strip() == "locked"
+        contender = subprocess.run(
+            [sys.executable, "-c", contender_code, str(work)],
+            env=contender_env,
+            capture_output=True,
+            text=True,
+            timeout=10.0,
+            check=False,
+        )
+        assert contender.returncode == 0, (contender.returncode, contender.stdout, contender.stderr)
+        assert contender.stdout.strip() == "CAS_CONFLICT"
         assert (work / "seed.txt").read_bytes() == b"initial"
     finally:
-        proc.stdin.write("\n")
-        proc.stdin.close()
-        assert proc.wait(timeout=30) == 0
-        proc.stdout.close()
+        try:
+            holder.stdin.write("\n")
+            holder.stdin.close()
+        except OSError:
+            pass
+        try:
+            assert holder.wait(timeout=10.0) == 0
+        except subprocess.TimeoutExpired:
+            holder.kill()
+            holder.wait(timeout=5.0)
+            pytest.fail("lock holder failed to exit cleanly")
+        finally:
+            holder.stdout.close()
     with _fs_locks.root_write_lock(rid, env={"XDG_RUNTIME_DIR": str(xdg_b), "TMPDIR": str(tmp_b)}):
         pass
 

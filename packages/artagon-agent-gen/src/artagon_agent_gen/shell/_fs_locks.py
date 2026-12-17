@@ -76,16 +76,21 @@ def lock_name(root_id: PinnedRootId) -> str:
     return f"{root_id.dev}-{root_id.ino}.lock"
 
 
-def _check_private_dir(st: os.stat_result) -> None:
+def _check_private_dir(st: os.stat_result, path_hint: str) -> None:
     if not stat.S_ISDIR(st.st_mode):
-        raise _unsafe("Lock directory is not a directory")
+        raise _unsafe(f"Lock directory '{path_hint}' is not a directory")
     if st.st_uid != _current_euid():
-        raise _unsafe("Lock directory is not owned by the effective user")
+        raise _unsafe(
+            f"Lock directory '{path_hint}' is not owned by the effective user; "
+            "remove or reclaim the conflicting path before retrying"
+        )
     if stat.S_IMODE(st.st_mode) & 0o077:
-        raise _unsafe("Lock directory grants group or other permissions")
+        raise _unsafe(
+            f"Lock directory '{path_hint}' grants group or other permissions; chmod 0700 required"
+        )
 
 
-def _open_private_dir(parent_fd: int, seg: str) -> int:
+def _open_private_dir(parent_fd: int, seg: str, path_hint: str) -> int:
     created = False
     try:
         os.mkdir(seg, 0o700, dir_fd=parent_fd)
@@ -93,16 +98,16 @@ def _open_private_dir(parent_fd: int, seg: str) -> int:
     except FileExistsError:
         created = False
     except OSError as exc:
-        raise map_os_error(exc, seg) from exc
+        raise map_os_error(exc, path_hint) from exc
     _ = created
     try:
         fd = os.open(seg, DIR_OPEN_FLAGS, dir_fd=parent_fd)
     except OSError as exc:
         if exc.errno in _UNSAFE_ERRNOS:
-            raise _unsafe("Lock directory is a symlink or not a directory") from exc
-        raise map_os_error(exc, seg) from exc
+            raise _unsafe(f"Lock directory '{path_hint}' is a symlink or not a directory") from exc
+        raise map_os_error(exc, path_hint) from exc
     try:
-        _check_private_dir(os.fstat(fd))
+        _check_private_dir(os.fstat(fd), path_hint)
     except BaseException:
         os.close(fd)
         raise
@@ -117,9 +122,11 @@ def open_lock_dir(
     """Open (creating as needed) the verified per-UID lock directory; caller closes it."""
     base, subdirs = lock_base_dir(env) if base_override is None else base_override
     cur_fd, _ = open_root_dirfd(Path(base))
+    cur_path = base
     try:
         for seg in subdirs:
-            next_fd = _open_private_dir(cur_fd, seg)
+            cur_path = f"{cur_path.rstrip('/')}/{seg}"
+            next_fd = _open_private_dir(cur_fd, seg, cur_path)
             os.close(cur_fd)
             cur_fd = next_fd
     except BaseException:

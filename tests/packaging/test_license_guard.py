@@ -48,7 +48,9 @@ _LEGACY_NAMES = (
     ("BSD", "BSD-3-Clause"),
     ("BSD-3-Clause and Public-Domain", "BSD-3-Clause"),
     ("3-Clause BSD License", "BSD-3-Clause"),
+    ("BSD 3-Clause License", "BSD-3-Clause"),
     ("Simplified BSD License", "BSD-2-Clause"),
+    ("BSD 2-Clause License", "BSD-2-Clause"),
     ("Zero-Clause BSD (0BSD)", "0BSD"),
     ("ISC License", "ISC"),
     ("ISC License (ISCL)", "ISC"),
@@ -151,10 +153,25 @@ def _resolve_legacy(
     license_classifiers = tuple(label for label in classifiers if label.startswith("License ::"))
     if any(_RESTRICTED_LEGACY.search(label) for label in (license_text, *license_classifiers)):
         return None
+    stripped = license_text.strip()
+    placeholders = (
+        {"UNKNOWN", "NONE", "DUAL LICENSE"} if admitted == _ADMITTED else {"UNKNOWN", "NONE"}
+    )
+    is_explicit_short = (
+        bool(stripped)
+        and stripped.upper() not in placeholders
+        and "\n" not in stripped
+        and "\r" not in stripped
+        and len(stripped) <= 64
+    )
     if _legacy_id(license_text, admitted) is not None or (
-        license_text.strip() and _admitted_expression(license_text, admitted)
+        stripped and _admitted_expression(stripped, admitted)
     ):
         return 2
+    # Reject explicit short unadmitted legacy License IDs (e.g. MPL-2.0, CC0-1.0) BEFORE
+    # falling back to OSI classifiers so conflicting metadata never slips through (D2-11).
+    if is_explicit_short:
+        return None
     if license_classifiers and all(
         label.startswith(_OSI_PREFIX) and _legacy_id(label.removeprefix(_OSI_PREFIX), admitted)
         for label in license_classifiers
@@ -408,45 +425,68 @@ def test_agent_gen_lock_closure_platform_markers_and_strict_runtime_spdx(tmp_pat
 
 
 def test_strict_agent_gen_spdx_rejects_non_member_licenses_across_all_metadata_channels() -> None:
-    """Strict member SPDX policy must reject CC0-1.0, MPL-2.0, and MPL-only OSI classifiers."""
-    assert (
-        _license_step("demo", "1.0.0", "CC0-1.0", "", (), admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX)
-        is None
+    """Strict member SPDX policy must reject CC0-1.0, MPL-2.0, and conflicting legacy+classifier metadata (D2-11)."""
+    # Load member evaluator dynamically to assert exact cross-evaluator metadata precedence parity.
+    import importlib.util
+    import sys
+
+    member_mod_path = (
+        _ROOT / "packages" / "artagon-agent-gen" / "tests" / "test_spdx_license_policy.py"
     )
-    assert (
-        _license_step("demo", "1.0.0", "MPL-2.0", "", (), admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX)
-        is None
-    )
-    assert (
-        _license_step(
-            "demo",
-            "1.0.0",
+    spec = importlib.util.spec_from_file_location("member_spdx_policy", member_mod_path)
+    assert spec is not None
+    assert spec.loader is not None
+    member_mod = importlib.util.module_from_spec(spec)
+    sys.modules["member_spdx_policy"] = member_mod
+    try:
+        spec.loader.exec_module(member_mod)
+    finally:
+        _ = sys.modules.pop("member_spdx_policy", None)
+
+    # Shared precedence matrix: (expr, legacy, classifiers, expected_admitted)
+    matrix: tuple[tuple[str, str, tuple[str, ...], bool], ...] = (
+        ("CC0-1.0", "", (), False),
+        ("MPL-2.0", "", (), False),
+        ("MIT", "MPL-2.0", (), True),  # Step 1 PEP 639 License-Expression takes precedence.
+        ("", "Mozilla Public License 2.0 (MPL 2.0)", (), False),
+        # D2-11: Conflicting explicit legacy MPL-2.0 / CC0-1.0 + MIT classifier MUST fail in BOTH evaluators!
+        ("", "MPL-2.0", ("License :: OSI Approved :: MIT License",), False),
+        ("", "CC0-1.0", ("License :: OSI Approved :: MIT License",), False),
+        (
             "",
             "Mozilla Public License 2.0 (MPL 2.0)",
-            (),
-            admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
-        )
-        is None
-    )
-    assert (
-        _license_step(
-            "demo",
-            "1.0.0",
-            "",
-            "",
-            ("License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",),
-            admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
-        )
-        is None
-    )
-    assert (
-        _license_step(
-            "demo",
-            "1.0.0",
-            "",
-            "",
             ("License :: OSI Approved :: MIT License",),
-            admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
-        )
-        == 3
+            False,
+        ),
+        ("", "", ("License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",), False),
+        ("", "", ("License :: OSI Approved :: MIT License",), True),
+        ("", "UNKNOWN", ("License :: OSI Approved :: MIT License",), True),
+        ("", "MIT", (), True),
     )
+    for expr, legacy, classifiers, expected_ok in matrix:
+        installed_ok = (
+            _license_step(
+                "demo",
+                "1.0.0",
+                expr,
+                legacy,
+                classifiers,
+                admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
+            )
+            is not None
+        )
+        try:
+            member_mod.resolve_distribution_license(
+                name="demo",
+                version="1.0.0",
+                license_expression=expr or None,
+                legacy_license=legacy or None,
+                classifiers=classifiers,
+                admitted_ids=member_mod.STRICT_PERMISSIVE_SPDX_IDS,
+            )
+            member_ok = True
+        except member_mod.LicenseGuardError:
+            member_ok = False
+        assert installed_ok is expected_ok, (expr, legacy, classifiers)
+        assert member_ok is expected_ok, (expr, legacy, classifiers)
+        assert installed_ok is member_ok, (expr, legacy, classifiers)

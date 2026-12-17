@@ -169,13 +169,13 @@ rust-build:
 rust-check: rust-fmt rust-clippy rust-deny
 
 rust-test:
-	@$(STRICT) cargo test --manifest-path $(RUST_MANIFEST) --workspace --locked && \
-	https_out="$$(cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-ipc --features client-http --test https)" && \
-	printf '%s\n' "$$https_out" && \
-	printf '%s\n' "$$https_out" | $(UV_RUN) python -c 'import sys; text = sys.stdin.read(); assert "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok" in text, text' && \
-	otlp_out="$$(cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-server --features otlp --test transports)" && \
-	printf '%s\n' "$$otlp_out" && \
-	printf '%s\n' "$$otlp_out" | $(UV_RUN) python -c 'import sys; text = sys.stdin.read(); assert "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok" in text, text'
+	@$(STRICT) tmp_log="$$(mktemp "$${TMPDIR:-/tmp}/rust-feature-test.XXXXXX.log")"; \
+	trap 'rm -f "$$tmp_log"' EXIT; \
+	cargo test --manifest-path $(RUST_MANIFEST) --workspace --locked && \
+	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-ipc --features client-http --test https | tee "$$tmp_log" && \
+	$(UV_RUN) python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$$tmp_log" && \
+	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-server --features otlp --test transports | tee "$$tmp_log" && \
+	$(UV_RUN) python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$$tmp_log"
 
 check-fast: lint fmt-check complexity loc-check ast rules-check
 

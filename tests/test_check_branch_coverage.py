@@ -132,11 +132,51 @@ def test_fails_closed_on_missing_symlink_malformed_zero_and_stale_reports(tmp_pa
         total=100,
         files={
             "packages/artagon-agent-gen/src/a.py": {
-                "summary": {"covered_branches": 1, "num_branches": 10}
+                "summary": {"covered_branches": 90, "num_branches": 100}
             }
         },
     )
     assert mod.main(["--coverage-json", str(mismatch)]) == 2
+    # SOL-13 / D2-04: Scoped --path-prefix MUST ALSO reject contradictory totals and per-file covered > total!
+    assert (
+        mod.main(
+            [
+                "--coverage-json",
+                str(mismatch),
+                "--path-prefix",
+                "packages/artagon-agent-gen/src/",
+                "--min-branch-pct",
+                "85",
+            ]
+        )
+        == 2
+    )
+    impossible_per_file = _write_report(
+        tmp_path / "impossible.json",
+        covered=85,
+        total=100,
+        files={
+            "packages/artagon-agent-gen/src/a.py": {
+                "summary": {"covered_branches": 85, "num_branches": 50}
+            },
+            "packages/artagon-agent-gen/src/b.py": {
+                "summary": {"covered_branches": 0, "num_branches": 50}
+            },
+        },
+    )
+    assert (
+        mod.main(
+            [
+                "--coverage-json",
+                str(impossible_per_file),
+                "--path-prefix",
+                "packages/artagon-agent-gen/src/",
+                "--min-branch-pct",
+                "85",
+            ]
+        )
+        == 2
+    )
 
     valid = _write_report(tmp_path / "valid.json", covered=90, total=100)
     assert mod.main(["--coverage-json", str(valid), "--max-age-seconds", "inf"]) == 2

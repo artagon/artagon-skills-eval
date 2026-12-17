@@ -45,10 +45,21 @@ def _parse_int(mapping: dict[str, object], key: str, label: str) -> int:
     return raw
 
 
-def _summarize_prefix(files_obj: object, prefix: str) -> tuple[int, int, int]:
-    if not isinstance(files_obj, dict):
-        _fail("coverage JSON 'files' must be an object")
-    files_map = cast(dict[str, object], files_obj)
+def _parse_file_entry(rel_path: str, entry: object) -> tuple[int, int]:
+    if not isinstance(entry, dict):
+        _fail(f"Malformed file entry for {rel_path}")
+    summary = cast(dict[str, object], entry).get("summary")
+    if not isinstance(summary, dict):
+        _fail(f"Missing summary object for {rel_path}")
+    summary_map = cast(dict[str, object], summary)
+    covered = _parse_int(summary_map, "covered_branches", rel_path)
+    total = _parse_int(summary_map, "num_branches", rel_path)
+    if covered > total:
+        _fail(f"covered_branches ({covered}) exceeds num_branches ({total}) in {rel_path}")
+    return covered, total
+
+
+def _summarize_prefix(files_map: dict[str, object], prefix: str) -> tuple[int, int, int]:
     norm_prefix = prefix.replace("\\", "/")
     covered = 0
     total = 0
@@ -56,37 +67,35 @@ def _summarize_prefix(files_obj: object, prefix: str) -> tuple[int, int, int]:
     for rel_path, entry in files_map.items():
         if not rel_path.replace("\\", "/").startswith(norm_prefix):
             continue
-        if not isinstance(entry, dict):
-            _fail(f"Malformed file entry for {rel_path}")
-        summary = cast(dict[str, object], entry).get("summary")
-        if not isinstance(summary, dict):
-            _fail(f"Missing summary object for {rel_path}")
-        summary_map = cast(dict[str, object], summary)
-        covered += _parse_int(summary_map, "covered_branches", rel_path)
-        total += _parse_int(summary_map, "num_branches", rel_path)
+        file_cov, file_tot = _parse_file_entry(rel_path, entry)
+        covered += file_cov
+        total += file_tot
         matched += 1
     if matched == 0:
         _fail(f"No coverage entries matched path prefix {prefix!r}")
     return covered, total, matched
 
 
-def _summarize_totals(data: dict[str, object]) -> tuple[int, int, int]:
+def _validate_and_summarize_all(data: dict[str, object]) -> tuple[int, int, int, dict[str, object]]:
     totals = data.get("totals")
     if not isinstance(totals, dict):
         _fail("coverage JSON 'totals' must be an object")
     totals_map = cast(dict[str, object], totals)
     covered = _parse_int(totals_map, "covered_branches", "totals")
     total = _parse_int(totals_map, "num_branches", "totals")
+    if covered > total:
+        _fail(f"covered_branches ({covered}) exceeds num_branches ({total}) in totals")
     files_obj = data.get("files")
     if not isinstance(files_obj, dict) or not files_obj:
         _fail("coverage JSON 'files' must be a non-empty object")
-    files_covered, files_total, file_count = _summarize_prefix(files_obj, "")
+    files_map = cast(dict[str, object], files_obj)
+    files_covered, files_total, file_count = _summarize_prefix(files_map, "")
     if files_covered != covered or files_total != total:
         _fail(
             f"coverage JSON totals ({covered}/{total}) disagree with files sum "
             f"({files_covered}/{files_total})"
         )
-    return covered, total, file_count
+    return covered, total, file_count, files_map
 
 
 def _check_freshness(
@@ -129,12 +138,13 @@ def compute_branch_summary(
     max_age_seconds: float | None = None,
     now_epoch: float | None = None,
 ) -> BranchSummary:
-    """Load coverage.py JSON (rejecting symlinks/stale reports) and compute pure branch ratio."""
+    """Load coverage.py JSON (rejecting symlinks/stale/inconsistent reports) and compute pure branch ratio."""
     data = _load_coverage_json(coverage_json, max_age_seconds=max_age_seconds, now_epoch=now_epoch)
+    all_covered, all_total, all_matched, files_map = _validate_and_summarize_all(data)
     covered, total, matched = (
-        _summarize_prefix(data.get("files"), path_prefix)
+        _summarize_prefix(files_map, path_prefix)
         if path_prefix is not None
-        else _summarize_totals(data)
+        else (all_covered, all_total, all_matched)
     )
     if total <= 0:
         _fail("Coverage JSON contains zero measurable branches")

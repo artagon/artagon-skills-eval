@@ -17,6 +17,7 @@ from pydantic import Field, StrictBool, field_validator, model_validator
 from artagon_agent_gen.domain.base import FrozenBase
 from artagon_agent_gen.domain.errors import DomainError, ExitCode, ReasonCode
 from artagon_agent_gen.domain.primitives import SingleLineDescription
+from artagon_agent_gen.shims.glob import validate_hook_glob_pattern
 
 type PolicyAction = Literal["block", "ask", "allow"]
 type HiddenUnicodeSeverity = Literal["critical", "warning"]
@@ -95,6 +96,11 @@ class PolicyHook(FrozenBase):
     @classmethod
     def _check_linear_regexes(cls, value: tuple[str, ...]) -> tuple[str, ...]:
         return tuple(validate_linear_regex(item) for item in value)
+
+    @field_validator("path_globs")
+    @classmethod
+    def _check_path_globs(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(validate_hook_glob_pattern(item) for item in value)
 
     @model_validator(mode="after")
     def _require_predicate(self) -> PolicyHook:

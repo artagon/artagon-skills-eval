@@ -383,7 +383,12 @@ impl WriteRoot {
             let file = File::from(fd);
             match file.try_lock() {
                 Ok(()) => {}
-                Err(TryLockError::WouldBlock) => return Err(server_error("Private lock is held")),
+                Err(TryLockError::WouldBlock) => {
+                    return Err(DomainError::io_config(
+                        ReasonCode::CasConflict,
+                        "Private lock is held",
+                    ));
+                }
                 Err(TryLockError::Error(_)) => {
                     return Err(server_error("Cannot lock private file"));
                 }

@@ -473,7 +473,8 @@ fn validate_policy_predicates(
     }
     for glob in &policy.path_globs {
         validate_single_line_field(glob, "policy.path_globs")?;
-        let _ = PathGlob::new(glob).map_err(|e| e.with_detail("rule_id", rule_id.as_str()))?;
+        let _ = PathGlob::new_hook_pattern(glob)
+            .map_err(|e| e.with_detail("rule_id", rule_id.as_str()))?;
     }
     for pattern in &policy.prompt_regex {
         validate_linear_time_regex(pattern, rule_id, "policy.prompt_regex")?;

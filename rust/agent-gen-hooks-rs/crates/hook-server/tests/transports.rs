@@ -151,24 +151,88 @@ impl Server {
     }
 
     fn read_bound_addr(&mut self) -> SocketAddr {
-        let stderr = self.0.stderr.as_mut().unwrap();
-        let mut line = Vec::new();
-        let mut buf = [0u8; 1];
-        loop {
-            let n = stderr.read(&mut buf).unwrap();
-            assert!(
-                n > 0,
-                "hook server exited before emitting listening address"
-            );
-            if buf[0] == b'\n' {
-                let text = String::from_utf8(std::mem::take(&mut line)).unwrap();
-                assert!(!text.contains("SENTINEL_9f3c"));
-                if let Some(addr_str) = text.trim().strip_prefix("agent-gen-hooks listening on ") {
-                    return addr_str.parse::<SocketAddr>().unwrap();
+        self.try_read_bound_addr(Duration::from_secs(5)).unwrap()
+    }
+
+    fn try_read_bound_addr(&mut self, timeout: Duration) -> Result<SocketAddr, String> {
+        let mut stderr = self
+            .0
+            .stderr
+            .take()
+            .ok_or_else(|| "hook server stderr missing".to_owned())?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            let mut line = Vec::new();
+            let mut buf = [0u8; 1];
+            let outcome = loop {
+                match stderr.read(&mut buf) {
+                    Ok(0) => {
+                        break Err(
+                            "hook server exited before emitting listening address".to_owned()
+                        );
+                    }
+                    Ok(_) => {
+                        if buf[0] == b'\n' {
+                            match String::from_utf8(std::mem::take(&mut line)) {
+                                Ok(text) => {
+                                    if text.contains("SENTINEL_9f3c") {
+                                        break Err("secret sentinel leaked on stderr".to_owned());
+                                    }
+                                    if let Some(addr_str) =
+                                        text.trim().strip_prefix("agent-gen-hooks listening on ")
+                                    {
+                                        break addr_str
+                                            .parse::<SocketAddr>()
+                                            .map_err(|e| format!("invalid bound addr: {e}"));
+                                    }
+                                }
+                                Err(e) => break Err(format!("non-utf8 stderr: {e}")),
+                            }
+                        } else {
+                            line.push(buf[0]);
+                        }
+                    }
+                    Err(e) => break Err(format!("stderr read error: {e}")),
                 }
-            } else {
-                line.push(buf[0]);
+            };
+            let _ = tx.send((outcome, stderr));
+        });
+        let deadline = Instant::now() + timeout;
+        loop {
+            match rx.try_recv() {
+                Ok((outcome, stderr)) => {
+                    let _ = reader.join();
+                    self.0.stderr = Some(stderr);
+                    return outcome;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    let _ = reader.join();
+                    return Err("stderr reader thread disconnected".to_owned());
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
+            if let Ok(Some(status)) = self.0.try_wait() {
+                if let Ok((outcome, stderr)) = rx.recv_timeout(Duration::from_millis(200)) {
+                    let _ = reader.join();
+                    self.0.stderr = Some(stderr);
+                    return outcome;
+                }
+                return Err(format!(
+                    "hook server exited early with {status} before emitting listening address"
+                ));
+            }
+            if Instant::now() >= deadline {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+                if let Ok((_, stderr)) = rx.recv_timeout(Duration::from_millis(200)) {
+                    self.0.stderr = Some(stderr);
+                }
+                let _ = reader.join();
+                return Err(format!(
+                    "timed out after {timeout:?} waiting for listening address"
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(10));
         }
     }
 
@@ -1220,4 +1284,28 @@ fn release_transport_latency() {
     });
     drop(encrypted);
     https_server.stop();
+}
+
+#[test]
+fn read_bound_addr_times_out_and_reaps_silent_live_child() {
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args(["-c", "sleep 30"]);
+    let mut server = Server::spawn(&mut cmd);
+    let started = Instant::now();
+    let err = server
+        .try_read_bound_addr(Duration::from_millis(120))
+        .unwrap_err();
+    assert!(
+        err.contains("timed out"),
+        "expected timeout error, got: {err}"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "bounded readiness read took too long: {:?}",
+        started.elapsed()
+    );
+    assert!(
+        server.0.try_wait().unwrap().is_some(),
+        "silent live child must be killed and reaped on readiness timeout"
+    );
 }

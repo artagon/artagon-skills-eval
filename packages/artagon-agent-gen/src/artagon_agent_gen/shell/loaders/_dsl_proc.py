@@ -44,6 +44,33 @@ def _kill_proc_fallback(proc: subprocess.Popen[bytes]) -> bool:
     return True
 
 
+def _wait_leader_unreaped(proc: subprocess.Popen[bytes], deadline: float) -> None:
+    """Wait until the group leader exits WITHOUT reaping it so its PGID stays reserved."""
+    if not hasattr(os, "waitid"):
+        return
+    while True:
+        try:
+            info = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+        except ChildProcessError:
+            return
+        if info is not None:
+            return
+        if time.monotonic() >= deadline:
+            raise DomainError(
+                "Python DSL worker exceeded wall-clock timeout",
+                exit_code=ExitCode.POLICY,
+                reason_code=ReasonCode.POLICY_VIOLATION,
+            )
+        time.sleep(0.01)
+
+
+def _kill_pgroup_quiet(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError:
+        return
+
+
 def _terminate_process_group(proc: subprocess.Popen[bytes]) -> None:
     # Signal the owned process group unconditionally BEFORE reaping `proc`.
     # Because `start_new_session=True` sets `pgid == proc.pid`, the leader PID cannot
@@ -213,6 +240,10 @@ def run_bounded_dsl_worker(
             max_stdout_bytes=max_stdout_bytes,
             max_stderr_bytes=max_stderr_bytes,
         )
+        _wait_leader_unreaped(proc, deadline)
+        # Reap-safe group sweep: kill any detached/background children still in the worker's
+        # process group before `proc.wait()` releases the leader PID back to the OS (F8 / R2-3).
+        _kill_pgroup_quiet(proc.pid)
         wait_left = max(0.05, deadline - time.monotonic())
         try:
             returncode = proc.wait(timeout=wait_left)

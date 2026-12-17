@@ -87,6 +87,10 @@
               numpy = py.numpy;
               # tqdm has no markdown-it-py/rich dependency and its upstream multiprocessing test can hang on macOS.
               tqdm = py.tqdm;
+              # portalocker's upstream multiprocessing timeout=1.5s test flakes under parallel macOS Nix builds.
+              portalocker = prev.portalocker.overridePythonAttrs (_: {
+                doCheck = false;
+              });
               # Sphinx doc-only dependency of aiohttp/aiohappyeyeballs expects markdown-it-py 4.x tests.
               myst-parser = prev.myst-parser.overridePythonAttrs (_: {
                 doCheck = false;
@@ -783,17 +787,21 @@
               actual = json.load(open(sys.argv[1], encoding="utf-8"))
               committed = json.load(open(sys.argv[2], encoding="utf-8"))
               for key in ("nixpkgs_rev", "nixpkgs_narHash", "python", "packages", "tools", "closures"):
-                  assert committed[key] == actual[key], (key, committed[key], actual[key])
+                  if committed[key] != actual[key]:
+                      raise SystemExit(f"Receipt drift for {key}: {committed[key]} != {actual[key]}")
               md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
-              assert md_dists == [committed["closures"]["agent_gen"]["markdown-it-py"]], md_dists
-              assert importlib.util.find_spec("artagon_agent_gen") is None, "agent-gen leaked into evalPythonEnv"
+              if md_dists != [committed["closures"]["agent_gen"]["markdown-it-py"]]:
+                  raise SystemExit(f"Unexpected eval markdown-it-py dists: {md_dists}")
+              if importlib.util.find_spec("artagon_agent_gen") is not None:
+                  raise SystemExit("agent-gen leaked into evalPythonEnv")
               PY
 
               env -u PYTHONPATH ${skilloptPythonEnv}/bin/python - nix/locked-versions.json <<'PY'
               import importlib.metadata as meta, json, sys
               committed = json.load(open(sys.argv[1], encoding="utf-8"))
               md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
-              assert md_dists == [committed["closures"]["skillopt"]["markdown-it-py"]], md_dists
+              if md_dists != [committed["closures"]["skillopt"]["markdown-it-py"]]:
+                  raise SystemExit(f"Unexpected skillopt markdown-it-py dists: {md_dists}")
               PY
 
               # 2. Isolated evalPythonEnv suite (agent-gen absent)
@@ -807,9 +815,11 @@
               import importlib.metadata as meta, importlib.util, json, sys
               committed = json.load(open(sys.argv[1], encoding="utf-8"))
               for forbidden in ("artagon_eval_core", "artagon_eval_skills", "duckdb", "pyarrow"):
-                  assert importlib.util.find_spec(forbidden) is None, f"Forbidden module present: {forbidden}"
+                  if importlib.util.find_spec(forbidden) is not None:
+                      raise SystemExit(f"Forbidden module present: {forbidden}")
               md_dists = [d.version for d in meta.distributions() if d.metadata.get("Name", "").lower() == "markdown-it-py"]
-              assert md_dists == [committed["closures"]["agent_gen"]["markdown-it-py"]], md_dists
+              if md_dists != [committed["closures"]["agent_gen"]["markdown-it-py"]]:
+                  raise SystemExit(f"Unexpected markdown-it-py dists: {md_dists}")
               PY
 
               env -u PYTHONPATH ${agentGenTestEnv}/bin/python -m pytest -v -p no:cacheprovider --import-mode=importlib \
@@ -857,8 +867,47 @@
                   "test_core_dev_manual_overrides_are_forbidden",
               }
               missing = sorted(expected - passed)
-              assert not missing, f"Missing/failed expected SPDX policy nodes: {missing}"
-              assert len(passed) == len(expected), (len(passed), len(expected))
+              if missing:
+                  raise SystemExit(f"Missing/failed expected SPDX policy nodes: {missing}")
+              if len(passed) != len(expected):
+                  raise SystemExit(f"Unexpected SPDX node count: {len(passed)} != {len(expected)}")
+              PY
+
+              # D2-02: Real agentGenTestEnv pass + deliberate-skip probes inside workspace tree under production flags.
+              mkdir -p packages/artagon-agent-gen/tests/_skip_probe_tmp "$TMPDIR/ag-skip-probe"
+              cat >packages/artagon-agent-gen/tests/_skip_probe_tmp/test_skip_probe.py <<'PY'
+              import pytest
+
+              def test_probe_pass() -> None:
+                  if 1 + 1 != 2:
+                      raise RuntimeError("unreachable")
+
+              @pytest.mark.skip(reason="deliberate Nix agentGenTestEnv fail-on-skip probe")
+              def test_probe_skip() -> None:
+                  pass
+              PY
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python -m pytest -p no:cacheprovider --import-mode=importlib \
+                --fail-on-skip --junitxml="$TMPDIR/ag-skip-probe/pass.xml" \
+                packages/artagon-agent-gen/tests/_skip_probe_tmp/test_skip_probe.py -k test_probe_pass
+              set +e
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python -m pytest -p no:cacheprovider --import-mode=importlib \
+                --fail-on-skip --junitxml="$TMPDIR/ag-skip-probe/skip.xml" \
+                packages/artagon-agent-gen/tests/_skip_probe_tmp/test_skip_probe.py -k test_probe_skip
+              ag_skip_rc=$?
+              set -e
+              rm -rf packages/artagon-agent-gen/tests/_skip_probe_tmp
+              env -u PYTHONPATH ${agentGenTestEnv}/bin/python - "$TMPDIR/ag-skip-probe/pass.xml" "$TMPDIR/ag-skip-probe/skip.xml" "$ag_skip_rc" <<'PY'
+              import sys, xml.etree.ElementTree as ET
+              pass_root = ET.parse(sys.argv[1]).getroot()
+              pass_nodes = [tc for tc in pass_root.iter("testcase") if tc.attrib.get("name") == "test_probe_pass" and list(tc) == []]
+              if len(pass_nodes) != 1:
+                  raise SystemExit(f"Expected 1 passing probe node, found {len(pass_nodes)}")
+              if int(sys.argv[3]) != 1:
+                  raise SystemExit(f"Deliberate skip probe must exit 1 under --fail-on-skip, got {sys.argv[3]}")
+              skip_root = ET.parse(sys.argv[2]).getroot()
+              skip_nodes = [tc for tc in skip_root.iter("testcase") if tc.attrib.get("name") == "test_probe_skip" and tc.find("skipped") is not None]
+              if len(skip_nodes) != 1:
+                  raise SystemExit(f"Expected 1 skipped probe node in skip.xml, found {len(skip_nodes)}")
               PY
 
               # 4. Offline Rust binaries built & tested (doCheck = true)

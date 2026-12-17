@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -192,14 +193,50 @@ def test_online_cargo_deny_freshness_strict_cargo_home_and_text_output(
     assert "freshness unavailable" in str(missing.error)
     assert "advisory_db_freshness_utc=unavailable" in mod._format_receipt(missing, as_json=False)
 
-    # Now populate FETCH_HEAD in the active CARGO_HOME -> succeeds and prints freshness in text & JSON.
-    active_head = empty_cargo_home / "advisory-dbs" / "rustsec" / ".git" / "FETCH_HEAD"
-    active_head.parent.mkdir(parents=True)
-    active_head.write_text("fresh\n", encoding="utf-8")
+    # Seed an unrelated sibling DB inside active CARGO_HOME (different remote URL) -> STILL FAILS (SOL-6 / D2-03).
+    unrelated_sibling = empty_cargo_home / "advisory-dbs" / "other-db" / ".git"
+    unrelated_sibling.mkdir(parents=True)
+    (unrelated_sibling / "config").write_text(
+        '[remote "origin"]\n\turl = https://example.invalid/unrelated-db\n', encoding="utf-8"
+    )
+    (unrelated_sibling / "FETCH_HEAD").write_text("unrelated-fresh\n", encoding="utf-8")
+    still_missing = mod.run_cargo_deny(cfg, runner=ok_runner)
+    assert still_missing.ok is False
+    assert still_missing.advisory_db_freshness_utc is None
+
+    # Populate the configured default RustSec DB (fresh clone without FETCH_HEAD, using HEAD ref) -> succeeds!
+    active_git = empty_cargo_home / "advisory-dbs" / "rustsec-advisory-db" / ".git"
+    (active_git / "refs" / "heads").mkdir(parents=True)
+    (active_git / "config").write_text(
+        '[remote "origin"]\n\turl = https://github.com/RustSec/advisory-db.git\n', encoding="utf-8"
+    )
+    (active_git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (active_git / "refs" / "heads" / "main").write_text("deadbeef\n", encoding="utf-8")
     fresh = mod.run_cargo_deny(cfg, runner=ok_runner)
     assert fresh.ok is True
     assert fresh.advisory_db_freshness_utc is not None
     text_out = mod._format_receipt(fresh, as_json=False)
     assert f"advisory_db_freshness_utc={fresh.advisory_db_freshness_utc}" in text_out
-    json_out = mod._format_receipt(fresh, as_json=True)
-    assert fresh.advisory_db_freshness_utc in json_out
+    parsed_json = json.loads(mod._format_receipt(fresh, as_json=True))
+    assert parsed_json["ok"] is True
+    assert parsed_json["advisory_db_freshness_utc"] == fresh.advisory_db_freshness_utc
+
+    # Custom db-path and db-urls in deny.toml are honored (missing custom DB fails even if default exists).
+    custom_db_root = tmp_path / "custom-dbs"
+    custom_policy = tmp_path / "custom-deny.toml"
+    custom_policy.write_text(
+        f'[advisories]\ndb-path = "{custom_db_root}"\n'
+        'db-urls = ["https://example.invalid/org-advisories"]\n',
+        encoding="utf-8",
+    )
+    custom_cfg = mod.CargoDenyRunConfig(manifest, custom_policy, "online")
+    assert mod.run_cargo_deny(custom_cfg, runner=ok_runner).ok is False
+    custom_git = custom_db_root / "org-db" / ".git"
+    custom_git.mkdir(parents=True)
+    (custom_git / "config").write_text(
+        '[remote "origin"]\n\turl = https://example.invalid/org-advisories\n', encoding="utf-8"
+    )
+    (custom_git / "FETCH_HEAD").write_text("ok\n", encoding="utf-8")
+    custom_ok = mod.run_cargo_deny(custom_cfg, runner=ok_runner)
+    assert custom_ok.ok is True
+    assert custom_ok.advisory_db_freshness_utc is not None

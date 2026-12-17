@@ -198,6 +198,7 @@ include = [
   "scripts/check_make_catalog.py",
   "scripts/check_release_versions.py",
   "scripts/make_help.py",
+  "scripts/_cargo_deny_advisory.py",
   "scripts/run_cargo_deny.py",
 ]
 stubPath = "typings"
@@ -249,6 +250,7 @@ files = [
   "scripts/check_make_catalog.py",
   "scripts/check_release_versions.py",
   "scripts/make_help.py",
+  "scripts/_cargo_deny_advisory.py",
   "scripts/run_cargo_deny.py",
 ]
 enable_error_code = [

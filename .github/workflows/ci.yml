@@ -565,8 +565,47 @@ jobs:
               "test_core_dev_manual_overrides_are_forbidden",
           }
           missing = sorted(expected - passed)
-          assert not missing, f"Missing/failed expected SPDX policy nodes: {missing}"
-          assert len(passed) == len(expected), (len(passed), len(expected))
+          if missing:
+              raise SystemExit(f"Missing/failed expected SPDX policy nodes: {missing}")
+          if len(passed) != len(expected):
+              raise SystemExit(f"Unexpected SPDX node count: {len(passed)} != {len(expected)}")
+          PY
+            # D2-02: Real extracted-sdist pass + deliberate-skip probes with production flags.
+            probe_dir="$(mktemp -d "$RUNNER_TEMP/sdist-skip-probe.XXXXXX")"
+            mkdir -p tests/_skip_probe_tmp
+            cat >tests/_skip_probe_tmp/test_skip_probe.py <<'PY'
+          import pytest
+
+          def test_probe_pass() -> None:
+              if 1 + 1 != 2:
+                  raise RuntimeError("unreachable")
+
+          @pytest.mark.skip(reason="deliberate extracted-sdist fail-on-skip probe")
+          def test_probe_skip() -> None:
+              pass
+          PY
+            "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest --import-mode=importlib \
+              -p tests._support.standalone_pytest_plugin --fail-on-skip \
+              --junitxml="$probe_dir/pass.xml" tests/_skip_probe_tmp/test_skip_probe.py -k test_probe_pass
+            set +e
+            "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest --import-mode=importlib \
+              -p tests._support.standalone_pytest_plugin --fail-on-skip \
+              --junitxml="$probe_dir/skip.xml" tests/_skip_probe_tmp/test_skip_probe.py -k test_probe_skip
+            skip_rc=$?
+            set -e
+            rm -rf tests/_skip_probe_tmp
+            "$RUNNER_TEMP/ag-isolated/bin/python" - "$probe_dir/pass.xml" "$probe_dir/skip.xml" "$skip_rc" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          pass_root = ET.parse(sys.argv[1]).getroot()
+          pass_nodes = [tc for tc in pass_root.iter("testcase") if tc.attrib.get("name") == "test_probe_pass" and list(tc) == []]
+          if len(pass_nodes) != 1:
+              raise SystemExit(f"Expected 1 passing probe node, found {len(pass_nodes)}")
+          if int(sys.argv[3]) != 1:
+              raise SystemExit(f"Deliberate skip probe must exit 1 under --fail-on-skip, got {sys.argv[3]}")
+          skip_root = ET.parse(sys.argv[2]).getroot()
+          skip_nodes = [tc for tc in skip_root.iter("testcase") if tc.attrib.get("name") == "test_probe_skip" and tc.find("skipped") is not None]
+          if len(skip_nodes) != 1:
+              raise SystemExit(f"Expected 1 skipped probe node in skip.xml, found {len(skip_nodes)}")
           PY
           )
           # Pure >= 85% branch coverage on fresh JSON report (explicitly package-scoped)
@@ -678,12 +717,12 @@ jobs:
             --policy rust/agent-gen-hooks-rs/deny.toml \
             --mode online
           cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --locked
-          https_out="$(cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-ipc --features client-http --test https)"
-          printf '%s\n' "$https_out"
-          printf '%s\n' "$https_out" | uv run --frozen python -c 'import sys; text = sys.stdin.read(); assert "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok" in text, text'
-          otlp_out="$(cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-server --features otlp --test transports)"
-          printf '%s\n' "$otlp_out"
-          printf '%s\n' "$otlp_out" | uv run --frozen python -c 'import sys; text = sys.stdin.read(); assert "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok" in text, text'
+          https_log="$(mktemp "$RUNNER_TEMP/rust-https.XXXXXX.log")"
+          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-ipc --features client-http --test https | tee "$https_log"
+          uv run --frozen python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$https_log"
+          otlp_log="$(mktemp "$RUNNER_TEMP/rust-otlp.XXXXXX.log")"
+          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-server --features otlp --test transports | tee "$otlp_log"
+          uv run --frozen python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$otlp_log"
           cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace
           AGENT_GEN_HOOKS_NO_BUILD=1 uv run --frozen pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
       - name: Linux positive 0777 symlink-in-protected-dir probe (SOL-9)
@@ -742,14 +781,17 @@ jobs:
           diagnostic-endpoint: ""
           extra-conf: |
             sandbox = true
+            sandbox-fallback = false
 
       - name: Verify strict Nix sandboxing, parse flake.nix, and build Nix outputs
         shell: bash
         run: |
           set -euo pipefail
           sandbox_val="$(nix config show sandbox | tr -d '[:space:]')"
-          echo "nix sandbox=${sandbox_val} system=${{ matrix.system }}"
+          fallback_val="$(nix config show sandbox-fallback | tr -d '[:space:]')"
+          echo "nix sandbox=${sandbox_val} sandbox-fallback=${fallback_val} system=${{ matrix.system }}"
           test "${sandbox_val}" = "true"
+          test "${fallback_val}" = "false"
           nix-instantiate --parse flake.nix >/dev/null
           nix flake metadata --no-write-lock-file --no-update-lock-file
           nix build ".#checks.${{ matrix.system }}.offline" --no-link --no-write-lock-file

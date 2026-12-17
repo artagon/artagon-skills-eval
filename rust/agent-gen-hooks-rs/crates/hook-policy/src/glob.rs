@@ -50,9 +50,57 @@ impl PathGlob {
         })
     }
 
+    /// Compile a `path_globs` policy pattern, rejecting unnormalized POSIX spellings
+    /// (`.`, `..`, empty inner `//` segments, or trailing `/`).
+    pub fn new_hook_pattern(pattern: &str) -> Result<Self, DomainError> {
+        let compiled = Self::new(pattern)?;
+        if pattern.len() > 1 && pattern.ends_with('/') {
+            return Err(DomainError::validation(
+                ReasonCode::ValidationFailed,
+                "Hook path_globs pattern must not have a trailing slash",
+            ));
+        }
+        let body = pattern.strip_prefix('/').unwrap_or(pattern);
+        if pattern != "/" {
+            for seg in body.split('/') {
+                if seg.is_empty() || seg == "." || seg == ".." {
+                    return Err(DomainError::validation(
+                        ReasonCode::ValidationFailed,
+                        "Hook path_globs pattern must be normalized POSIX without '.', '..', or '//'",
+                    ));
+                }
+            }
+        }
+        Ok(compiled)
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.raw
+    }
+
+    #[must_use]
+    pub fn is_absolute(&self) -> bool {
+        self.leading_slash
+    }
+
+    #[must_use]
+    pub fn starts_with_doublestar(&self) -> bool {
+        self.segments.first().is_some_and(|s| s.as_ref() == "**")
+    }
+
+    /// Returns `true` when matching `path` without an absolute `cwd` is indeterminate
+    /// (e.g., a relative non-`**` pattern against an absolute path, or an absolute pattern
+    /// against a relative path).
+    #[must_use]
+    pub fn needs_cwd_for_path(&self, path: &str, cwd: Option<&str>) -> bool {
+        if path.is_empty() || cwd.is_some_and(|c| c.starts_with('/')) {
+            return false;
+        }
+        let norm = normalize_posix_path(path);
+        let path_is_abs = norm.starts_with('/');
+        (!self.leading_slash && !self.starts_with_doublestar() && path_is_abs)
+            || (self.leading_slash && !path_is_abs)
     }
 
     /// Match `path` against this compiled `PathGlob` in `O(P * S)` worst-case time and `O(1)` stack memory.
@@ -96,36 +144,74 @@ impl PathGlob {
             return false;
         }
     }
-    /// Match a hook payload `path` against this compiled `PathGlob`, normalizing `.`, `..`, and `//`,
-    /// matching relative patterns against `cwd`-relative paths, and allowing leading `**` patterns
-    /// (such as `**/.env*` or `**/*.pem`) to match absolute paths.
+    /// Match a hook payload `path` against this compiled `PathGlob`:
+    /// - Joins relative payload paths against an absolute `cwd` before normalization.
+    /// - Normalizes `.`, `..`, and `//`.
+    /// - Matches relative non-`**` patterns against `cwd` and every ancestor directory of `cwd`
+    ///   so sessions `cd`'d into subdirectories or guarded folders still match project-relative rules.
+    /// - Allows leading-`**` patterns (`**/.env*`, `**/secrets/**`) to match absolute paths.
     #[must_use]
     pub fn is_hook_path_match(&self, path: &str, cwd: Option<&str>) -> bool {
         if path.is_empty() {
             return false;
         }
+        let abs_cwd = cwd.filter(|c| c.starts_with('/')).map(normalize_posix_path);
         let norm = normalize_posix_path(path);
         if self.is_match(&norm) {
             return true;
         }
-        if !self.leading_slash && norm.starts_with('/') {
-            if let Some(raw_cwd) = cwd.filter(|c| !c.is_empty()) {
-                let norm_cwd = normalize_posix_path(raw_cwd);
-                if let Some(rel) = strip_posix_prefix(&norm, &norm_cwd)
-                    && !rel.is_empty()
-                    && self.is_match(rel)
-                {
-                    return true;
-                }
+        let joined = if !norm.starts_with('/') {
+            abs_cwd
+                .as_deref()
+                .map(|c| normalize_posix_path(&format!("{c}/{path}")))
+        } else {
+            None
+        };
+        if let Some(abs_path) = joined.as_deref()
+            && self.is_match(abs_path)
+        {
+            return true;
+        }
+        let candidate_abs = if norm.starts_with('/') {
+            Some(norm.as_str())
+        } else {
+            joined.as_deref()
+        };
+        if !self.leading_slash
+            && let Some(abs_path) = candidate_abs
+        {
+            if let Some(norm_cwd) = abs_cwd.as_deref()
+                && self.matches_any_cwd_ancestor(abs_path, norm_cwd)
+            {
+                return true;
             }
-            if self.segments.first().is_some_and(|s| s.as_ref() == "**") {
-                let stripped = norm.trim_start_matches('/');
+            if self.starts_with_doublestar() {
+                let stripped = abs_path.trim_start_matches('/');
                 if !stripped.is_empty() && self.is_match(stripped) {
                     return true;
                 }
             }
         }
         false
+    }
+
+    fn matches_any_cwd_ancestor(&self, abs_path: &str, norm_cwd: &str) -> bool {
+        let mut ancestor = norm_cwd;
+        loop {
+            if let Some(rel) = strip_posix_prefix(abs_path, ancestor)
+                && !rel.is_empty()
+                && self.is_match(rel)
+            {
+                return true;
+            }
+            if ancestor == "/" {
+                return false;
+            }
+            ancestor = match ancestor.rfind('/') {
+                Some(0) | None => "/",
+                Some(idx) => &ancestor[..idx],
+            };
+        }
     }
 }
 
@@ -191,7 +277,7 @@ pub fn match_hook_path(path: &str, pattern: &str, cwd: Option<&str>) -> bool {
     if path.is_empty() || pattern.is_empty() {
         return false;
     }
-    PathGlob::new(pattern).is_ok_and(|glob| glob.is_hook_path_match(path, cwd))
+    PathGlob::new_hook_pattern(pattern).is_ok_and(|glob| glob.is_hook_path_match(path, cwd))
 }
 
 #[derive(Copy, Clone, Debug)]

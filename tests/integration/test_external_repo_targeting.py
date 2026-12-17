@@ -344,14 +344,17 @@ def test_agent_gen_launchers_python39_reexec_and_exit2_diagnostics(
         assert doc["exit_code"] == 2
         assert doc["reason_code"] == "unsupported_python_version"
 
-        # QA-15: Old-version .venv/bin/python is rejected using the scrubbed child env.
-        old_root = tmp_path / f"{name}_old_venv"
+        # QA-15 / D2-12: Old-version .venv/bin/python is rejected using the scrubbed child env (incl. spaces in path).
+        import shlex
+
+        spaced_dir = tmp_path / f"{name} with spaces"
+        old_root = spaced_dir / "old_venv"
         old_py = old_root / ".venv" / "bin" / "python"
         old_py.parent.mkdir(parents=True, exist_ok=True)
-        old_probe_env_log = tmp_path / f"{name}_probe_env.txt"
+        old_probe_env_log = spaced_dir / "probe env.txt"
         old_py.write_text(
             "#!/bin/sh\n"
-            f'printf "%s|%s\\n" "${{OPENAI_BASE_URL:-UNSET}}" "${{UV_ENV_FILE:-UNSET}}" > {old_probe_env_log}\n'
+            f'printf "%s|%s\\n" "${{OPENAI_BASE_URL:-UNSET}}" "${{UV_ENV_FILE:-UNSET}}" > {shlex.quote(str(old_probe_env_log))}\n'
             "exit 1\n",
             encoding="utf-8",
         )
