@@ -46,7 +46,20 @@ def test_makefile_help_lists_core_targets(make_bin: str) -> None:
         pytest.skip("Root Makefile excluded from clean Nix source slice")
     proc = _run_make(make_bin, "help")
     assert proc.returncode == 0, proc.stderr
-    for target in ("check-fast", "check-diff", "rules-check", "ast", "typecheck", "gate"):
+    for target in (
+        "check-fast",
+        "check-diff",
+        "rules-check",
+        "ast",
+        "typecheck",
+        "rust-check",
+        "rust-test",
+        "test-rust-e2e",
+        "agent-gen-test",
+        "test-typing",
+        "security",
+        "gate",
+    ):
         assert target in proc.stdout
 
     # Self-describing skill card via both `make help-<target>` and `make help TARGET=<target>`.
@@ -85,11 +98,13 @@ def test_makefile_gate_contract_and_cli_narrowing_refusal(make_bin: str) -> None
     assert proc_args.returncode == 2
     assert "FILES and PYTEST_ARGS must be empty" in proc_args.stderr
 
-    # Verify dry-run gate recipe clears PYTEST_ADDOPTS, forces ci profile, and enforces --cov.
+    # Verify dry-run gate recipe clears PYTEST_ADDOPTS, forces ci profile, and enforces polyglot gates.
     proc_dry = _run_make(make_bin, "-n", "gate")
     assert proc_dry.returncode == 0, proc_dry.stderr
     assert "env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci" in proc_dry.stdout
-    assert "pytest --cov --fail-on-skip -q" in proc_dry.stdout
+    assert "run_cargo_deny.py" in proc_dry.stdout
+    assert "--mode online" in proc_dry.stdout
+    assert 'pytest -m "not typing and not rust_e2e" --cov --fail-on-skip -q' in proc_dry.stdout
 
 
 @pytest.mark.parametrize("make_bin", _available_makes())

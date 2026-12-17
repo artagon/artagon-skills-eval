@@ -19,13 +19,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-python:
+    name: Build 10 Python packages & schema bundle
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      agent_gen_version: ${{ steps.version.outputs.agent_gen_version }}
+      rust_hooks_version: ${{ steps.version.outputs.rust_hooks_version }}
+      source_date_epoch: ${{ steps.version.outputs.source_date_epoch }}
     steps:
       - name: Harden Runner (egress audit)
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -44,7 +48,7 @@ jobs:
         with:
           version: '0.11.7'
           require-checksums: true
-      - name: Validate workspace versions and tag
+      - name: Validate workspace versions (eval, agent-gen, rust) and tag
         id: version
         shell: bash
         run: |
@@ -53,14 +57,16 @@ jobs:
             --mode versions \
             --expected-python-packages 10 \
             --expect-agent-gen \
+            --expect-rust-tarballs \
             --github-ref "$GITHUB_REF" \
             --github-output "$GITHUB_OUTPUT"
           epoch="$(git log -1 --format=%ct "$GITHUB_SHA")"
           [[ "$epoch" =~ ^[0-9]+$ ]]
           printf 'SOURCE_DATE_EPOCH=%s\n' "$epoch" >> "$GITHUB_ENV"
+          printf 'source_date_epoch=%s\n' "$epoch" >> "$GITHUB_OUTPUT"
       - name: Install locked build dependencies
         run: uv sync --frozen --group dev
-      - name: Build distributions and schema bundle
+      - name: Build Python wheels, sdists, and schema bundle
         shell: bash
         env:
           LC_ALL: C
@@ -71,12 +77,109 @@ jobs:
           git archive --format=tar "$GITHUB_SHA" |
             tar -xf - -C "$build_source" --exclude=.agents/skills --exclude=.claude/skills
           uv build --directory "$build_source" --all-packages --no-build-isolation \
-            --python "$GITHUB_WORKSPACE/.venv/bin/python" --out-dir "$GITHUB_WORKSPACE/dist" \
+            --python "$GITHUB_WORKSPACE/.venv/bin/python" --out-dir "$GITHUB_WORKSPACE/dist-python" \
             --no-create-gitignore
           mkdir -p schema-export
           uv run --frozen harness-eval schema export --out-dir schema-export
           tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
-            --mode='u=rwX,go=rX' -cf - -C schema-export . | gzip -n > "dist/schemas-v${RELEASE_VERSION}.tar.gz"
+            --mode='u=rwX,go=rX' -cf - -C schema-export . | gzip -n > "dist-python/schemas-v${RELEASE_VERSION}.tar.gz"
+      - name: Upload Python release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-dist
+          path: dist-python/
+          if-no-files-found: error
+
+  build-rust:
+    name: Build Rust hook binaries (${{ matrix.target }})
+    needs: build-python
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+    steps:
+      - name: Harden Runner (egress audit)
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and package deterministic Rust release tarball
+        shell: bash
+        env:
+          RUST_VERSION: ${{ needs.build-python.outputs.rust_hooks_version }}
+          SOURCE_DATE_EPOCH: ${{ needs.build-python.outputs.source_date_epoch }}
+          TARGET_TRIPLE: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace
+          stage="$(mktemp -d "$RUNNER_TEMP/rust-pkg.XXXXXX")"
+          mkdir -p "$stage/bin" dist-rust
+          install -m 0755 rust/agent-gen-hooks-rs/target/release/agent-gen-hooks "$stage/bin/agent-gen-hooks"
+          install -m 0755 rust/agent-gen-hooks-rs/target/release/agent-gen-hook-dispatch "$stage/bin/agent-gen-hook-dispatch"
+          python3 - "$stage" "dist-rust/agent-gen-hooks-${RUST_VERSION}-${TARGET_TRIPLE}.tar.gz" "$SOURCE_DATE_EPOCH" <<'PY'
+          import gzip, os, tarfile, sys
+          from pathlib import Path
+          stage, out_path, epoch = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+          with gzip.GzipFile(out_path, mode="wb", mtime=epoch) as gz:
+              with tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tf:
+                  for rel in sorted(p.relative_to(stage) for p in stage.rglob("*") if p.is_file()):
+                      info = tf.gettarinfo(str(stage / rel), arcname=rel.as_posix())
+                      info.uid = info.gid = 0
+                      info.uname = info.gname = ""
+                      info.mtime = epoch
+                      info.mode = 0o755
+                      with (stage / rel).open("rb") as fh:
+                          tf.addfile(info, fh)
+          PY
+      - name: Upload Rust tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-dist-${{ matrix.target }}
+          path: dist-rust/
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble unified polyglot release bundle & SHA256SUMS
+    needs: [build-python, build-rust]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download Python and Rust artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-dist*'
+          path: dist
+          merge-multiple: true
+      - name: Generate unified SHA256SUMS and validate complete polyglot inventory
+        shell: bash
+        run: |
+          set -euo pipefail
           (
             cd dist
             sha256sum -- *.whl *.tar.gz > SHA256SUMS
@@ -87,17 +190,120 @@ jobs:
             --dist-dir dist \
             --expected-python-packages 10 \
             --expect-agent-gen \
+            --expect-rust-tarballs \
             --require-schemas \
             --require-checksums
-      - name: Upload release bundle
+      - name: Upload unified release bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-bundle
           path: dist/
           if-no-files-found: error
 
+  verify-consumers:
+    name: Polyglot consumer smoke & PATH-hijack resistance (${{ matrix.target }})
+    needs: [build-python, assemble]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+    steps:
+      - name: Harden Runner (egress audit)
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist
+      - name: Verify checksums, packaged schemas, binaries, and mutated-PATH emitted-hook binding
+        shell: bash
+        env:
+          RUST_VERSION: ${{ needs.build-python.outputs.rust_hooks_version }}
+          TARGET_TRIPLE: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 -c SHA256SUMS)
+          prefix="$RUNNER_TEMP/consumer-prefix"
+          mkdir -p "$prefix"
+          tar -xzf "dist/agent-gen-hooks-${RUST_VERSION}-${TARGET_TRIPLE}.tar.gz" -C "$prefix"
+          "$prefix/bin/agent-gen-hooks" --version
+          "$prefix/bin/agent-gen-hook-dispatch" --version
+          python -m venv "$RUNNER_TEMP/consumer-venv"
+          "$RUNNER_TEMP/consumer-venv/bin/python" -m pip install --disable-pip-version-check \
+            dist/artagon_agent_gen-*.whl
+          "$RUNNER_TEMP/consumer-venv/bin/agent-gen" --version
+          "$RUNNER_TEMP/consumer-venv/bin/python" - "$prefix/bin" <<'PY'
+          import importlib.resources as res, json, os, shlex, subprocess, sys, tempfile
+          from pathlib import Path
+          bin_dir = Path(sys.argv[1]).resolve()
+          schemas_root = res.files("artagon_agent_gen").joinpath("data/schemas")
+          assert schemas_root.joinpath("hook-policy.v1.schema.json").is_file()
+          providers = [p for p in Path(str(schemas_root.joinpath("providers"))).rglob("*.schema.json")]
+          assert len(providers) == 31, f"Expected 31 provider schemas, found {len(providers)}"
+          with tempfile.TemporaryDirectory(prefix="consumer-hook-") as td:
+              root = Path(td)
+              spec = root / "hooks.yaml"
+              spec.write_text(
+                  "name: consumer-test\n"
+                  "description: Release consumer fail-closed test.\n"
+                  "rules:\n"
+                  "  - event:\n"
+                  "      kind: canonical\n"
+                  "      event: pre_tool_use\n"
+                  "    matcher: Bash\n"
+                  "    handler:\n"
+                  "      kind: command\n"
+                  "      command: echo ok\n",
+                  encoding="utf-8",
+              )
+              out_dir = root / "out"
+              out_dir.mkdir()
+              env = {**os.environ, "PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+              comp = subprocess.run(
+                  [
+                      str(Path(sys.executable).parent / "agent-gen"),
+                      "hooks", "compile", str(spec),
+                      "--target", "claude", "--output-dir", str(out_dir),
+                      "--allow-bundled-hooks", "--policy-mode", "fail-closed",
+                  ],
+                  env=env, text=True, capture_output=True, check=False,
+              )
+              assert comp.returncode == 0, comp.stdout + comp.stderr
+              emitted = json.loads((out_dir / ".claude/settings.json").read_text(encoding="utf-8"))
+              cmd = emitted["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+              assert str(bin_dir / "agent-gen-hook-dispatch") in cmd, cmd
+              # Prepend a decoy hijack binary on PATH and verify emitted hook does not run it.
+              hijack_dir = root / "hijack"
+              hijack_dir.mkdir()
+              decoy = hijack_dir / "agent-gen-hook-dispatch"
+              decoy.write_text("#!/bin/sh\necho HIJACKED >&2\nexit 99\n", encoding="utf-8")
+              decoy.chmod(0o755)
+              probe = subprocess.run(
+                  ["/bin/sh", "-c", cmd],
+                  input='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"echo hi"}}',
+                  env={**os.environ, "PATH": f"{hijack_dir}:/usr/bin:/bin"},
+                  text=True, capture_output=True, check=False,
+              )
+              assert probe.returncode != 99 and "HIJACKED" not in probe.stderr, (probe.returncode, probe.stderr)
+          PY
+
   publish:
-    needs: build
+    needs: [build-python, assemble, verify-consumers]
     if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -137,7 +343,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_VERSION: ${{ needs.build-python.outputs.version }}
         run: |
           set -euo pipefail
           gh release create "v${RELEASE_VERSION}" dist/* --verify-tag --title "v${RELEASE_VERSION}" --generate-notes

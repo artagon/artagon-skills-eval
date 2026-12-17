@@ -24,9 +24,9 @@
 
 ## Phase 3: CI, Polyglot Release, Parity & Promotion (Checkpoint D)
 
-- [ ] 1.6 Add `scripts/check_branch_coverage.py` (`>= 85%` pure branch ratio), update `.github/workflows/ci.yml` (`agent-gen-only`, `agent-gen-darwin-fs`, `agent-gen-hooks-rs`, Linux+macOS `nix-offline`, `bandit`, `typing`, py3.9), atomically add Rust release tarballs + unified `SHA256SUMS` + polyglot consumer matrix to `.github/workflows/release.yml` & `check_release_versions.py`, and update `Makefile`, `make/targets.yaml`, `.pre-commit-config.yaml`, `tests/test_makefile.py`.
-  - Proof: Fresh-JSON pure `>= 85%` branch ratio; `make gate REQUIRE_CODEX=1`; Rust feature tests + online `run_cargo_deny.py` + prebuilt-only `rust_e2e`.
-  - Status: not run
+- [x] 1.6 Add `scripts/check_branch_coverage.py` (`>= 85%` pure branch ratio), update `.github/workflows/ci.yml` (`agent-gen-only`, `agent-gen-darwin-fs`, `agent-gen-hooks-rs`, Linux+macOS `nix-offline`, `bandit`, `typing`, py3.9), atomically add Rust release tarballs + unified `SHA256SUMS` + polyglot consumer matrix to `.github/workflows/release.yml` & `check_release_versions.py`, and update `Makefile`, `make/targets.yaml`, `.pre-commit-config.yaml`, `tests/test_makefile.py`.
+  - Proof: `pytest tests/test_check_branch_coverage.py tests/test_makefile.py tests/packaging/test_release_versions.py --fail-on-skip` (`24 passed`); `make gate REQUIRE_CODEX=1` passed end-to-end (`agent-gen` fresh-JSON pure branch ratio `85.91% >= 85%`, online 4-graph `run_cargo_deny.py`, Rust feature tests, prebuilt `rust_e2e`, `typing`, `bandit`, `hotpath`, `3594 passed` at `90.63%` coverage).
+  - Status: passed
 
 - [ ] 1.7 Add `tests/integration/test_harness_registry_parity.py`, `tests/integration/test_skill_verdict_parity.py`, `tests/test_root_marketplace_manifests.py`, and admit the two parity tests into `flake.nix` `workspaceTestEnv`.
   - Proof: `pytest tests/integration tests/test_root_marketplace_manifests.py --fail-on-skip`; `nix build .#checks.<system>.offline`.

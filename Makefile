@@ -40,11 +40,14 @@ endif
 unexport FILES PYTEST_ARGS BASE TARGET FORMAT REQUIRE_CODEX
 MAKEOVERRIDES =
 
-RADON_TARGETS := src packages/*/src scripts/check_*.py scripts/make_help.py
+RADON_TARGETS := src packages/*/src scripts/check_*.py scripts/make_help.py scripts/run_cargo_deny.py
+RUST_MANIFEST := rust/agent-gen-hooks-rs/Cargo.toml
+RUST_DENY_POLICY := rust/agent-gen-hooks-rs/deny.toml
 
 ALL_TARGETS := help doctor sync fmt fmt-check fix lint typecheck ast-test ast-scan ast \
 	complexity loc-check imports codex-rules-check rules-check arch openspec-check \
-	skills-check nix-check check-fast check-diff check test-prop test-hotpath test-fast \
+	skills-check nix-check security rust-check rust-test check-fast check-diff check \
+	test-prop test-hotpath test-typing test-rust-e2e agent-gen-test test-fast \
 	test gate
 HELP_TARGETS := $(addprefix help-,$(ALL_TARGETS))
 
@@ -58,11 +61,11 @@ $(HELP_TARGETS):
 
 doctor:
 	@$(STRICT) missing=0; \
-	for tool in uv ast-grep openspec codex nix; do \
+	for tool in uv ast-grep openspec codex nix cargo rustc cargo-deny; do \
 		if command -v "$$tool" >/dev/null 2>&1; then \
-			printf '  OK      %-10s %s\n' "$$tool" "$$(command -v "$$tool")"; \
+			printf '  OK      %-12s %s\n' "$$tool" "$$(command -v "$$tool")"; \
 		else \
-			printf '  MISSING %-10s\n' "$$tool"; \
+			printf '  MISSING %-12s\n' "$$tool"; \
 			missing=1; \
 		fi; \
 	done; \
@@ -148,6 +151,19 @@ nix-check:
 	@$(STRICT) nix-instantiate --parse flake.nix >/dev/null && \
 	$(UV_RUN) harness-eval-nix-check --offline
 
+security:
+	@$(STRICT) $(UV_RUN) bandit -r packages/artagon-agent-gen/src -ll -q
+
+rust-check:
+	@$(STRICT) cargo fmt --all --manifest-path $(RUST_MANIFEST) --check && \
+	cargo clippy --manifest-path $(RUST_MANIFEST) --workspace --all-targets --locked -- -D warnings && \
+	$(UV_RUN) python scripts/run_cargo_deny.py --manifest $(RUST_MANIFEST) --policy $(RUST_DENY_POLICY) --mode offline
+
+rust-test:
+	@$(STRICT) cargo test --manifest-path $(RUST_MANIFEST) --workspace --locked && \
+	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-ipc --features client-http --test https && \
+	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-server --features otlp --test transports
+
 check-fast: lint fmt-check complexity loc-check ast rules-check
 
 check-diff:
@@ -161,6 +177,22 @@ test-prop:
 test-hotpath:
 	@$(STRICT) $(UV_RUN) python scripts/check_diff.py --tool pytest-hotpath
 
+test-typing:
+	@$(STRICT) $(UV_RUN) pytest -m typing --fail-on-skip -q
+
+test-rust-e2e:
+	@$(STRICT) cargo build --manifest-path $(RUST_MANIFEST) --release --locked --workspace && \
+	AGENT_GEN_HOOKS_NO_BUILD=1 $(UV_RUN) pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
+
+agent-gen-test:
+	@$(STRICT) cov_json="$$(mktemp "$${TMPDIR:-/tmp}/agent-gen-cov.XXXXXX.json")"; \
+	trap 'rm -f "$$cov_json"' EXIT; \
+	env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE="$${HYPOTHESIS_PROFILE:-ci}" \
+		$(UV_RUN) pytest packages/artagon-agent-gen/tests -m "not typing and not rust_e2e" \
+		--cov=artagon_agent_gen --cov-branch --cov-fail-under=0 --cov-report="json:$$cov_json" \
+		--fail-on-skip -q && \
+	$(UV_RUN) python scripts/check_branch_coverage.py --coverage-json "$$cov_json" --min-branch-pct 85 --max-age-seconds 600
+
 test-fast:
 	@$(STRICT) $(UV_RUN) python scripts/check_diff.py --tool pytest-fast
 
@@ -173,5 +205,13 @@ gate:
 		exit 2; \
 	fi
 	@$(MAKE) check
+	@$(MAKE) security
+	@$(STRICT) cargo fmt --all --manifest-path $(RUST_MANIFEST) --check && \
+	cargo clippy --manifest-path $(RUST_MANIFEST) --workspace --all-targets --locked -- -D warnings && \
+	$(UV_RUN) python scripts/run_cargo_deny.py --manifest $(RUST_MANIFEST) --policy $(RUST_DENY_POLICY) --mode online
+	@$(MAKE) rust-test
+	@$(MAKE) test-rust-e2e
+	@$(MAKE) test-typing
+	@$(MAKE) agent-gen-test
 	@$(STRICT) env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci $(UV_RUN) pytest -m hotpath --fail-on-skip -q
-	@$(STRICT) env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci $(UV_RUN) pytest --cov --fail-on-skip -q
+	@$(STRICT) env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci $(UV_RUN) pytest -m "not typing and not rust_e2e" --cov --fail-on-skip -q

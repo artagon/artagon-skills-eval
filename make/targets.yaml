@@ -44,16 +44,16 @@ targets:
 
   doctor:
     group: discovery
-    summary: Check presence and PATH resolution of required local CLI tools.
+    summary: Check presence and PATH resolution of required local Python, Nix, and Rust CLI tools.
     mutates: none
-    when_to_use: Onboarding a new host or diagnosing missing `uv`, `ast-grep`, `openspec`, `codex`, or `nix` executables.
+    when_to_use: Onboarding a new host or diagnosing missing `uv`, `ast-grep`, `openspec`, `codex`, `nix`, `cargo`, `rustc`, or `cargo-deny` executables.
     do_not_use_when: Running inside minimal CI legs that intentionally omit optional local tools such as `codex` or `nix`.
     variables: []
     steps:
-      - Probe `uv`, `ast-grep`, `openspec`, `codex`, and `nix` with `command -v`.
+      - Probe `uv`, `ast-grep`, `openspec`, `codex`, `nix`, `cargo`, `rustc`, and `cargo-deny` with `command -v`.
       - Print `OK` with resolved path or `MISSING` for each tool.
     exit_codes:
-      - "0: All five tools are present on PATH."
+      - "0: All eight tools are present on PATH."
       - "2: One or more tools are missing."
     examples:
       - make doctor
@@ -245,7 +245,7 @@ targets:
 
   imports:
     group: architecture
-    summary: Enforce all 6 `import-linter` FCIS/adapter contracts and the AST boundary checker.
+    summary: Enforce all 13 `import-linter` FCIS/adapter/sibling contracts and the AST boundary checker.
     mutates: none
     when_to_use: After adding imports across layers, splitting modules, or modifying package boundaries.
     do_not_use_when: Making doc-only or rule-only edits with no Python import changes.
@@ -254,8 +254,8 @@ targets:
       - Run `uv run --frozen lint-imports`.
       - Run `uv run --frozen python -m artagon_eval_core.packaging.boundary_check .`.
     exit_codes:
-      - "0: All 6 import-linter contracts and AST boundary checks pass."
-      - "2: Layer or cross-adapter import violation detected."
+      - "0: All 13 import-linter contracts and AST boundary checks pass."
+      - "2: Layer, sibling, or cross-adapter import violation detected."
     examples:
       - make imports
 
@@ -366,6 +366,55 @@ targets:
     examples:
       - make nix-check
 
+  security:
+    group: architecture
+    summary: Run Bandit static security audit (`-ll`) across `packages/artagon-agent-gen/src`.
+    mutates: none
+    when_to_use: After modifying Python filesystem, subprocess, DSL, or hook delegation code in `artagon-agent-gen`.
+    do_not_use_when: Auditing Ruff `S` rules across the full workspace alone; use `make lint`.
+    variables: []
+    steps:
+      - Run `uv run --frozen bandit -r packages/artagon-agent-gen/src -ll -q`.
+    exit_codes:
+      - "0: Zero Medium or High Bandit findings."
+      - "2: One or more Medium/High security issues detected."
+    examples:
+      - make security
+
+  rust-check:
+    group: workspace
+    summary: Verify Rust formatting, Clippy `-D warnings`, and offline 4-graph `cargo-deny` for `rust/agent-gen-hooks-rs`.
+    mutates: none
+    when_to_use: After editing Rust crates, `Cargo.toml`, `Cargo.lock`, or `deny.toml` under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running online advisory freshness checks (performed automatically in `make gate` or via `scripts/run_cargo_deny.py --mode online`).
+    variables: []
+    steps:
+      - Run `cargo fmt --all --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --check`.
+      - Run `cargo clippy --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings`.
+      - Run `scripts/run_cargo_deny.py --mode offline` across all 4 workspace-qualified feature graphs.
+    exit_codes:
+      - "0: Rust formatting, Clippy, and all 4 offline cargo-deny graphs pass."
+      - "2: Formatting drift, Clippy warning, or policy/license/source violation."
+    examples:
+      - make rust-check
+
+  rust-test:
+    group: testing
+    summary: Run locked Rust unit/integration tests for default, `hook-ipc/client-http`, and `hook-server/otlp` feature graphs.
+    mutates: none
+    when_to_use: After changing Rust policy, IPC, transport, or OTLP code in `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running live Python-to-Rust end-to-end hook dispatch tests; use `make test-rust-e2e`.
+    variables: []
+    steps:
+      - Run `cargo test --workspace --locked`.
+      - Run `cargo test --locked -p hook-ipc --features client-http`.
+      - Run `cargo test --locked -p hook-server --features otlp`.
+    exit_codes:
+      - "0: All Rust workspace and feature-gated tests pass."
+      - "2: Rust compile or test failure."
+    examples:
+      - make rust-test
+
   check-fast:
     group: workflows
     summary: Fast agent edit loop covering Ruff lint/format, Radon, 300-LOC, ast-grep, and all rule checks.
@@ -472,6 +521,56 @@ targets:
     examples:
       - make test-hotpath
 
+  test-typing:
+    group: testing
+    summary: Run compile-time negative typing contract tests (`-m typing --fail-on-skip`).
+    mutates: none
+    when_to_use: After modifying static types, protocols, NewTypes, or mypy/basedpyright config.
+    do_not_use_when: Running fast unit tests; negative typing tests invoke typecheckers in subprocesses.
+    variables: []
+    steps:
+      - Run `uv run --frozen pytest -m typing --fail-on-skip -q`.
+    exit_codes:
+      - "0: All negative typing contracts passed with zero skips."
+      - "2: Typing contract regression or skip detected."
+    examples:
+      - make test-typing
+
+  test-rust-e2e:
+    group: testing
+    summary: Build release Rust hook binaries and run prebuilt-only Python-to-Rust E2E tests (`AGENT_GEN_HOOKS_NO_BUILD=1`).
+    mutates: workspace
+    when_to_use: Verifying end-to-end Python hook projection, deployment-bound dispatch, and live Rust hook-server evaluation.
+    do_not_use_when: Running strictly read-only checks without building `rust/agent-gen-hooks-rs/target/release/`.
+    variables: []
+    steps:
+      - Build release binaries via `cargo build --release --locked --workspace`.
+      - Run `AGENT_GEN_HOOKS_NO_BUILD=1 uv run --frozen pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q`.
+    exit_codes:
+      - "0: Release binaries built and all live Rust E2E tests passed with zero skips."
+      - "2: Rust build failure or E2E contract failure."
+    examples:
+      - make test-rust-e2e
+
+  agent-gen-test:
+    group: testing
+    summary: Run `artagon-agent-gen` tests and enforce `>= 85%` pure branch coverage on fresh JSON output.
+    mutates: none
+    when_to_use: Verifying `packages/artagon-agent-gen` unit/property tests and its pure branch coverage floor (`covered_branches / num_branches >= 85%`).
+    do_not_use_when: Running workspace-wide coverage across all packages; use `make gate`.
+    variables:
+      - name: HYPOTHESIS_PROFILE
+        default: ci
+        description: Hypothesis profile (`dev`, `ci`, `thorough`, or `nightly`).
+    steps:
+      - Run `pytest packages/artagon-agent-gen/tests -m "not typing and not rust_e2e" --cov=artagon_agent_gen --cov-branch --cov-fail-under=0 --cov-report=json:<tmp> --fail-on-skip -q`.
+      - Verify pure branch ratio `>= 85%` on the fresh JSON report via `scripts/check_branch_coverage.py`.
+    exit_codes:
+      - "0: All agent-gen tests passed with zero skips and pure branch ratio >= 85%."
+      - "2: Test failure, skip, stale report, or pure branch coverage below 85%."
+    examples:
+      - make agent-gen-test
+
   test-fast:
     group: testing
     summary: Run fast non-slow unit tests (scoped to `FILES` when set).
@@ -514,7 +613,7 @@ targets:
 
   gate:
     group: release
-    summary: Full pre-PR parity gate (`check` + hot-path + full pytest with `--cov` and `ci` profile).
+    summary: Full polyglot pre-PR parity gate (`check` + `security` + online Rust checks/tests/E2E + typing + pure branch coverage + hot-path + workspace `--cov`).
     mutates: none
     when_to_use: Final verification before opening or updating a pull request or closing an implementation epic.
     do_not_use_when: Running quick edit-loop checks; use `make check-diff` or `make check-fast`. Refuses `FILES=` and `PYTEST_ARGS=` narrowing.
@@ -524,12 +623,12 @@ targets:
         description: Set `REQUIRE_CODEX=1` to fail closed if `codex` is absent on PATH.
     steps:
       - Refuse non-empty `FILES` or `PYTEST_ARGS` with exit `2`.
-      - Run `$(MAKE) check` (all static, typing, import, rules, OpenSpec, skills, and Nix gates).
-      - Run `env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci uv run --frozen pytest -m hotpath --fail-on-skip -q`.
-      - Run `env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE=ci uv run --frozen pytest --cov --fail-on-skip -q` (`>= 85%` coverage floor; writes gitignored `.coverage` artifact).
+      - Run `$(MAKE) check` and `$(MAKE) security`.
+      - Run Rust `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, online 4-graph `scripts/run_cargo_deny.py --mode online`, `$(MAKE) rust-test`, and `$(MAKE) test-rust-e2e`.
+      - Run `$(MAKE) test-typing`, `$(MAKE) agent-gen-test` (fresh-JSON pure `>= 85%` branch ratio), `pytest -m hotpath --fail-on-skip -q`, and `pytest -m "not typing and not rust_e2e" --cov --fail-on-skip -q`.
     exit_codes:
-      - "0: Complete pre-PR parity gate passed with zero skips and coverage >= 85%."
-      - "2: Narrowing refused or any static/test/coverage check failed."
+      - "0: Complete polyglot pre-PR parity gate passed with zero skips and coverage >= 85%."
+      - "2: Narrowing refused or any static/Rust/security/test/coverage check failed."
     examples:
       - make gate
       - make gate REQUIRE_CODEX=1
