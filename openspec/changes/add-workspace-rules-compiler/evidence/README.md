@@ -3,7 +3,7 @@
 | Artifact / Check | Source / Command | Status |
 | --- | --- | --- |
 | Task `2.1` OpenSpec Change 2 (`workspace-rules-compiler`) | `make openspec-check` (`openspec validate --all --strict --json`: `2.4.0`, `9 passed, 0 failed, 0 warnings`) | verified |
-| Task `2.3` Pure `codex_execpolicy.py` + property tests | `pytest packages/artagon-agent-gen/tests/test_codex_execpolicy.py --fail-on-skip`, `lint-imports` | not run |
+| Task `2.3` Pure `codex_execpolicy.py` + property tests | `pytest packages/artagon-agent-gen/tests/test_codex_execpolicy.py packages/artagon-agent-gen/tests/test_v21_templates_domain.py packages/artagon-agent-gen/tests/test_module_budgets.py --fail-on-skip` (`74 passed`), `make check REQUIRE_CODEX=1` (`exit 0`) | verified |
 | Task `2.2` Pure `workspace_rules.py` + property/schema tests | `pytest packages/artagon-agent-gen/tests/test_workspace_rules_domain.py --fail-on-skip`, `lint-imports` | not run |
 | Task `2.4` Confined WAL shell, Codex engine, lazy CLI (Checkpoint E) | v2.2 test suite + WAL crash/takeover + drift redaction + `nix build .#checks.<system>.offline` | not run |
 | Task `2.5` `authoring/rules/` + negative parity matrix + shadow-run | `agent-gen rules check --policy authoring/rules/policy.yaml --layout workspace --codex-engine --require-codex` + `tests/test_repo_rule_invariants.py` | not run |
