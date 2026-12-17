@@ -89,9 +89,10 @@ impl PathGlob {
         self.segments.first().is_some_and(|s| s.as_ref() == "**")
     }
 
-    /// Returns `true` when matching `path` without an absolute `cwd` is indeterminate
-    /// (e.g., a relative non-`**` pattern against an absolute path, or an absolute pattern
-    /// against a relative path).
+    /// Returns `true` when evaluating `path` without an absolute `cwd` is indeterminate:
+    /// - any non-matching relative payload path (e.g. `k` or `../secrets/k`, which could resolve
+    ///   inside a guarded directory once joined with `cwd`), or
+    /// - a relative non-`**` pattern evaluated against an absolute payload path.
     #[must_use]
     pub fn needs_cwd_for_path(&self, path: &str, cwd: Option<&str>) -> bool {
         if path.is_empty() || cwd.is_some_and(|c| c.starts_with('/')) {
@@ -99,8 +100,10 @@ impl PathGlob {
         }
         let norm = normalize_posix_path(path);
         let path_is_abs = norm.starts_with('/');
-        (!self.leading_slash && !self.starts_with_doublestar() && path_is_abs)
-            || (self.leading_slash && !path_is_abs)
+        if !path_is_abs {
+            return true;
+        }
+        !self.leading_slash && !self.starts_with_doublestar()
     }
 
     /// Match `path` against this compiled `PathGlob` in `O(P * S)` worst-case time and `O(1)` stack memory.

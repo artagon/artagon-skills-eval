@@ -240,8 +240,19 @@ jobs:
           DIST_ABS="$(cd dist && pwd)"
           AG_WHEEL="$(ls "$DIST_ABS"/artagon_agent_gen-*.whl)"
           UMBRELLA_WHEEL="$(ls "$DIST_ABS"/artagon_skills_eval-*.whl)"
-          CORE_WHEEL="$(ls "$DIST_ABS"/artagon_eval_core-*.whl)"
-          SKILLS_WHEEL="$(ls "$DIST_ABS"/artagon_eval_skills-*.whl)"
+          CONSTRAINTS="$RUNNER_TEMP/first-party-constraints.txt"
+          python - "$DIST_ABS" "$CONSTRAINTS" <<'PY'
+          import sys
+          from pathlib import Path
+          dist_dir = Path(sys.argv[1]).resolve()
+          lines = []
+          for whl in sorted(dist_dir.glob("artagon_*.whl")):
+              pkg = whl.name.split("-", 1)[0].replace("_", "-")
+              lines.append(f"{pkg} @ {whl.as_uri()}")
+          if not lines:
+              raise SystemExit("No candidate artagon_*.whl files found in dist/")
+          Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
           # Helper: verify every installed artagon-* distribution originated strictly from a checksummed wheel in dist/.
           cat >"$RUNNER_TEMP/verify_candidate_origins.py" <<'PY'
           import hashlib, importlib.metadata as meta, json, sys
@@ -306,21 +317,20 @@ jobs:
             "$pkg_dir"
           "$RUNNER_TEMP/venv-sdist/bin/agent-gen" --version
           (cd "$pkg_dir" && "$RUNNER_TEMP/venv-sdist/bin/python" -I scripts/agent-gen.py --version)
-          # 3. Clean default umbrella install with exact first-party candidate wheel bindings (agent-gen MUST NOT be installed)
+          # 3. Clean default umbrella install via constraints-only binding (proves umbrella Requires-Dist resolves core & skills without forcing operands)
           python -m venv "$RUNNER_TEMP/venv-default"
           "$RUNNER_TEMP/venv-default/bin/python" -m pip install --disable-pip-version-check \
-            "$UMBRELLA_WHEEL" "$CORE_WHEEL" "$SKILLS_WHEEL"
+            -c "$CONSTRAINTS" "$UMBRELLA_WHEEL"
           "$RUNNER_TEMP/venv-default/bin/harness-eval" --help >/dev/null
           "$RUNNER_TEMP/venv-default/bin/skill-eval" --help >/dev/null
           "$RUNNER_TEMP/venv-default/bin/skill-lint" --help >/dev/null
           "$RUNNER_TEMP/venv-default/bin/python" "$RUNNER_TEMP/verify_candidate_origins.py" \
             "$DIST_ABS" artagon-skills-eval artagon-eval-core artagon-eval-skills
           "$RUNNER_TEMP/venv-default/bin/python" -c 'import importlib.util, sys; sys.exit(0 if importlib.util.find_spec("artagon_agent_gen") is None else "agent-gen leaked into default umbrella")'
-          # 4. Clean umbrella [agent-gen] extra install with direct candidate references for EVERY first-party wheel (SOL-4 / D2-06)
+          # 4. Clean umbrella [agent-gen] extra install via constraints-only binding (proves umbrella [agent-gen] Requires-Dist resolves agent-gen without forcing operands)
           python -m venv "$RUNNER_TEMP/venv-extra"
           "$RUNNER_TEMP/venv-extra/bin/python" -m pip install --disable-pip-version-check \
-            "artagon-skills-eval[agent-gen] @ file://${UMBRELLA_WHEEL}" \
-            "$CORE_WHEEL" "$SKILLS_WHEEL" "$AG_WHEEL"
+            -c "$CONSTRAINTS" "artagon-skills-eval[agent-gen] @ file://${UMBRELLA_WHEEL}"
           "$RUNNER_TEMP/venv-extra/bin/harness-eval" --help >/dev/null
           "$RUNNER_TEMP/venv-extra/bin/agent-gen" --version
           "$RUNNER_TEMP/venv-extra/bin/python" "$RUNNER_TEMP/verify_candidate_origins.py" \
@@ -376,6 +386,31 @@ jobs:
           "$RUNNER_TEMP/consumer-venv/bin/python" -m pip install --disable-pip-version-check \
             "$AG_WHEEL"
           "$RUNNER_TEMP/consumer-venv/bin/agent-gen" --version
+          "$RUNNER_TEMP/consumer-venv/bin/python" - "$DIST_ABS" <<'PY'
+          import hashlib, importlib.metadata as meta, json, sys
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+          dist_dir = Path(sys.argv[1]).resolve()
+          sums = dict(line.strip().split()[::-1] for line in (dist_dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines() if len(line.strip().split()) == 2)
+          sums = {k.lstrip("*"): v for k, v in sums.items()}
+          seen = set()
+          for dist in meta.distributions():
+              name = dist.metadata.get("Name", "").lower().replace("_", "-")
+              if not name.startswith("artagon-"):
+                  continue
+              seen.add(name)
+              raw = dist.read_text("direct_url.json")
+              if not raw:
+                  raise SystemExit(f"{name} missing direct_url.json")
+              parsed = urlparse(json.loads(raw).get("url", ""))
+              src = Path(unquote(parsed.path)).resolve()
+              if parsed.scheme != "file" or src.parent != dist_dir or src.name not in sums:
+                  raise SystemExit(f"{name} origin invalid: {src}")
+              if hashlib.sha256(src.read_bytes()).hexdigest() != sums[src.name]:
+                  raise SystemExit(f"{name} SHA-256 mismatch")
+          if seen != {"artagon-agent-gen"}:
+              raise SystemExit(f"Unexpected artagon-* set: {sorted(seen)}")
+          PY
           "$RUNNER_TEMP/consumer-venv/bin/python" - "$prefix/bin" <<'PY'
           import importlib.resources as res, json, os, signal, subprocess, sys, tempfile, time
           from pathlib import Path
@@ -447,14 +482,20 @@ jobs:
               try:
                   deadline = time.monotonic() + 15.0
                   while True:
+                      remaining = deadline - time.monotonic()
+                      if remaining <= 0:
+                          raise SystemExit("hook server did not become ready within 15s")
                       st = subprocess.run(
                           [agent_gen, "hooks", "status", "--format", "json"],
                           cwd=project, env=env, text=True, capture_output=True, check=False,
+                          timeout=max(1.0, remaining),
                       )
                       if st.returncode == 0:
                           break
-                      _require(server.poll() is None, f"server exited early: {server.stderr.read().decode(errors='replace')}")
-                      _require(time.monotonic() < deadline, "hook server did not become ready")
+                      # SOL-14 / D3-03: Only read server.stderr AFTER server has actually exited.
+                      if server.poll() is not None:
+                          err_txt = server.stderr.read().decode(errors="replace") if server.stderr else ""
+                          raise SystemExit(f"server exited early (rc={server.returncode}): {err_txt}")
                       time.sleep(0.05)
                   # Mutate PATH with a decoy binary exiting 99 and verify exact allow (0) & block (2).
                   hijack_dir = root / "hijack"
@@ -535,11 +576,51 @@ jobs:
           set -euo pipefail
           DIST_ABS="$(cd dist && pwd)"
           UMBRELLA_WHEEL="$(ls "$DIST_ABS"/artagon_skills_eval-*.whl)"
-          CORE_WHEEL="$(ls "$DIST_ABS"/artagon_eval_core-*.whl)"
-          SKILLS_WHEEL="$(ls "$DIST_ABS"/artagon_eval_skills-*.whl)"
+          CONSTRAINTS="$RUNNER_TEMP/publish-constraints.txt"
+          python - "$DIST_ABS" "$CONSTRAINTS" <<'PY'
+          import sys
+          from pathlib import Path
+          dist_dir = Path(sys.argv[1]).resolve()
+          lines = [
+              f"{whl.name.split('-', 1)[0].replace('_', '-')} @ {whl.as_uri()}"
+              for whl in sorted(dist_dir.glob("artagon_*.whl"))
+          ]
+          if not lines:
+              raise SystemExit("No candidate artagon_*.whl files found in dist/")
+          Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
           python -m venv "$RUNNER_TEMP/release-wheel-smoke"
           "$RUNNER_TEMP/release-wheel-smoke/bin/python" -m pip install --disable-pip-version-check \
-            "$UMBRELLA_WHEEL" "$CORE_WHEEL" "$SKILLS_WHEEL"
+            -c "$CONSTRAINTS" "$UMBRELLA_WHEEL"
+          "$RUNNER_TEMP/release-wheel-smoke/bin/python" - "$DIST_ABS" <<'PY'
+          import hashlib, importlib.metadata as meta, json, sys
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+          dist_dir = Path(sys.argv[1]).resolve()
+          sums = {
+              parts[1].lstrip("*"): parts[0]
+              for line in (dist_dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+              if len((parts := line.strip().split())) == 2
+          }
+          seen = set()
+          for dist in meta.distributions():
+              name = dist.metadata.get("Name", "").lower().replace("_", "-")
+              if not name.startswith("artagon-"):
+                  continue
+              seen.add(name)
+              raw = dist.read_text("direct_url.json")
+              if not raw:
+                  raise SystemExit(f"{name} missing direct_url.json")
+              parsed = urlparse(json.loads(raw).get("url", ""))
+              src = Path(unquote(parsed.path)).resolve()
+              if parsed.scheme != "file" or src.parent != dist_dir or src.name not in sums:
+                  raise SystemExit(f"{name} origin invalid: {src}")
+              if hashlib.sha256(src.read_bytes()).hexdigest() != sums[src.name]:
+                  raise SystemExit(f"{name} SHA-256 mismatch")
+          expected = {"artagon-skills-eval", "artagon-eval-core", "artagon-eval-skills"}
+          if seen != expected:
+              raise SystemExit(f"Publish smoke artagon-* set {sorted(seen)} != {sorted(expected)}")
+          PY
           "$RUNNER_TEMP/release-wheel-smoke/bin/python" -c 'import artagon_skills_eval'
           "$RUNNER_TEMP/release-wheel-smoke/bin/harness-eval" --help >/dev/null
       - name: Create GitHub release

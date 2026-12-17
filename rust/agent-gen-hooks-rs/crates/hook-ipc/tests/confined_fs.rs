@@ -64,9 +64,11 @@ where
         }
         Err(_) => {
             // Release held lock first so a regressed blocking contender can unblock and exit cleanly.
+            // Skip unconditional join if the second timeout also expires (D3-09).
             release_held_lock();
-            let _ = rx.recv_timeout(Duration::from_secs(2));
-            let _ = handle.join();
+            if rx.recv_timeout(Duration::from_secs(2)).is_ok() {
+                let _ = handle.join();
+            }
             Err(format!("contender exceeded {timeout:?} deadline"))
         }
     }
@@ -165,12 +167,14 @@ fn bounded_contender_reports_open_failure_and_timeout_without_deadlocking() {
     assert!(open_res.is_err());
     assert_ne!(open_res, Err(ReasonCode::CasConflict));
 
-    // 2. An unexpectedly blocking contender triggers the timeout and releases the held lock cleanly.
+    // 2. An unexpectedly blocking contender triggers the timeout AND proves release_held_lock ran (D3-09).
     let (unblock_tx, unblock_rx) = mpsc::channel::<()>();
+    let (ack_tx, ack_rx) = mpsc::channel::<bool>();
     let blocked_res = run_bounded_contender(
         Duration::from_millis(80),
         move || {
-            let _ = unblock_rx.recv_timeout(Duration::from_secs(2));
+            let received = unblock_rx.recv_timeout(Duration::from_secs(2)).is_ok();
+            let _ = ack_tx.send(received);
             Ok(())
         },
         move || {
@@ -180,5 +184,10 @@ fn bounded_contender_reports_open_failure_and_timeout_without_deadlocking() {
     assert!(
         blocked_res.is_err(),
         "blocked contender must hit deadline instead of deadlocking"
+    );
+    assert_eq!(
+        ack_rx.recv_timeout(Duration::from_secs(2)),
+        Ok(true),
+        "release_held_lock must actually wake the blocked contender"
     );
 }

@@ -45,7 +45,12 @@ def _kill_proc_fallback(proc: subprocess.Popen[bytes]) -> bool:
 
 
 def _wait_leader_unreaped(proc: subprocess.Popen[bytes], deadline: float) -> None:
-    """Wait until the group leader exits WITHOUT reaping it so its PGID stays reserved."""
+    """Wait until the group leader exits WITHOUT reaping it so its PGID stays reserved.
+
+    Note: CPython 3.12 on macOS does not expose ``os.waitid``; on that platform this helper
+    returns immediately after EOF on stdout/stderr so the subsequent process-group sweep runs
+    before ``proc.wait()`` reaps the leader.
+    """
     if not hasattr(os, "waitid"):
         return
     while True:

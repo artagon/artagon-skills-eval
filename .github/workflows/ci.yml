@@ -717,10 +717,10 @@ jobs:
             --policy rust/agent-gen-hooks-rs/deny.toml \
             --mode online
           cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --locked
-          https_log="$(mktemp "$RUNNER_TEMP/rust-https.XXXXXX.log")"
+          https_log="$(mktemp "$RUNNER_TEMP/rust-https.XXXXXX")"
           cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-ipc --features client-http --test https | tee "$https_log"
           uv run --frozen python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$https_log"
-          otlp_log="$(mktemp "$RUNNER_TEMP/rust-otlp.XXXXXX.log")"
+          otlp_log="$(mktemp "$RUNNER_TEMP/rust-otlp.XXXXXX")"
           cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-server --features otlp --test transports | tee "$otlp_log"
           uv run --frozen python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$otlp_log"
           cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace

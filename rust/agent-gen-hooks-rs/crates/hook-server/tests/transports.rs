@@ -155,85 +155,70 @@ impl Server {
     }
 
     fn try_read_bound_addr(&mut self, timeout: Duration) -> Result<SocketAddr, String> {
+        use std::io::ErrorKind;
+
         let mut stderr = self
             .0
             .stderr
             .take()
             .ok_or_else(|| "hook server stderr missing".to_owned())?;
-        let (tx, rx) = std::sync::mpsc::channel();
-        let reader = std::thread::spawn(move || {
-            let mut line = Vec::new();
-            let mut buf = [0u8; 1];
-            let outcome = loop {
-                match stderr.read(&mut buf) {
-                    Ok(0) => {
-                        break Err(
-                            "hook server exited before emitting listening address".to_owned()
-                        );
-                    }
-                    Ok(_) => {
-                        if buf[0] == b'\n' {
-                            match String::from_utf8(std::mem::take(&mut line)) {
-                                Ok(text) => {
-                                    if text.contains("SENTINEL_9f3c") {
-                                        break Err("secret sentinel leaked on stderr".to_owned());
-                                    }
-                                    if let Some(addr_str) =
-                                        text.trim().strip_prefix("agent-gen-hooks listening on ")
-                                    {
-                                        break addr_str
-                                            .parse::<SocketAddr>()
-                                            .map_err(|e| format!("invalid bound addr: {e}"));
-                                    }
-                                }
-                                Err(e) => break Err(format!("non-utf8 stderr: {e}")),
+        let orig_flags = rustix::fs::fcntl_getfl(&stderr)
+            .map_err(|e| format!("fcntl_getfl(stderr) failed: {e}"))?;
+        rustix::fs::fcntl_setfl(&stderr, orig_flags | rustix::fs::OFlags::NONBLOCK)
+            .map_err(|e| format!("fcntl_setfl(NONBLOCK) failed: {e}"))?;
+        let mut line = Vec::new();
+        let mut buf = [0u8; 256];
+        let deadline = Instant::now() + timeout;
+        let outcome = 'poll: loop {
+            match stderr.read(&mut buf) {
+                Ok(0) => {
+                    break 'poll Err(
+                        "hook server exited before emitting listening address".to_owned()
+                    );
+                }
+                Ok(n) => {
+                    for &byte in &buf[..n] {
+                        if byte == b'\n' {
+                            let text = match String::from_utf8(std::mem::take(&mut line)) {
+                                Ok(t) => t,
+                                Err(e) => break 'poll Err(format!("non-utf8 stderr: {e}")),
+                            };
+                            if text.contains("SENTINEL_9f3c") {
+                                break 'poll Err("secret sentinel leaked on stderr".to_owned());
+                            }
+                            if let Some(addr_str) =
+                                text.trim().strip_prefix("agent-gen-hooks listening on ")
+                            {
+                                break 'poll addr_str
+                                    .parse::<SocketAddr>()
+                                    .map_err(|e| format!("invalid bound addr: {e}"));
                             }
                         } else {
-                            line.push(buf[0]);
+                            line.push(byte);
                         }
                     }
-                    Err(e) => break Err(format!("stderr read error: {e}")),
                 }
-            };
-            let _ = tx.send((outcome, stderr));
-        });
-        let deadline = Instant::now() + timeout;
-        loop {
-            match rx.try_recv() {
-                Ok((outcome, stderr)) => {
-                    let _ = reader.join();
-                    self.0.stderr = Some(stderr);
-                    return outcome;
+                Err(err) if err.kind() == ErrorKind::WouldBlock => {
+                    if let Ok(Some(status)) = self.0.try_wait() {
+                        break 'poll Err(format!(
+                            "hook server exited early with {status} before emitting listening address"
+                        ));
+                    }
+                    if Instant::now() >= deadline {
+                        let _ = self.0.kill();
+                        let _ = self.0.wait();
+                        break 'poll Err(format!(
+                            "timed out after {timeout:?} waiting for listening address"
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
                 }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    let _ = reader.join();
-                    return Err("stderr reader thread disconnected".to_owned());
-                }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                Err(err) => break 'poll Err(format!("stderr read error: {err}")),
             }
-            if let Ok(Some(status)) = self.0.try_wait() {
-                if let Ok((outcome, stderr)) = rx.recv_timeout(Duration::from_millis(200)) {
-                    let _ = reader.join();
-                    self.0.stderr = Some(stderr);
-                    return outcome;
-                }
-                return Err(format!(
-                    "hook server exited early with {status} before emitting listening address"
-                ));
-            }
-            if Instant::now() >= deadline {
-                let _ = self.0.kill();
-                let _ = self.0.wait();
-                if let Ok((_, stderr)) = rx.recv_timeout(Duration::from_millis(200)) {
-                    self.0.stderr = Some(stderr);
-                }
-                let _ = reader.join();
-                return Err(format!(
-                    "timed out after {timeout:?} waiting for listening address"
-                ));
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        };
+        let _ = rustix::fs::fcntl_setfl(&stderr, orig_flags);
+        self.0.stderr = Some(stderr);
+        outcome
     }
 
     fn stop(mut self) {
@@ -1288,8 +1273,9 @@ fn release_transport_latency() {
 
 #[test]
 fn read_bound_addr_times_out_and_reaps_silent_live_child() {
-    let mut cmd = Command::new("/bin/sh");
-    cmd.args(["-c", "sleep 30"]);
+    // 1. Direct silent child (`sleep 30`) hits deadline and is killed & reaped without hanging (D3-01).
+    let mut cmd = Command::new("/bin/sleep");
+    cmd.arg("30");
     let mut server = Server::spawn(&mut cmd);
     let started = Instant::now();
     let err = server
@@ -1308,4 +1294,31 @@ fn read_bound_addr_times_out_and_reaps_silent_live_child() {
         server.0.try_wait().unwrap().is_some(),
         "silent live child must be killed and reaped on readiness timeout"
     );
+
+    // 2. Inherited-stderr grandchild keeping pipe open after direct child exits does NOT block (D3-01).
+    let mut gc_cmd = Command::new("/bin/sh");
+    gc_cmd.args(["-c", "(/bin/sleep 10 >/dev/null) & echo $!; exit 0"]);
+    let mut gc_server = Server::spawn(&mut gc_cmd);
+    let gc_started = Instant::now();
+    let gc_err = gc_server
+        .try_read_bound_addr(Duration::from_millis(120))
+        .unwrap_err();
+    assert!(
+        gc_started.elapsed() < Duration::from_secs(2),
+        "inherited stderr writer must not block readiness check: {:?}",
+        gc_started.elapsed()
+    );
+    assert!(
+        gc_err.contains("exited early") || gc_err.contains("timed out"),
+        "unexpected error: {gc_err}"
+    );
+    if let Some(mut out) = gc_server.0.stdout.take() {
+        let mut pid_str = String::new();
+        let _ = out.read_to_string(&mut pid_str);
+        if let Ok(raw_pid) = pid_str.trim().parse::<i32>()
+            && let Some(pid) = rustix::process::Pid::from_raw(raw_pid)
+        {
+            let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
+        }
+    }
 }

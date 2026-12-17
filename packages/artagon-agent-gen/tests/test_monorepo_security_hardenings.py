@@ -387,11 +387,12 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
     assert isinstance(flood_res, Error)
     assert flood_res.error.exit_code is ExitCode.POLICY
 
-    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8 / D2-08).
-    # Child holds an exclusive flock on `lock_file` until killed; kernel releases the lock immediately
-    # upon process death (even before init reaps a zombie), avoiding `/bin/ps` sandbox issues and PID reuse.
+    # 3. Timeout kills surviving forked descendant even when group leader exits immediately (QA-05 / F8 / D2-08 / D3-02).
+    # Child holds an exclusive flock on `lock_file` until killed; worker synchronizes child readiness AND
+    # writes `leader_done` BEFORE exiting via `os._exit(0)`, leaving ample headroom before the 3.0s timeout.
     lock_file = tmp_path / "timeout_child.lock"
     pid_file = tmp_path / "child.pid"
+    leader_done = tmp_path / "leader.done"
     child_code = (
         "import fcntl, os, sys, time\n"
         "fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600)\n"
@@ -408,9 +409,10 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
         "import os, subprocess, sys, time\n"
         "def build_bundle():\n"
         f"    subprocess.Popen([sys.executable, '-c', {child_code!r}, {str(lock_file)!r}, {str(pid_file)!r}])\n"
-        "    deadline = time.monotonic() + 5.0\n"
+        "    deadline = time.monotonic() + 2.0\n"
         f"    while not os.path.exists({str(pid_file)!r}) and time.monotonic() < deadline:\n"
-        "        time.sleep(0.02)\n"
+        "        time.sleep(0.01)\n"
+        f"    open({str(leader_done)!r}, 'w', encoding='utf-8').write('exited')\n"
         "    os._exit(0)\n",
         encoding="utf-8",
     )
@@ -421,11 +423,13 @@ def test_a03_dsl_compile_runs_only_in_worker_and_bounds_stderr_and_kills_pgroup(
         model_cls=HookBundle,
         project_root=proj,
         trust_python_dsl=True,
-        timeout_sec=1.5,
+        timeout_sec=3.0,
     )
     assert isinstance(pg_res, Error)
     assert pg_res.error.exit_code is ExitCode.POLICY
+    assert "timeout" in str(pg_res.error).lower()
     assert pid_file.is_file(), "worker must have synchronized child readiness before exiting"
+    assert leader_done.is_file(), "leader must have reached os._exit(0) well before worker timeout"
     _wait_descendant_lock_released(
         lock_file,
         int(pid_file.read_text(encoding="utf-8").strip()),
@@ -529,16 +533,74 @@ def test_python_hook_path_globs_cwd_ancestors_and_compile_validation() -> None:
     assert match_hook_path("secrets/k", "/p/secrets/**", "/p") is True
     assert match_hook_path("k", "**/secrets/**", "/p/secrets") is True
     assert match_hook_path("k", "secrets/**", "/p/secrets") is True
-    # Missing cwd flags indeterminate relative-pattern/absolute-path (and absolute-pattern/relative-path).
+    # Missing cwd flags indeterminate relative-pattern/absolute-path AND any relative payload path (R3-3).
     assert needs_cwd_for_hook_path("/p/secrets/k", "secrets/**", None) is True
     assert needs_cwd_for_hook_path("/p/secrets/k", "**/.env*", None) is False
     assert needs_cwd_for_hook_path("secrets/k", "/p/secrets/**", None) is True
+    assert needs_cwd_for_hook_path("k", "secrets/**", None) is True
+    assert needs_cwd_for_hook_path("../secrets/k", "**/secrets/**", None) is True
     assert needs_cwd_for_hook_path("/p/secrets/k", "secrets/**", "/p/sub") is False
-    # Unnormalized hook path_globs patterns are rejected at PolicyHook compile time.
-    for bad in ("./secrets/**", "secrets//**", "secrets/", "../secrets/**"):
+    # Unnormalized globs and Unicode control chars (C0, DEL, C1) rejected; printable non-ASCII allowed (D3-07).
+    for bad in (
+        "./secrets/**",
+        "secrets//**",
+        "secrets/",
+        "../secrets/**",
+        "secrets/\x07x",
+        "secrets/\x7fx",
+        "secrets/\u0085x",
+        "secrets/\u009fx",
+    ):
         assert match_hook_path("/p/secrets/k", bad, "/p") is False
         with pytest.raises(ValidationError):
             _ = PolicyHook(kind="policy", reason="block", path_globs=(bad,))
+    ok_unicode = PolicyHook(kind="policy", reason="block", path_globs=("données/秘密/**",))
+    assert ok_unicode.path_globs == ("données/秘密/**",)
+
+    # R3-1 / R3-2: Compile warning emitted for relative non-`**/` path_globs, absent for `**/` or absolute patterns.
+    from artagon_agent_gen.domain.harnesses.ids import HarnessId
+    from artagon_agent_gen.domain.harnesses.registry import get_harness_profile
+    from artagon_agent_gen.domain.hooks.events import CanonicalHookEvent
+    from artagon_agent_gen.domain.hooks.models import HookRule
+    from artagon_agent_gen.domain.hooks.policy_routing import PolicyRouting
+    from artagon_agent_gen.domain.hooks.projector import project_hooks
+    from artagon_agent_gen.domain.hooks.trust import mint_operator_trust_context
+    from artagon_agent_gen.domain.primitives import RawKebabSlug
+
+    profile = get_harness_profile(HarnessId.CLAUDE)
+    trust = mint_operator_trust_context(trust_bundled_hooks=True)
+    routing = PolicyRouting(
+        mode="dispatch", dispatch_command="/usr/local/bin/agent-gen-hook-dispatch"
+    )
+    rel_rule = HookRule(
+        event=CanonicalHookEvent(kind="canonical", event="pre_tool_use"),
+        handler=PolicyHook(kind="policy", reason="block", path_globs=("secrets/**",)),
+    )
+    rel_proj = project_hooks(
+        (rel_rule,),
+        bundle_name=RawKebabSlug("warn-test"),
+        bundle_sha256=None,
+        profile=profile,
+        scope="project",
+        trust=trust,
+        routing=routing,
+    )
+    assert any("Relative path_globs" in w and "cwd" in w for w in rel_proj.warnings)
+
+    abs_rule = HookRule(
+        event=CanonicalHookEvent(kind="canonical", event="pre_tool_use"),
+        handler=PolicyHook(kind="policy", reason="block", path_globs=("**/.env*", "/p/secrets/**")),
+    )
+    abs_proj = project_hooks(
+        (abs_rule,),
+        bundle_name=RawKebabSlug("no-warn-test"),
+        bundle_sha256=None,
+        profile=profile,
+        scope="project",
+        trust=trust,
+        routing=routing,
+    )
+    assert not any("Relative path_globs" in w for w in abs_proj.warnings)
 
 
 # ---------------------------------------------------------------------------

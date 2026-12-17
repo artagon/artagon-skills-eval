@@ -819,16 +819,35 @@ fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced()
         "**/secrets/**",
         Some("/p/secrets")
     ));
-    // R2-2: Unnormalized hook path_globs patterns are rejected at compile time (and by `new_hook_pattern`).
-    for bad_glob in ["./secrets/**", "secrets//**", "secrets/", "../secrets/**"] {
+    // R3-3: Non-matching relative payload path with missing `cwd` returns ValidationFailed.
+    for rel_missing_cwd in [
+        br#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"k"}}"#.as_slice(),
+        br#"{"hook_event_name":"PreToolUse","tool_name":"Write","tool_input":{"file_path":"../secrets/k"}}"#.as_slice(),
+    ] {
+        let err = evaluator
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, rel_missing_cwd)
+            .unwrap_err();
+        assert_eq!(err.reason_code(), hook_policy::ReasonCode::ValidationFailed);
+    }
+    // R2-2 & D3-07: Unnormalized globs and Unicode control chars (C0, DEL, C1) rejected; printable non-ASCII allowed.
+    for bad_glob in [
+        "./secrets/**",
+        "secrets//**",
+        "secrets/",
+        "../secrets/**",
+        "secrets/\u{0007}x",
+        "secrets/\u{007f}x",
+        "secrets/\u{0085}x",
+        "secrets/\u{009f}x",
+    ] {
         assert_eq!(
             PathGlob::new_hook_pattern(bad_glob)
                 .unwrap_err()
                 .reason_code(),
             hook_policy::ReasonCode::ValidationFailed,
-            "pattern {bad_glob} must be rejected"
+            "pattern {bad_glob:?} must be rejected"
         );
-        let bad_ir = ir_json.replace(r#""secrets/**""#, &format!(r#""{bad_glob}""#));
+        let bad_ir = ir_json.replace(r#""secrets/**""#, &serde_json::to_string(bad_glob).unwrap());
         assert_eq!(
             HookPolicyEvaluator::from_ir_json_bytes(bad_ir.as_bytes())
                 .unwrap_err()
@@ -836,21 +855,28 @@ fn absolute_paths_multiple_commands_array_commands_depth_and_keys_are_enforced()
             hook_policy::ReasonCode::ValidationFailed
         );
     }
+    assert!(PathGlob::new_hook_pattern("données/秘密/**").is_ok());
 
-    // F4 + D2-10: Multiple command keys (both orders) and array commands (single-element AND split-argv joined + benign control).
-    let multi_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"cmd":"ls","command":"rm -rf /tmp/x"}}"#;
-    assert!(
+    // F4 + D2-10 + D3-05: Multiple command keys (BOTH triggers: command-only AND cmd-only in both orders + all-benign control).
+    for trigger_multi in [
+        br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"cmd":"ls","command":"rm -rf /tmp/x"}}"#.as_slice(),
+        br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /tmp/x","cmd":"ls"}}"#.as_slice(),
+        br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"cmd":"rm -rf /tmp/x","command":"ls"}}"#.as_slice(),
+        br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls","cmd":"rm -rf /tmp/x"}}"#.as_slice(),
+    ] {
+        assert!(
+            evaluator
+                .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, trigger_multi)
+                .unwrap()
+                .is_block()
+        );
+    }
+    let benign_multi = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls","cmd":"pwd"}}"#;
+    assert_eq!(
         evaluator
-            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, multi_cmd)
-            .unwrap()
-            .is_block()
-    );
-    let reverse_multi_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /tmp/x","cmd":"ls"}}"#;
-    assert!(
-        evaluator
-            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, reverse_multi_cmd)
-            .unwrap()
-            .is_block()
+            .evaluate_claude_http_payload(ClaudeHookEvent::PreToolUse, &r0, benign_multi)
+            .unwrap(),
+        HookVerdict::Allow
     );
     let array_cmd = br#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":["bash","-lc","rm -rf /tmp/x"]}}"#;
     assert!(

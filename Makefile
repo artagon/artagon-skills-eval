@@ -169,7 +169,7 @@ rust-build:
 rust-check: rust-fmt rust-clippy rust-deny
 
 rust-test:
-	@$(STRICT) tmp_log="$$(mktemp "$${TMPDIR:-/tmp}/rust-feature-test.XXXXXX.log")"; \
+	@$(STRICT) tmp_log="$$(mktemp "$${TMPDIR:-/tmp}/rust-feature-test.XXXXXX")"; \
 	trap 'rm -f "$$tmp_log"' EXIT; \
 	cargo test --manifest-path $(RUST_MANIFEST) --workspace --locked && \
 	cargo test --manifest-path $(RUST_MANIFEST) --locked -p hook-ipc --features client-http --test https | tee "$$tmp_log" && \
@@ -197,7 +197,7 @@ test-rust-e2e: rust-build
 	@$(STRICT) env -u PYTEST_ADDOPTS AGENT_GEN_HOOKS_NO_BUILD=1 $(UV_RUN) pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
 
 agent-gen-test:
-	@$(STRICT) cov_json="$$(mktemp "$${TMPDIR:-/tmp}/agent-gen-cov.XXXXXX.json")"; \
+	@$(STRICT) cov_json="$$(mktemp "$${TMPDIR:-/tmp}/agent-gen-cov.XXXXXX")"; \
 	trap 'rm -f "$$cov_json"' EXIT; \
 	env -u PYTEST_ADDOPTS HYPOTHESIS_PROFILE="$${HYPOTHESIS_PROFILE:-ci}" \
 		$(UV_RUN) pytest packages/artagon-agent-gen/tests -m "not typing and not rust_e2e" \

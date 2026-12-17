@@ -43,6 +43,7 @@ _LEGACY_NAMES = (
     ("MIT License", "MIT"),
     ("Apache Software License", "Apache-2.0"),
     ("Apache 2.0", "Apache-2.0"),
+    ("Apache License 2.0", "Apache-2.0"),
     ("Apache License, Version 2.0", "Apache-2.0"),
     ("BSD License", "BSD-3-Clause"),
     ("BSD", "BSD-3-Clause"),
@@ -50,6 +51,7 @@ _LEGACY_NAMES = (
     ("3-Clause BSD License", "BSD-3-Clause"),
     ("BSD 3-Clause License", "BSD-3-Clause"),
     ("Simplified BSD License", "BSD-2-Clause"),
+    ("2-Clause BSD License", "BSD-2-Clause"),
     ("BSD 2-Clause License", "BSD-2-Clause"),
     ("Zero-Clause BSD (0BSD)", "0BSD"),
     ("ISC License", "ISC"),
@@ -57,8 +59,49 @@ _LEGACY_NAMES = (
     ("Python Software Foundation License", "PSF-2.0"),
     ("Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"),
     ("Zlib/libpng License", "Zlib"),
+    ("The Unlicense", "Unlicense"),
     ("The Unlicense (Unlicense)", "Unlicense"),
 )
+# Exact 1:1 strict member legacy License normalization matching test_spdx_license_policy.py (D3-06).
+_STRICT_LEGACY_MAP: dict[str, str] = {
+    "0bsd": "0BSD",
+    "2-clause bsd license": "BSD-2-Clause",
+    "3-clause bsd license": "BSD-3-Clause",
+    "apache 2.0": "Apache-2.0",
+    "apache-2.0": "Apache-2.0",
+    "apache license 2.0": "Apache-2.0",
+    "apache license, version 2.0": "Apache-2.0",
+    "apache software license": "Apache-2.0",
+    "bsd": "BSD-3-Clause",
+    "bsd 2-clause license": "BSD-2-Clause",
+    "bsd 3-clause license": "BSD-3-Clause",
+    "bsd license": "BSD-3-Clause",
+    "bsd-2-clause": "BSD-2-Clause",
+    "bsd-3-clause": "BSD-3-Clause",
+    "isc": "ISC",
+    "isc license": "ISC",
+    "isc license (iscl)": "ISC",
+    "mit": "MIT",
+    "mit license": "MIT",
+    "mit-0": "MIT-0",
+    "psf-2.0": "PSF-2.0",
+    "python software foundation license": "PSF-2.0",
+    "the unlicense": "Unlicense",
+    "unlicense": "Unlicense",
+    "zlib": "Zlib",
+    "zlib/libpng license": "Zlib",
+}
+_STRICT_CLASSIFIER_MAP: dict[str, str] = {
+    "License :: OSI Approved :: Apache Software License": "Apache-2.0",
+    "License :: OSI Approved :: BSD License": "BSD-3-Clause",
+    "License :: OSI Approved :: ISC License (ISCL)": "ISC",
+    "License :: OSI Approved :: MIT License": "MIT",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
+    "License :: OSI Approved :: Python Software Foundation License": "PSF-2.0",
+    "License :: OSI Approved :: The Unlicense (Unlicense)": "Unlicense",
+    "License :: OSI Approved :: Zero-Clause BSD (0BSD)": "0BSD",
+    "License :: OSI Approved :: Zlib/libpng License": "Zlib",
+}
 _OSI_PREFIX = "License :: OSI Approved :: "
 type _Override = tuple[str, str, str, str]
 _ROOT = Path(__file__).resolve().parents[2]
@@ -139,8 +182,16 @@ def _admitted_expression(expression: str, admitted: frozenset[str] = _ADMITTED) 
     return _evaluate_expression(iter(re.findall(r"[()]|[^()\s]+", canonical)), admitted)
 
 
-def _legacy_id(label: str, admitted: frozenset[str] = _ADMITTED) -> str | None:
+def _legacy_id(
+    label: str,
+    admitted: frozenset[str] = _ADMITTED,
+    *,
+    strict_aliases: bool = False,
+) -> str | None:
     normalized = " ".join(label.split()).casefold()
+    if strict_aliases:
+        spdx = _STRICT_LEGACY_MAP.get(normalized)
+        return spdx if spdx is not None and spdx in admitted else None
     aliases = {name.casefold(): spdx for name, spdx in _LEGACY_NAMES if spdx in admitted}
     return {spdx.casefold(): spdx for spdx in admitted}.get(normalized, aliases.get(normalized))
 
@@ -150,13 +201,12 @@ def _resolve_legacy(
     classifiers: Sequence[str],
     admitted: frozenset[str] = _ADMITTED,
 ) -> int | None:
+    strict_mode = admitted != _ADMITTED
     license_classifiers = tuple(label for label in classifiers if label.startswith("License ::"))
     if any(_RESTRICTED_LEGACY.search(label) for label in (license_text, *license_classifiers)):
         return None
     stripped = license_text.strip()
-    placeholders = (
-        {"UNKNOWN", "NONE", "DUAL LICENSE"} if admitted == _ADMITTED else {"UNKNOWN", "NONE"}
-    )
+    placeholders = {"UNKNOWN", "NONE", "DUAL LICENSE"} if not strict_mode else {"UNKNOWN", "NONE"}
     is_explicit_short = (
         bool(stripped)
         and stripped.upper() not in placeholders
@@ -164,13 +214,19 @@ def _resolve_legacy(
         and "\r" not in stripped
         and len(stripped) <= 64
     )
-    if _legacy_id(license_text, admitted) is not None or (
+    if _legacy_id(license_text, admitted, strict_aliases=strict_mode) is not None or (
         stripped and _admitted_expression(stripped, admitted)
     ):
         return 2
     # Reject explicit short unadmitted legacy License IDs (e.g. MPL-2.0, CC0-1.0) BEFORE
     # falling back to OSI classifiers so conflicting metadata never slips through (D2-11).
     if is_explicit_short:
+        return None
+    if strict_mode:
+        if license_classifiers and all(
+            _STRICT_CLASSIFIER_MAP.get(label.strip()) in admitted for label in license_classifiers
+        ):
+            return 3
         return None
     if license_classifiers and all(
         label.startswith(_OSI_PREFIX) and _legacy_id(label.removeprefix(_OSI_PREFIX), admitted)
@@ -490,3 +546,34 @@ def test_strict_agent_gen_spdx_rejects_non_member_licenses_across_all_metadata_c
         assert installed_ok is expected_ok, (expr, legacy, classifiers)
         assert member_ok is expected_ok, (expr, legacy, classifiers)
         assert installed_ok is member_ok, (expr, legacy, classifiers)
+
+    # D3-06: Union of BOTH legacy alias tables tested across BOTH evaluators with & without MIT classifier!
+    union_labels = sorted(
+        {name for name, _ in _LEGACY_NAMES} | set(member_mod.LEGACY_LICENSE_NORMALIZATION.keys())
+    )
+    for label in union_labels:
+        for cls_tuple in ((), ("License :: OSI Approved :: MIT License",)):
+            inst_ok = (
+                _license_step(
+                    "demo",
+                    "1.0.0",
+                    "",
+                    label,
+                    cls_tuple,
+                    admitted=_STRICT_AGENT_GEN_RUNTIME_SPDX,
+                )
+                is not None
+            )
+            try:
+                member_mod.resolve_distribution_license(
+                    name="demo",
+                    version="1.0.0",
+                    license_expression=None,
+                    legacy_license=label,
+                    classifiers=cls_tuple,
+                    admitted_ids=member_mod.STRICT_PERMISSIVE_SPDX_IDS,
+                )
+                mem_ok = True
+            except member_mod.LicenseGuardError:
+                mem_ok = False
+            assert inst_ok is mem_ok, f"Strict legacy alias mismatch for {label!r} + {cls_tuple!r}"

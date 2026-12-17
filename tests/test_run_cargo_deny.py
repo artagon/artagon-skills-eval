@@ -221,22 +221,40 @@ def test_online_cargo_deny_freshness_strict_cargo_home_and_text_output(
     assert parsed_json["ok"] is True
     assert parsed_json["advisory_db_freshness_utc"] == fresh.advisory_db_freshness_utc
 
-    # Custom db-path and db-urls in deny.toml are honored (missing custom DB fails even if default exists).
+    # Custom db-path (incl. $ENV expansion) and case-sensitive custom db-urls (SOL-6 / D3-08).
     custom_db_root = tmp_path / "custom-dbs"
+    monkeypatch.setenv("CUSTOM_DENY_DBS", str(custom_db_root))
     custom_policy = tmp_path / "custom-deny.toml"
     custom_policy.write_text(
-        f'[advisories]\ndb-path = "{custom_db_root}"\n'
-        'db-urls = ["https://example.invalid/org-advisories"]\n',
+        '[advisories]\ndb-path = "$CUSTOM_DENY_DBS"\n'
+        'db-urls = ["https://example.invalid/Team/DB"]\n',
         encoding="utf-8",
     )
     custom_cfg = mod.CargoDenyRunConfig(manifest, custom_policy, "online")
     assert mod.run_cargo_deny(custom_cfg, runner=ok_runner).ok is False
+    # Wrong-case sibling `/team/db` MUST NOT satisfy `/Team/DB` (D3-08).
+    wrong_case_git = custom_db_root / "wrong-case" / ".git"
+    wrong_case_git.mkdir(parents=True)
+    (wrong_case_git / "config").write_text(
+        '[remote "origin"]\n\turl = https://example.invalid/team/db\n', encoding="utf-8"
+    )
+    (wrong_case_git / "FETCH_HEAD").write_text("wrong-case\n", encoding="utf-8")
+    assert mod.run_cargo_deny(custom_cfg, runner=ok_runner).ok is False
+    # Exact-case origin succeeds!
     custom_git = custom_db_root / "org-db" / ".git"
     custom_git.mkdir(parents=True)
     (custom_git / "config").write_text(
-        '[remote "origin"]\n\turl = https://example.invalid/org-advisories\n', encoding="utf-8"
+        '[remote "origin"]\n\turl = https://EXAMPLE.INVALID/Team/DB.git\n', encoding="utf-8"
     )
     (custom_git / "FETCH_HEAD").write_text("ok\n", encoding="utf-8")
     custom_ok = mod.run_cargo_deny(custom_cfg, runner=ok_runner)
     assert custom_ok.ok is True
     assert custom_ok.advisory_db_freshness_utc is not None
+    # Ambiguous duplicate clone for the SAME origin fails closed so a fresher clone never masks an older cache (SOL-6).
+    dup_git = custom_db_root / "org-db-dup" / ".git"
+    dup_git.mkdir(parents=True)
+    (dup_git / "config").write_text(
+        '[remote "origin"]\n\turl = https://example.invalid/Team/DB\n', encoding="utf-8"
+    )
+    (dup_git / "FETCH_HEAD").write_text("dup-fresher\n", encoding="utf-8")
+    assert mod.run_cargo_deny(custom_cfg, runner=ok_runner).ok is False

@@ -115,6 +115,15 @@ def _check_operator_trust(
     return decision
 
 
+def _has_cwd_anchored_relative_glob(rule: HookRule) -> bool:
+    if not isinstance(rule.handler, PolicyHook):
+        return False
+    return any(
+        not pat.startswith("/") and pat != "**" and not pat.startswith("**/")
+        for pat in rule.handler.path_globs
+    )
+
+
 def _route_if_policy(
     rule: HookRule,
     *,
@@ -157,8 +166,15 @@ def project_hooks(
     if rules and fail_policy == "unverified_fail_open_risk":
         warnings.append("Target harness hook fail-closed semantics are unverified (fail-open risk)")
     warned_http_on_failure = False
+    warned_relative_path_glob = False
     for index, source_rule in enumerate(rules):
         wire_event = require_hook_event_wire_name(source_rule.event, target)
+        if not warned_relative_path_glob and _has_cwd_anchored_relative_glob(source_rule):
+            warnings.append(
+                "Relative path_globs without a leading '**/' depend on payload cwd; "
+                "prefer absolute or '**/' patterns for '--add-dir' and parent-directory stability"
+            )
+            warned_relative_path_glob = True
         rule, route = _route_if_policy(
             source_rule,
             index=index,

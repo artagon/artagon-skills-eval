@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from fnmatch import fnmatchcase
 
 
@@ -69,7 +70,8 @@ def normalize_posix_path(path: str) -> str:
 
 
 def _has_control_char(text: str) -> bool:
-    return any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text)
+    # Match Rust `char::is_control()` (`Unicode` category Cc: C0, DEL, and C1 U+0080..U+009F) (D3-07).
+    return any(unicodedata.category(ch) == "Cc" for ch in text)
 
 
 def _check_glob_segments(pattern: str) -> None:
@@ -124,15 +126,19 @@ def _match_relative_on_absolute(abs_path: str, pattern: str, norm_cwd: str | Non
 
 
 def needs_cwd_for_hook_path(path: str, pattern: str, cwd: str | None = None) -> bool:
-    """Return True when matching ``path`` against ``pattern`` without an absolute ``cwd`` is indeterminate."""
+    """Return True when evaluating ``path`` against ``pattern`` without an absolute ``cwd`` is indeterminate."""
     if not path or not pattern or (cwd is not None and cwd.startswith("/")):
         return False
     norm = normalize_posix_path(path)
     path_is_abs = norm.startswith("/")
+    if not path_is_abs:
+        # Without an absolute cwd, a non-matching relative path (e.g. `k` or `../secrets/k`)
+        # could still reside under a guarded directory (R3-3).
+        return True
     pat_is_abs = pattern.startswith("/")
     pat_segs = _collapse_doublestars(pattern.split("/"))
     leading_dd = bool(pat_segs and pat_segs[0] == "**")
-    return (not pat_is_abs and not leading_dd and path_is_abs) or (pat_is_abs and not path_is_abs)
+    return not pat_is_abs and not leading_dd
 
 
 def _is_valid_hook_glob(pattern: str) -> bool:
