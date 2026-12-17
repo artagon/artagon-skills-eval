@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "artagon-agent-gen"
+version = "2.2.0"
+description = "Pydantic v2 multi-harness coding-agent, NTM persona, and CAO profile definition compiler."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Artagon" }]
+dependencies = [
+  "expression[pydantic]>=6.0.1,<7",
+  "jinja2>=3.1.6",
+  "jsonschema>=4.23.0",
+  "markdown-it-py>=3.0.0",
+  "pydantic>=2.10.0",
+  "pyyaml>=6.0.2",
+  "referencing>=0.36.0",
+  "rich>=13.9.0",
+  "rpds-py>=0.24.0",
+  "structlog>=25.1.0",
+  "tomlkit>=0.14.0",
+  "typer>=0.26,<0.30",
+]
+
+[project.scripts]
+agent-gen = "artagon_agent_gen.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/artagon_agent_gen"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/scripts",
+  "/tests",
+  "/README.md",
+]

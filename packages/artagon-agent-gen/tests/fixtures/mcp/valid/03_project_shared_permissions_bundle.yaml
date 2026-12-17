@@ -1,0 +1,26 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+  shared_permissions: true
+  trust_policy: true
+providers:
+- claude
+- codex
+- kimi
+- copilot
+servers:
+  context7:
+    transport: http
+    url: http://127.0.0.1:8090/servers/context7/mcp
+  duckduckgo:
+    transport: sse
+    url: http://127.0.0.1:8000/sse
+  qmd:
+    transport: http
+    url: http://localhost:8181/mcp
+policy:
+  include:
+  - context7
+  - duckduckgo
+  - qmd
+  preset: read-only

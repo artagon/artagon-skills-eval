@@ -39,6 +39,7 @@ class _Receipt(TypedDict):
     python: str
     packages: dict[str, str]
     tools: dict[str, str]
+    closures: NotRequired[dict[str, dict[str, str]]]
 
 
 class _HarnessEnvelope(TypedDict):

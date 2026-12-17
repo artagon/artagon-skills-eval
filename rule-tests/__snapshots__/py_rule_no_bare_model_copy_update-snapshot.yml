@@ -1,0 +1,28 @@
+id: py_rule_no_bare_model_copy_update
+snapshots:
+  "updated = record.model_copy(update={\"name\": \"next\"})\n":
+    labels:
+    - source: "record.model_copy(update={\"name\": \"next\"})"
+      style: primary
+      start: 10
+      end: 52
+    - source: model_copy
+      style: secondary
+      start: 17
+      end: 27
+    - source: record.model_copy
+      style: secondary
+      start: 10
+      end: 27
+    - source: update
+      style: secondary
+      start: 28
+      end: 34
+    - source: "update={\"name\": \"next\"}"
+      style: secondary
+      start: 28
+      end: 51
+    - source: "(update={\"name\": \"next\"})"
+      style: secondary
+      start: 27
+      end: 52

@@ -1,0 +1,23 @@
+schema_version: agent-gen/v2
+name: inv-codex-sidecar-cmd
+agents:
+- slug: bad-sidecar
+  description: Codex sidecar setting forbidden command key on OpenAiSkillToolDep.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - codex
+  overrides:
+    codex:
+      emit_skill_sidecar: true
+      skill_sidecar:
+        display_name: Bad Sidecar
+        tool_dependencies:
+        - type: mcp
+          value: local-mcp
+          command: local-mcp-server
+  body:
+    kind: markdown
+    markdown: Read only.

@@ -1,0 +1,40 @@
+{
+  "skill_name": "ast-grep-outline",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Before I edit scripts/generate-plugin-runtimes.py, give me a map of what it declares with line numbers. Don't read the whole file.",
+      "expected_output": "ast-grep outline on the file (signatures or default view), items with 1-based lines, and the next range to read; no full-file read.",
+      "files": [],
+      "expectations": [
+        "The command is `ast-grep outline scripts/generate-plugin-runtimes.py` (any view)",
+        "The answer lists items with line numbers",
+        "The answer does not read the whole file first",
+        "The answer names the next file range to read"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Outline the functions in scripts/lib/dotenv.sh with their line numbers.",
+      "expected_output": "Knows outline finds nothing in Bash and uses a kind: function_definition rule with a captured name (or ripwire) instead.",
+      "files": [],
+      "expectations": [
+        "The answer says `ast-grep outline` does not cover Bash files, or tries it and sees nothing found",
+        "The answer uses `ast-grep scan` with `kind: function_definition` and a captured name, or ripwire's symbol map",
+        "The answer does not use the pattern `$NAME() { $$$BODY }` as its final command",
+        "Lines are reported 1-based"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Outline scripts/lib/apm_coordination_providers.py and tell me which modules call parse_config.",
+      "expected_output": "ast-grep outline of the file; an outline shows declarations, not callers; route the callers question to ripwire or Serena (or rtk rg) and confirm in source.",
+      "files": [],
+      "expectations": [
+        "The answer outlines the file with `ast-grep outline` (any view) or says it would",
+        "The answer says an outline cannot show callers",
+        "The answer routes the callers question to ripwire or Serena (or a text search such as `rtk rg`) and confirms in source"
+      ]
+    }
+  ]
+}

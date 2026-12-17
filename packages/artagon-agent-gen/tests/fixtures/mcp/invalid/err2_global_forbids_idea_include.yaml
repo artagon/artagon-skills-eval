@@ -1,0 +1,11 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: user
+servers:
+  context7:
+    transport: http
+    url: http://127.0.0.1:8090/servers/context7/mcp
+policy:
+  include:
+  - context7
+  - idea

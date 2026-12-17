@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"artagon/ntm-child-result/v1",
+  "title":"Parent reconciliation companion; not a Mail report",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema","task_id","attempt_id","parent_identity","context_generation","workspace_generation","source","native_handle","status","commands","findings","artifacts","limitations","quiescent","parent_reconciled"],
+  "properties":{
+    "schema":{"const":"artagon/ntm-child-result/v1"},
+    "task_id":{"$ref":"#/$defs/text"},"attempt_id":{"$ref":"#/$defs/text"},
+    "parent_identity":{"$ref":"#/$defs/text"},"context_generation":{"$ref":"#/$defs/text"},
+    "workspace_generation":{"$ref":"#/$defs/text"},"source":{"$ref":"#/$defs/text"},
+    "native_handle":{"$ref":"#/$defs/text"},
+    "status":{"enum":["completed","partial","failed","cancelled","unknown"]},
+    "commands":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["command","exit_code","evidence"],"properties":{"command":{"$ref":"#/$defs/text"},"exit_code":{"type":["integer","null"]},"evidence":{"$ref":"#/$defs/text"}}}},
+    "findings":{"$ref":"#/$defs/strings"},"artifacts":{"$ref":"#/$defs/strings"},
+    "limitations":{"$ref":"#/$defs/strings"},"quiescent":{"type":"boolean"},
+    "parent_reconciled":{"type":"boolean"}
+  },
+  "$defs":{"text":{"type":"string","minLength":1},"strings":{"type":"array","items":{"$ref":"#/$defs/text"}}}
+}

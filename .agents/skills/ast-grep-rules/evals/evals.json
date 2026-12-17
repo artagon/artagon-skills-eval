@@ -1,0 +1,41 @@
+{
+  "skill_name": "ast-grep-rules",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add an ast-grep lint rule to this repo that bans `eval` in Bash scripts, with tests.",
+      "expected_output": "rules/bash/<id>.yml with id, language, severity, message, rule, note; rule-tests/<id>-test.yml with at least 3 valid and 3 invalid cases; ast-grep test --filter, snapshot accepted only after review; scan as a gate.",
+      "files": [],
+      "expectations": [
+        "The rule file goes under `rules/bash/` and has `id`, `language`, `severity`, `message`, and `rule`",
+        "A test file under `rule-tests/` has at least 3 `valid` and 3 `invalid` snippets, including a near miss",
+        "The answer runs `ast-grep test --config sgconfig.yml` (with `--filter` for the rule)",
+        "Snapshots are accepted with `--update-all` only after the labels are reviewed, never with `--interactive`",
+        "The answer runs `ast-grep scan --config sgconfig.yml` on the tree and handles existing findings before using severity error"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Pre-commit fails in the ast-grep-scan hook. What do I do?",
+      "expected_output": "Run ast-grep scan --config sgconfig.yml to see the error-severity findings and their notes, fix the code (or the rule if it is wrong), and rerun; do not bypass the hook.",
+      "files": [],
+      "expectations": [
+        "The answer runs `ast-grep scan --config sgconfig.yml` to see the findings",
+        "The answer reads the rule's `message` or `note` and fixes the code, or fixes a wrong rule with its tests",
+        "The answer does not suggest `--no-verify` or disabling the hook"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Give the no-direct-dotenv-source rule an automatic fix that replaces `source .env` with `source scripts/lib/dotenv.sh; dotenv::load` and apply it.",
+      "expected_output": "Add fix: to the rule, preview with ast-grep scan --filter (diff), get approval, then --update-all, then ast-grep test and the project tests.",
+      "files": [],
+      "expectations": [
+        "The answer adds a `fix:` to the rule file",
+        "The answer previews with `ast-grep scan --config sgconfig.yml --filter` before applying",
+        "The answer asks for approval before `--update-all`",
+        "The answer reruns `ast-grep test` after the change"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+# Generic Python Codex execution policy: enforce locked uv packaging over bare pip.
+# Validate with:
+#   codex execpolicy check --pretty --rules .codex/rules/py_rule_uv_packaging.rules -- pip install ruff
+
+prefix_rule(
+    pattern = [["pip", "pip3"], "install"],
+    decision = "forbidden",
+    justification = "Use `uv add`, `uv sync --frozen`, or `uv run --frozen` instead of bare `pip install` to keep lockfiles reproducible.",
+    match = [
+        "pip install ruff",
+        "pip3 install 'pydantic>=2.0'",
+    ],
+    not_match = [
+        "pip --version",
+        "uv sync --frozen",
+    ],
+)
+
+prefix_rule(
+    pattern = [["python", "python3"], "-m", "pip", "install"],
+    decision = "forbidden",
+    justification = "Use `uv add` or `uv sync --frozen` instead of `python -m pip install` to keep lockfiles reproducible.",
+    match = [
+        "python -m pip install pytest",
+        "python3 -m pip install -e .",
+    ],
+    not_match = [
+        "python -m pytest",
+        "uv run --frozen pytest -q",
+    ],
+)

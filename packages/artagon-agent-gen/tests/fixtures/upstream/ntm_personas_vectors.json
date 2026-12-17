@@ -1,0 +1,81 @@
+{
+  "compiled_schema": "ntm-personas-compiled/v1",
+  "lanes_manifest_schema": "ntm-personas/v1",
+  "manifest_case": {
+    "expected_entry_count": 2,
+    "lanes_manifest": {
+      "lanes": [
+        {
+          "count": 1,
+          "id": "lead-plan",
+          "key": "cc",
+          "roles": [
+            "plugin:planner"
+          ]
+        },
+        {
+          "count": 1,
+          "id": "rev-cod",
+          "key": "cod",
+          "roles": [
+            "plugin:reviewer"
+          ]
+        }
+      ],
+      "schema": "ntm-personas/v1"
+    },
+    "session": "demo--r2"
+  },
+  "max_part_bytes": 4096,
+  "origin_commit": "02361f63286e6022cafbd6ae6eceaa93dfe24286",
+  "origin_path": "scripts/lib/ntm_personas.py",
+  "origin_sha256": "5bf8b5e9fd17956475bc4dfe190cd238a45521993b65e3e454f11b0c437b2016",
+  "protocol_lint_flags": 34,
+  "protocol_lint_pattern": "fetch_inbox|macro_start_session|register_agent|send_message|acknowledge|Agent Mail|\\bACK\\b|\\binbox\\b|ntm-swarm-event",
+  "protocol_lint_vectors": [
+    {
+      "matches": false,
+      "text": "Review Python code for correctness."
+    },
+    {
+      "matches": true,
+      "text": "Call fetch_inbox after starting."
+    },
+    {
+      "matches": true,
+      "text": "Use macro_start_session first."
+    },
+    {
+      "matches": true,
+      "text": "Always reply with ACK immediately."
+    },
+    {
+      "matches": true,
+      "text": "Check your inbox frequently."
+    },
+    {
+      "matches": true,
+      "text": "Emit ntm-swarm-event when ready."
+    },
+    {
+      "matches": true,
+      "text": "Use Agent Mail for coordination."
+    },
+    {
+      "matches": false,
+      "text": "Track package lockfiles cleanly."
+    }
+  ],
+  "schema_version": "ntm-personas-vectors/v1",
+  "spec_case": {
+    "expected_planner_keys": [
+      "cc"
+    ],
+    "expected_roles": [
+      "planner",
+      "reviewer"
+    ],
+    "session": "demo--r1",
+    "spec": "cc=1#planner,cod=1#reviewer"
+  }
+}

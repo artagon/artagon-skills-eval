@@ -1,0 +1,19 @@
+id: py_rule_no_raw_reason_code_literal
+language: Python
+severity: warning
+message: "Raw string literal passed to reason_code=; use a typed ReasonCode StrEnum member."
+note: "Centralizing machine-readable error reason codes in a StrEnum prevents typo drift across CLI diagnostics, tests, and alert parsers."
+files:
+  - "src/**/*.py"
+  - "packages/*/src/**/*.py"
+ignores:
+  - "**/domain/reason_codes.py"
+rule:
+  kind: keyword_argument
+  all:
+    - has:
+        field: name
+        regex: "^reason_code$"
+    - has:
+        field: value
+        kind: string

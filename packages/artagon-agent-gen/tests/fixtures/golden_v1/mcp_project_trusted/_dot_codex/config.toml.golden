@@ -1,0 +1,216 @@
+[mcp_servers.ast-grep]
+command = "ast-grep-mcp"
+args = ["--project-local"]
+cwd = "src"
+
+[mcp_servers.context7]
+url = "http://127.0.0.1:8090/servers/context7/mcp"
+
+[mcp_servers.github]
+command = "github-mcp-server"
+args = ["stdio"]
+
+[mcp_servers.idea]
+url = "http://127.0.0.1:64342/sse"
+http_headers = { "X-Client" = "artagon-agent-gen" }
+
+[mcp_servers.serena]
+url = "http://127.0.0.1:9123/mcp"
+startup_timeout_sec = 60
+
+# BEGIN ARTAGON MCP PERMISSIONS
+[mcp_servers.ast-grep.tools.dump_syntax_tree]
+approval_mode = "approve"
+
+[mcp_servers.ast-grep.tools.find_code]
+approval_mode = "approve"
+
+[mcp_servers.ast-grep.tools.find_code_by_rule]
+approval_mode = "approve"
+
+[mcp_servers.ast-grep.tools.test_match_code_rule]
+approval_mode = "approve"
+
+[mcp_servers.context7.tools.query-docs]
+approval_mode = "approve"
+
+[mcp_servers.context7.tools.resolve-library-id]
+approval_mode = "approve"
+
+[mcp_servers.github.tools.add_issue_comment]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_branch]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_issue]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_or_update_file]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.create_pull_request]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.delete_file]
+approval_mode = "prompt"
+# policy: deny (add "delete_file" to disabled_tools in [mcp_servers.github])
+
+[mcp_servers.github.tools.delete_repository]
+approval_mode = "prompt"
+# policy: deny (add "delete_repository" to disabled_tools in [mcp_servers.github])
+
+[mcp_servers.github.tools.get_file_contents]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.get_issue]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.issue_read]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.issue_write]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.list_commits]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.list_issues]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.list_pull_requests]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.merge_pull_request]
+approval_mode = "prompt"
+# policy: deny (add "merge_pull_request" to disabled_tools in [mcp_servers.github])
+
+[mcp_servers.github.tools.pull_request_read]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.push_files]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.search_code]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.search_issues]
+approval_mode = "prompt"
+
+[mcp_servers.github.tools.search_repositories]
+approval_mode = "prompt"
+
+[mcp_servers.idea.tools.execute_terminal_command]
+approval_mode = "prompt"
+# policy: deny (add "execute_terminal_command" to disabled_tools in [mcp_servers.idea])
+
+[mcp_servers.idea.tools.get_file_problems]
+approval_mode = "approve"
+
+[mcp_servers.idea.tools.get_file_text_by_path]
+approval_mode = "approve"
+
+[mcp_servers.idea.tools.get_project_modules]
+approval_mode = "approve"
+
+[mcp_servers.idea.tools.get_symbol_info]
+approval_mode = "approve"
+
+[mcp_servers.idea.tools.list_directory_tree]
+approval_mode = "approve"
+
+[mcp_servers.idea.tools.reformat_file]
+approval_mode = "prompt"
+
+[mcp_servers.idea.tools.rename_refactoring]
+approval_mode = "prompt"
+
+[mcp_servers.idea.tools.replace_text_in_file]
+approval_mode = "prompt"
+
+[mcp_servers.idea.tools.search_in_files_by_text]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.create_text_file]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.delete_lines]
+approval_mode = "prompt"
+# policy: deny (add "delete_lines" to disabled_tools in [mcp_servers.serena])
+
+[mcp_servers.serena.tools.delete_memory]
+approval_mode = "prompt"
+# policy: deny (add "delete_memory" to disabled_tools in [mcp_servers.serena])
+
+[mcp_servers.serena.tools.edit_memory]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.execute_shell_command]
+approval_mode = "prompt"
+# policy: deny (add "execute_shell_command" to disabled_tools in [mcp_servers.serena])
+
+[mcp_servers.serena.tools.find_file]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.find_referencing_symbols]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.find_symbol]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.get_symbols_overview]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.insert_after_symbol]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.insert_at_line]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.insert_before_symbol]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.list_dir]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.list_memories]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.read_file]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.read_memory]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.rename_memory]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.rename_symbol]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.replace_content]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.replace_in_files]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.replace_lines]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.replace_symbol_body]
+approval_mode = "prompt"
+
+[mcp_servers.serena.tools.safe_delete_symbol]
+approval_mode = "prompt"
+# policy: deny (add "safe_delete_symbol" to disabled_tools in [mcp_servers.serena])
+
+[mcp_servers.serena.tools.search_for_pattern]
+approval_mode = "approve"
+
+[mcp_servers.serena.tools.serena_repl]
+approval_mode = "prompt"
+# policy: deny (add "serena_repl" to disabled_tools in [mcp_servers.serena])
+
+[mcp_servers.serena.tools.write_memory]
+approval_mode = "prompt"
+# END ARTAGON MCP PERMISSIONS

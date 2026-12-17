@@ -11,6 +11,7 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "artagon-agent-gen",
     "artagon-eval-core",
     "artagon-eval-dspy",
     "artagon-eval-evoskill",
@@ -90,6 +91,41 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c7/d0/c37deb762506ecb1884b2264f1c8a76df4167b73642bff933404073e9f05/arize_phoenix_otel-0.17.3.tar.gz", hash = "sha256:c3e05c0f2e85e0e3dd5d3183432072ec6fb62eea201c1935dec076a6517c09ff", size = 30080, upload-time = "2026-11-06T23:34:03.26Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/10/81/032b4df641acb3b38f14380a35b0da3e9ac85f8918df21a65dcbe8fd6a7e/arize_phoenix_otel-0.17.3-py3-none-any.whl", hash = "sha256:511ea6266dcf7549cc2215ab8f544015272048a691bf4cb75dd3eb9f75800c73", size = 22747, upload-time = "2026-11-06T23:34:01.955Z" },
+]
+
+[[package]]
+name = "artagon-agent-gen"
+version = "2.2.0"
+source = { editable = "packages/artagon-agent-gen" }
+dependencies = [
+    { name = "expression", extra = ["pydantic"] },
+    { name = "jinja2" },
+    { name = "jsonschema" },
+    { name = "markdown-it-py" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "referencing" },
+    { name = "rich" },
+    { name = "rpds-py" },
+    { name = "structlog" },
+    { name = "tomlkit" },
+    { name = "typer" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "expression", extras = ["pydantic"], specifier = ">=6.0.1,<7" },
+    { name = "jinja2", specifier = ">=3.1.6" },
+    { name = "jsonschema", specifier = ">=4.23.0" },
+    { name = "markdown-it-py", specifier = ">=3.0.0" },
+    { name = "pydantic", specifier = ">=2.10.0" },
+    { name = "pyyaml", specifier = ">=6.0.2" },
+    { name = "referencing", specifier = ">=0.36.0" },
+    { name = "rich", specifier = ">=13.9.0" },
+    { name = "rpds-py", specifier = ">=0.24.0" },
+    { name = "structlog", specifier = ">=25.1.0" },
+    { name = "tomlkit", specifier = ">=0.14.0" },
+    { name = "typer", specifier = ">=0.26,<0.30" },
 ]
 
 [[package]]
@@ -292,6 +328,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+agent-gen = [
+    { name = "artagon-agent-gen" },
+]
 all-adapters = [
     { name = "artagon-eval-dspy", extra = ["dspy"] },
     { name = "artagon-eval-evoskill", extra = ["evoskill"] },
@@ -327,21 +366,25 @@ waza = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "artagon-agent-gen" },
     { name = "artagon-eval-dspy" },
     { name = "artagon-eval-evoskill" },
     { name = "artagon-eval-observability" },
     { name = "artagon-eval-skillopt" },
     { name = "artagon-eval-skillspec" },
     { name = "artagon-eval-waza" },
+    { name = "bandit" },
     { name = "basedpyright" },
     { name = "hatchling" },
     { name = "hypothesis" },
     { name = "import-linter" },
     { name = "mypy" },
+    { name = "packaging" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
     { name = "radon" },
+    { name = "referencing" },
     { name = "ruff" },
     { name = "types-jsonschema" },
     { name = "types-protobuf" },
@@ -350,6 +393,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "artagon-agent-gen", marker = "extra == 'agent-gen'", editable = "packages/artagon-agent-gen" },
     { name = "artagon-eval-core", editable = "packages/artagon-eval-core" },
     { name = "artagon-eval-dspy", extras = ["dspy"], marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-dspy" },
     { name = "artagon-eval-dspy", extras = ["dspy"], marker = "extra == 'dspy'", editable = "packages/artagon-eval-dspy" },
@@ -367,25 +411,29 @@ requires-dist = [
     { name = "artagon-eval-waza", marker = "extra == 'all-adapters'", editable = "packages/artagon-eval-waza" },
     { name = "artagon-eval-waza", marker = "extra == 'waza'", editable = "packages/artagon-eval-waza" },
 ]
-provides-extras = ["waza", "dspy", "skillopt", "evoskill", "skillspec", "phoenix", "mlflow", "mlflow-skinny", "all-adapters"]
+provides-extras = ["waza", "dspy", "skillopt", "evoskill", "skillspec", "phoenix", "mlflow", "mlflow-skinny", "all-adapters", "agent-gen"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "artagon-agent-gen", editable = "packages/artagon-agent-gen" },
     { name = "artagon-eval-dspy", editable = "packages/artagon-eval-dspy" },
     { name = "artagon-eval-evoskill", editable = "packages/artagon-eval-evoskill" },
     { name = "artagon-eval-observability", editable = "packages/artagon-eval-observability" },
     { name = "artagon-eval-skillopt", editable = "packages/artagon-eval-skillopt" },
     { name = "artagon-eval-skillspec", editable = "packages/artagon-eval-skillspec" },
     { name = "artagon-eval-waza", editable = "packages/artagon-eval-waza" },
+    { name = "bandit", specifier = ">=1.8.0" },
     { name = "basedpyright", specifier = ">=1.39.0" },
     { name = "hatchling", specifier = ">=1.27.0" },
     { name = "hypothesis", specifier = ">=6.150.0" },
     { name = "import-linter", specifier = ">=2.17" },
     { name = "mypy", specifier = ">=1.20.0" },
+    { name = "packaging", specifier = ">=24.2" },
     { name = "pytest", specifier = ">=9.0.0" },
     { name = "pytest-cov", specifier = ">=6.0.0" },
     { name = "pytest-xdist", specifier = ">=3.6.0" },
     { name = "radon", specifier = ">=6.0.1" },
+    { name = "referencing", specifier = ">=0.36.0" },
     { name = "ruff", specifier = ">=0.15.0" },
     { name = "types-jsonschema", specifier = ">=4.23.0" },
     { name = "types-protobuf", specifier = ">=5.29.1" },
@@ -492,6 +540,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/d9/39/c0fe0bf8ebcae3dfbd2490718a0a427b5c625f6b81dadad022c38a2f0cc7/azure_identity-1.27.1.tar.gz", hash = "sha256:27f2bab0b12b159128ea9d8c3b4afeb4b15254f042d8935f031f953b27454e23", size = 335193, upload-time = "2026-12-01T18:06:44.605Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/63/d9/30dc4648e8655a1c8bc8961f03e26bb486970a87feb48e8fff0e63630deb/azure_identity-1.27.1-py3-none-any.whl", hash = "sha256:a6b87817ee08c59e79bc082698b247ab26ee9db368322437acb623fb29b21b13", size = 204086, upload-time = "2026-12-01T18:06:46.773Z" },
+]
+
+[[package]]
+name = "bandit"
+version = "1.9.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "pyyaml" },
+    { name = "rich" },
+    { name = "stevedore" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/aa/c3/0cb80dfe0f3076e5da7e4c5ad8e57bac6ac357ff4a6406205501cade4965/bandit-1.9.4.tar.gz", hash = "sha256:b589e5de2afe70bd4d53fa0c1da6199f4085af666fde00e8a034f152a52cd628", size = 4242677, upload-time = "2026-02-25T06:44:15.503Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/05/a4/a26d5b25671d27e03afb5401a0be5899d94ff8fab6a698b1ac5be3ec29ef/bandit-1.9.4-py3-none-any.whl", hash = "sha256:f89ffa663767f5a0585ea075f01020207e966a9c0f2b9ef56a57c7963a3f6f8e", size = 134741, upload-time = "2026-02-25T06:44:13.694Z" },
 ]
 
 [[package]]
@@ -3405,6 +3468,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz", hash = "sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b", size = 2734356, upload-time = "2026-10-24T15:04:12.342Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl", hash = "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4", size = 80571, upload-time = "2026-10-24T15:04:10.371Z" },
+]
+
+[[package]]
+name = "stevedore"
+version = "5.10.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7a/ec/b628c3b1613fe9340de1c5daba957f5b152159ac350b6ce4ad3d2469f822/stevedore-5.10.0.tar.gz", hash = "sha256:6005f32c09dc3159802a61c04862770e439e32db22f6da78ba56e8a735466882", size = 520466, upload-time = "2026-11-12T11:47:05.38Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/10/78/918aaff2864a8829d061db40acb9da04c89e5c3a01d65932b34432ebd78b/stevedore-5.10.0-py3-none-any.whl", hash = "sha256:47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927", size = 56789, upload-time = "2026-11-12T11:47:04.273Z" },
 ]
 
 [[package]]

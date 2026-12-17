@@ -1,0 +1,14 @@
+id: ase_rule_no_hardcoded_harness_env_keys
+language: Python
+severity: warning
+message: "Hardcoded harness, OTel, or keyring env var name literal; externalize into HarnessProfile.auth or BillingPolicy."
+note: "Project rule (artagon-skills-eval): centralize harness and OTLP env var names inside frozen Profile/Config models to prevent drift across materializers, child env builders, and adapters."
+files:
+  - "packages/*/src/**/*.py"
+ignores:
+  - "**/domain/harness_profile.py"
+  - "**/domain/billing.py"
+  - "**/shims/_hot_env.py"
+rule:
+  kind: string_content
+  regex: "^(CLAUDE_(CONFIG_DIR|CODE_|EVAL_)|CODEX_(HOME|EVAL_|API_KEY)|COPILOT_(HOME|EVAL_|GITHUB_TOKEN|OTEL_|PROVIDER_|DISABLE_)|GEMINI_(API_KEY|CONFIG_DIR)|ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL|BEDROCK_|VERTEX_)|OPENAI_(API_KEY|BASE_URL|ORG_ID)|OTEL_EXPORTER_OTLP_|KEYCHAIN_(DISABLE|BACKEND)|DBUS_SESSION_BUS_ADDRESS)$"

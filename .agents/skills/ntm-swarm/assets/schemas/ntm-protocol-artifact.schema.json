@@ -1,0 +1,1600 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon-ntm-protocol-artifact/v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-artifact/v1"
+        },
+        "family": {
+          "const": "prepare"
+        },
+        "phase": {
+          "const": "prospective"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "project_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "session": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "workers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "pane_id": {
+                    "type": "string",
+                    "pattern": "^%[0-9]+$"
+                  },
+                  "pane_started_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "mail_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "lane": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "bead": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "updated_at"
+                    ]
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+                      },
+                      "snapshot_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "revision",
+                      "snapshot_sha256"
+                    ]
+                  },
+                  "scope": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  },
+                  "swarm": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "round": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "source_manifest": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "kind": {
+                          "enum": [
+                            "file",
+                            "directory",
+                            "missing"
+                          ]
+                        },
+                        "mode": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 4095
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "sha256",
+                        "kind",
+                        "mode"
+                      ]
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "agent",
+                  "pane_id",
+                  "pane_started_at",
+                  "mail_name",
+                  "lane",
+                  "nonce",
+                  "bead",
+                  "source",
+                  "scope",
+                  "swarm",
+                  "round",
+                  "source_manifest"
+                ]
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "coordinator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "project_key",
+            "session",
+            "run_id",
+            "workers",
+            "coordinator"
+          ]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "round": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "coordinator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "lanes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "publication": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "assignment": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "title": "Scoped Beads assignment for an owned NTM worker",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "schema",
+                          "session",
+                          "run_id",
+                          "pane_id",
+                          "pane_started_at",
+                          "mail_name",
+                          "swarm",
+                          "round",
+                          "lane",
+                          "nonce",
+                          "bead",
+                          "source",
+                          "access",
+                          "scope",
+                          "checks",
+                          "task",
+                          "report"
+                        ],
+                        "properties": {
+                          "schema": {
+                            "const": "artagon-ntm-assignment/v1"
+                          },
+                          "session": {
+                            "$ref": "#/$defs/token"
+                          },
+                          "run_id": {
+                            "$ref": "#/$defs/token"
+                          },
+                          "pane_id": {
+                            "type": "string",
+                            "pattern": "^%[0-9]+(?![\\s\\S])"
+                          },
+                          "pane_started_at": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "mail_name": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}(?![\\s\\S])"
+                          },
+                          "swarm": {
+                            "$ref": "#/$defs/token"
+                          },
+                          "round": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "lane": {
+                            "$ref": "#/$defs/token"
+                          },
+                          "nonce": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{32}(?![\\s\\S])"
+                          },
+                          "bead": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "title",
+                              "updated_at"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])"
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              },
+                              "updated_at": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            }
+                          },
+                          "source": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "revision",
+                              "snapshot_sha256"
+                            ],
+                            "properties": {
+                              "revision": {
+                                "type": "string",
+                                "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\\s\\S])"
+                              },
+                              "snapshot_sha256": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                              }
+                            }
+                          },
+                          "access": {
+                            "enum": [
+                              "read-only",
+                              "edit"
+                            ]
+                          },
+                          "scope": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 30,
+                            "items": {
+                              "$ref": "#/$defs/path"
+                            }
+                          },
+                          "checks": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "$ref": "#/$defs/text"
+                            }
+                          },
+                          "task": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8000
+                          },
+                          "report": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "schema",
+                              "path"
+                            ],
+                            "properties": {
+                              "schema": {
+                                "enum": [
+                                  "art-swarm-impl-report/v1",
+                                  "art-swarm-impl-review/v1"
+                                ]
+                              },
+                              "path": {
+                                "allOf": [
+                                  {
+                                    "$ref": "#/$defs/path"
+                                  },
+                                  {
+                                    "pattern": "\\.json(?![\\s\\S])"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "completion_request": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "project_key": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096
+                          },
+                          "sender_name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "to": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "maxItems": 16,
+                            "minItems": 1
+                          },
+                          "thread_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                          },
+                          "subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "body_md": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1048576
+                          },
+                          "idempotency_key": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "importance": {
+                            "enum": [
+                              "low",
+                              "normal",
+                              "high",
+                              "urgent"
+                            ]
+                          },
+                          "ack_required": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "project_key",
+                          "sender_name",
+                          "to",
+                          "thread_id",
+                          "subject",
+                          "body_md",
+                          "idempotency_key",
+                          "importance",
+                          "ack_required"
+                        ]
+                      },
+                      "partial_request": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "project_key": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 4096
+                          },
+                          "sender_name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "to": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "maxItems": 16,
+                            "minItems": 1
+                          },
+                          "thread_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                          },
+                          "subject": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "body_md": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1048576
+                          },
+                          "idempotency_key": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "importance": {
+                            "enum": [
+                              "low",
+                              "normal",
+                              "high",
+                              "urgent"
+                            ]
+                          },
+                          "ack_required": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "project_key",
+                          "sender_name",
+                          "to",
+                          "thread_id",
+                          "subject",
+                          "body_md",
+                          "idempotency_key",
+                          "importance",
+                          "ack_required"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "assignment",
+                      "completion_request",
+                      "partial_request"
+                    ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                  },
+                  "assignment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                  },
+                  "dispatch_argv": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "maxItems": 7,
+                    "minItems": 7
+                  }
+                },
+                "required": [
+                  "agent",
+                  "publication",
+                  "prompt",
+                  "assignment",
+                  "dispatch_argv"
+                ]
+              },
+              "maxItems": 16,
+              "minItems": 1
+            }
+          },
+          "required": [
+            "round",
+            "coordinator",
+            "lanes"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "family",
+        "phase",
+        "context",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-artifact/v1"
+        },
+        "family": {
+          "const": "compose"
+        },
+        "phase": {
+          "const": "prospective"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "project_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "session": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "workers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "pane_id": {
+                    "type": "string",
+                    "pattern": "^%[0-9]+$"
+                  },
+                  "pane_started_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "mail_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "lane": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "bead": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "updated_at"
+                    ]
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+                      },
+                      "snapshot_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "revision",
+                      "snapshot_sha256"
+                    ]
+                  },
+                  "scope": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  },
+                  "swarm": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "round": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "source_manifest": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "kind": {
+                          "enum": [
+                            "file",
+                            "directory",
+                            "missing"
+                          ]
+                        },
+                        "mode": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 4095
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "sha256",
+                        "kind",
+                        "mode"
+                      ]
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "agent",
+                  "pane_id",
+                  "pane_started_at",
+                  "mail_name",
+                  "lane",
+                  "nonce",
+                  "bead",
+                  "source",
+                  "scope",
+                  "swarm",
+                  "round",
+                  "source_manifest"
+                ]
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "coordinator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "project_key",
+            "session",
+            "run_id",
+            "workers",
+            "coordinator"
+          ]
+        },
+        "data": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "commit"
+                },
+                "message": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 21000
+                }
+              },
+              "required": [
+                "kind",
+                "message"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "event"
+                },
+                "request": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "project_key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "sender_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "to": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "maxItems": 16,
+                      "minItems": 1
+                    },
+                    "thread_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                    },
+                    "subject": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "body_md": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1048576
+                    },
+                    "idempotency_key": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "importance": {
+                      "enum": [
+                        "low",
+                        "normal",
+                        "high",
+                        "urgent"
+                      ]
+                    },
+                    "ack_required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "project_key",
+                    "sender_name",
+                    "to",
+                    "thread_id",
+                    "subject",
+                    "body_md",
+                    "idempotency_key",
+                    "importance",
+                    "ack_required"
+                  ]
+                },
+                "request_json": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1048576
+                }
+              },
+              "required": [
+                "kind",
+                "request",
+                "request_json"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "family",
+        "phase",
+        "context",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-artifact/v1"
+        },
+        "family": {
+          "const": "handoff"
+        },
+        "phase": {
+          "const": "prospective"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "project_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "session": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "workers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "pane_id": {
+                    "type": "string",
+                    "pattern": "^%[0-9]+$"
+                  },
+                  "pane_started_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "mail_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "lane": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "bead": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "updated_at"
+                    ]
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+                      },
+                      "snapshot_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "revision",
+                      "snapshot_sha256"
+                    ]
+                  },
+                  "scope": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  },
+                  "swarm": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "round": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "source_manifest": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "kind": {
+                          "enum": [
+                            "file",
+                            "directory",
+                            "missing"
+                          ]
+                        },
+                        "mode": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 4095
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "sha256",
+                        "kind",
+                        "mode"
+                      ]
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "agent",
+                  "pane_id",
+                  "pane_started_at",
+                  "mail_name",
+                  "lane",
+                  "nonce",
+                  "bead",
+                  "source",
+                  "scope",
+                  "swarm",
+                  "round",
+                  "source_manifest"
+                ]
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "coordinator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "project_key",
+            "session",
+            "run_id",
+            "workers",
+            "coordinator"
+          ]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            },
+            "head": {
+              "type": "string",
+              "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+            },
+            "owned_paths": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "kind": {
+                    "enum": [
+                      "file",
+                      "directory",
+                      "missing"
+                    ]
+                  },
+                  "mode": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 4095
+                  }
+                },
+                "required": [
+                  "path",
+                  "sha256",
+                  "kind",
+                  "mode"
+                ]
+              },
+              "maxItems": 100,
+              "minItems": 1
+            },
+            "reported_checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "status": {
+                    "enum": [
+                      "reported_pass",
+                      "reported_fail",
+                      "unknown"
+                    ]
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512,
+                    "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                  }
+                },
+                "required": [
+                  "command",
+                  "status"
+                ]
+              },
+              "maxItems": 100,
+              "minItems": 0
+            },
+            "reported_reviews": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "verdict": {
+                    "enum": [
+                      "reported_pass",
+                      "reported_fail",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "reference",
+                  "verdict"
+                ]
+              },
+              "maxItems": 30,
+              "minItems": 0
+            },
+            "integration_target": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$"
+            },
+            "process_state": {
+              "enum": [
+                "unknown",
+                "reported_running",
+                "reported_stopped"
+              ]
+            },
+            "acceptance": {
+              "const": "unknown"
+            },
+            "execution_evidence": {
+              "const": "reported_only"
+            },
+            "source_capture": {
+              "const": "working_tree_snapshot"
+            },
+            "assignment_source": {
+              "enum": [
+                "unchanged",
+                "changed"
+              ]
+            }
+          },
+          "required": [
+            "base",
+            "head",
+            "owned_paths",
+            "reported_checks",
+            "reported_reviews",
+            "integration_target",
+            "process_state",
+            "acceptance",
+            "execution_evidence",
+            "source_capture",
+            "assignment_source"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "family",
+        "phase",
+        "context",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-artifact/v1"
+        },
+        "family": {
+          "const": "validate"
+        },
+        "phase": {
+          "const": "prospective"
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "project_key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "session": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            },
+            "workers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "agent": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "pane_id": {
+                    "type": "string",
+                    "pattern": "^%[0-9]+$"
+                  },
+                  "pane_started_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "mail_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "lane": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "nonce": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{32}$"
+                  },
+                  "bead": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "updated_at": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "updated_at"
+                    ]
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+                      },
+                      "snapshot_sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "revision",
+                      "snapshot_sha256"
+                    ]
+                  },
+                  "scope": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  },
+                  "swarm": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+                  },
+                  "round": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "source_manifest": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "kind": {
+                          "enum": [
+                            "file",
+                            "directory",
+                            "missing"
+                          ]
+                        },
+                        "mode": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0,
+                          "maximum": 4095
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "sha256",
+                        "kind",
+                        "mode"
+                      ]
+                    },
+                    "maxItems": 30,
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "agent",
+                  "pane_id",
+                  "pane_started_at",
+                  "mail_name",
+                  "lane",
+                  "nonce",
+                  "bead",
+                  "source",
+                  "scope",
+                  "swarm",
+                  "round",
+                  "source_manifest"
+                ]
+              },
+              "maxItems": 16,
+              "minItems": 1
+            },
+            "coordinator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+            }
+          },
+          "required": [
+            "project_key",
+            "session",
+            "run_id",
+            "workers",
+            "coordinator"
+          ]
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "proof": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "schema": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown",
+                    "not_checked"
+                  ]
+                },
+                "identity": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown",
+                    "not_checked"
+                  ]
+                },
+                "source": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown",
+                    "not_checked"
+                  ]
+                },
+                "dispatch": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "unknown",
+                    "not_checked"
+                  ]
+                }
+              },
+              "required": [
+                "schema",
+                "identity",
+                "source",
+                "dispatch"
+              ]
+            }
+          },
+          "required": [
+            "proof"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "family",
+        "phase",
+        "context",
+        "data"
+      ]
+    }
+  ],
+  "$defs": {
+    "token": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?![\\s\\S])"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)[^\\\\\u0000-\u001f]+(?![\\s\\S])"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    }
+  }
+}

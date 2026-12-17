@@ -1,0 +1,26 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+  shared_permissions: false
+  trust_policy: false
+providers:
+- claude
+- codex
+- agy
+- kimi
+- copilot
+- grok
+servers:
+  context7:
+    transport: http
+    url: http://127.0.0.1:8090/servers/context7/mcp
+  github:
+    transport: stdio
+    command: github-mcp-server
+    args:
+    - stdio
+policy:
+  include:
+  - context7
+  - github
+  preset: autonomous

@@ -1,0 +1,71 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+  shared_permissions: false
+  trust_policy: true
+providers:
+- claude
+- codex
+- agy
+- kimi
+- copilot
+- grok
+servers:
+  serena:
+    transport: http
+    url: http://127.0.0.1:9123/mcp
+    timeouts:
+      startup_timeout_sec: 60
+  ast-grep:
+    transport: stdio
+    command: ast-grep-mcp
+    args:
+    - --project-local
+    cwd: src
+  idea:
+    transport: sse
+    url: http://127.0.0.1:64342/sse
+    headers:
+      X-Client:
+        kind: env_ref
+        env_var: ARTAGON_CLIENT_ID
+  context7:
+    transport: http
+    url: http://127.0.0.1:8090/servers/context7/mcp
+    timeouts:
+      startup_timeout_ms: 90000
+      tool_timeout_ms: 45000
+  github:
+    transport: stdio
+    command: github-mcp-server
+    args:
+    - stdio
+    tool_filter:
+      enabled_tools:
+      - '*'
+policy:
+  include:
+  - serena
+  - ast-grep
+  - idea
+  - context7
+  - github
+  preset: developer
+  permissions:
+    servers:
+      serena:
+        mode: read-only
+        allow:
+        - find_symbol
+        ask:
+        - replace_symbol_body
+        deny:
+        - execute_shell_command
+      github:
+        mode: read-only
+        allow:
+        - delete_repository
+    providers:
+      codex:
+        servers:
+          github: ask

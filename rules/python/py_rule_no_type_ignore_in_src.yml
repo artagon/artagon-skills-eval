@@ -1,0 +1,12 @@
+id: py_rule_no_type_ignore_in_src
+language: Python
+severity: error
+message: "Do not use `# type: ignore` in `artagon_agent_gen` source modules."
+note: >-
+  Fix static typing errors structurally via `TypeIs` narrowing, protocols, or
+  explicit typed wrappers instead of silencing mypy/basedpyright with `# type: ignore`.
+files:
+  - packages/artagon-agent-gen/src/**/*.py
+rule:
+  kind: comment
+  regex: '(?i)#\s*type:\s*ignore\b'

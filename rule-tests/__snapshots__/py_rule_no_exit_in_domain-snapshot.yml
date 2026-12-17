@@ -1,0 +1,28 @@
+id: py_rule_no_exit_in_domain
+snapshots:
+  "from sys import exit\n":
+    labels:
+    - source: from sys import exit
+      style: primary
+      start: 0
+      end: 20
+    - source: sys
+      style: secondary
+      start: 5
+      end: 8
+    - source: exit
+      style: secondary
+      start: 16
+      end: 20
+  "import sys\nsys.exit(1)\n":
+    labels:
+    - source: sys.exit(1)
+      style: primary
+      start: 11
+      end: 22
+  "raise typer.Exit(code=2)\n":
+    labels:
+    - source: typer.Exit(code=2)
+      style: primary
+      start: 6
+      end: 24

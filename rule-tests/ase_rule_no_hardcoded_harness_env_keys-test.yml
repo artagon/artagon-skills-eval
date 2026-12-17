@@ -1,0 +1,18 @@
+id: ase_rule_no_hardcoded_harness_env_keys
+valid:
+  - |
+    env_var = profile.auth.api_key_env_var
+  - |
+    home_key = profile.paths.harness_home_env
+  - |
+    lang = env.get("LANG", "C.UTF-8")
+invalid:
+  - |
+    codex_home = env.get("CODEX_HOME")
+  - |
+    env["CLAUDE_CONFIG_DIR"] = str(cfg_dir)
+  - |
+    token = env.get("COPILOT_GITHUB_TOKEN")
+  - |
+    if env.get("KEYCHAIN_DISABLE") == "1":
+        skip_keyring()

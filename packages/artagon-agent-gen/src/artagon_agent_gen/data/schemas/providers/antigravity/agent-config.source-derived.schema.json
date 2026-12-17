@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity AgentConfig declarative shape",
+  "description": "Source-derived configuration inventory. Fields carrying Python callables/classes are represented permissively; export the exact Pydantic schema from the installed package.",
+  "x-schema-status": "source-derived-fallback",
+  "x-source": "agy.md §6.2",
+  "type": "object",
+  "properties": {
+    "system_instructions": {},
+    "capabilities": {
+      "$ref": "./capabilities-config.source-derived.schema.json"
+    },
+    "tools": {
+      "type": "array",
+      "items": {}
+    },
+    "policies": {
+      "type": "array",
+      "items": {}
+    },
+    "hooks": {
+      "type": "array",
+      "items": {}
+    },
+    "triggers": {
+      "type": "array",
+      "items": {}
+    },
+    "mcp_servers": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "./mcp-stdio-server.source-derived.schema.json"
+          },
+          {
+            "$ref": "./mcp-http-server.source-derived.schema.json"
+          }
+        ]
+      }
+    },
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conversation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "save_dir": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "app_data_dir": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "response_schema": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "skills_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subagents": {
+      "type": "array",
+      "items": {
+        "$ref": "./subagent-config.source-derived.schema.json"
+      }
+    }
+  },
+  "additionalProperties": true
+}

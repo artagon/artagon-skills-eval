@@ -1,0 +1,15 @@
+[launch]
+subagent_timeout = 120
+auto_subscribe = "collision,blocked,stopped"
+auto_trust_workspace = false
+notes = "Use HCOM for communication and event delivery. Assign explicit file ownership, use unique threads, wait on events instead of sleeps, and clean up disposable agents."
+
+[launch.codex]
+sandbox_mode = "workspace"
+
+[preferences]
+timeout = 1800
+auto_approve = true
+
+[terminal]
+title_mode = "combined"

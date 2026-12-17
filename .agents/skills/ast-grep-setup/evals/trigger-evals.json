@@ -1,0 +1,18 @@
+[
+  {"query": "install ast-grep with the Valhalla Java grammar", "should_trigger": true},
+  {"query": "which ast-grep is on my PATH and which version", "should_trigger": true},
+  {"query": "ast-grep cannot parse value record in Java", "should_trigger": true},
+  {"query": "sgconfig.yml is not picked up by ast-grep", "should_trigger": true},
+  {"query": "add the ast-grep MCP server to Claude Code", "should_trigger": true},
+  {"query": "run the ast-grep doctor", "should_trigger": true},
+  {"query": "I have two ast-grep formulas installed, which one wins?", "should_trigger": true},
+  {"query": "uvx is missing for the ast-grep MCP server", "should_trigger": true},
+  {"query": "find every eval inside a function with ast-grep", "should_trigger": false},
+  {"query": "outline the methods of this class", "should_trigger": false},
+  {"query": "write a rule test for our lint rule", "should_trigger": false},
+  {"query": "set up tgrep's index for this repo", "should_trigger": false},
+  {"query": "install ck and download its embedding model", "should_trigger": false},
+  {"query": "register the fff MCP server", "should_trigger": false},
+  {"query": "check that the NTM providers are installed", "should_trigger": false},
+  {"query": "rewrite every foo() to bar()", "should_trigger": false}
+]

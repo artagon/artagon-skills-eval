@@ -115,7 +115,40 @@ def test_no_viable_candidate_when_proposals_break_frontmatter(kit: SimpleNamespa
     assert result.ok.candidate_sha256 == NOTHING
     assert RUN / PATCH_FILENAME not in fs.files
     assert json.loads(fs.files[RUN / RECEIPT_FILENAME])["pareto"]["tier0_filtered"] is True
-    assert len(sub.requests) == 4  # rejected proposals cost no evaluation launches
+    assert len(sub.requests) == 4
+
+
+def test_surrogate_proposal_is_cleanly_rejected_without_raising(kit: SimpleNamespace) -> None:
+    surrogate_reply = "---\nname: sample-skill\ndescription: d\n---\nBody \ud800 text.\n"
+
+    def reply(prompt: str) -> str:
+        if "<train_feedback>" in prompt:
+            return kit.claude_stream(surrogate_reply)
+        return kit.smart_reply(prompt)
+
+    sub, fs = kit.ScriptedSubprocess(responder=reply), kit.seeded_fs()
+    result = _adapter(kit).run_optimization(kit.make_request(), kit.make_deps(sub, fs))
+    assert isinstance(result, Ok)
+    assert result.ok.promotion_status == "no_viable_candidate"
+    assert result.ok.candidate_patch_rel == NOTHING
+    assert json.loads(fs.files[RUN / RECEIPT_FILENAME])["pareto"]["tier0_filtered"] is True
+    assert len(sub.requests) == 4
+
+
+def test_malformed_tagged_yaml_proposal_is_cleanly_rejected(kit: SimpleNamespace) -> None:
+    malformed = '---\nname: sample-skill\ndescription: d\nbad: !!timestamp "nope"\n---\nBody.\n'
+
+    def reply(prompt: str) -> str:
+        if "<train_feedback>" in prompt:
+            return kit.claude_stream(malformed)
+        return kit.smart_reply(prompt)
+
+    sub, fs = kit.ScriptedSubprocess(responder=reply), kit.seeded_fs()
+    result = _adapter(kit).run_optimization(kit.make_request(), kit.make_deps(sub, fs))
+    assert isinstance(result, Ok)
+    assert result.ok.promotion_status == "no_viable_candidate"
+    assert json.loads(fs.files[RUN / RECEIPT_FILENAME])["pareto"]["tier0_filtered"] is True
+    assert len(sub.requests) == 4
 
 
 def test_metered_env_refused_before_any_launch(kit: SimpleNamespace) -> None:

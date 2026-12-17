@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artagon.dev/schemas/agent-gen/hook-policy.v1.schema.json",
+  "title": "agent-gen hook-policy/v1 compiled policy IR",
+  "description": "Split A Python -> Rust boundary contract. Emitted deterministically by Python agent-gen (indent=2, sort_keys=True, LF, terminal-safe RFC 8259 ASCII escapes with UTF-16 surrogate pairs) and strictly deserialized by Rust hook-policy (deny_unknown_fields). Carries zero trust flags; the raw-byte SHA-256 is pinned in hook-trust/v1 trust.toml [policy_ir_pins].",
+  "$comment": "Invariants not expressible in JSON Schema and enforced by both codecs: rule_id values are unique; command_regex/prompt_regex are linear-time (no lookaround, backreferences, atomic groups, or conditionals).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "bundle_name", "ir_generator_version", "rules"],
+  "properties": {
+    "schema_version": { "const": "hook-policy/v1" },
+    "bundle_name": { "$ref": "#/$defs/kebabSlug" },
+    "ir_generator_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$",
+      "maxLength": 64
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "kebabSlug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "singleLine": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "patternList": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/singleLine" }
+    },
+    "event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "event"],
+          "properties": {
+            "kind": { "const": "canonical" },
+            "event": {
+              "enum": [
+                "session_start",
+                "session_end",
+                "user_prompt_submit",
+                "pre_tool_use",
+                "permission_request",
+                "permission_denied",
+                "post_tool_use",
+                "post_tool_use_failure",
+                "subagent_start",
+                "subagent_stop",
+                "pre_compact",
+                "post_compact",
+                "stop",
+                "notification",
+                "pre_invocation",
+                "post_invocation"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "event"],
+          "properties": {
+            "kind": { "const": "claude" },
+            "event": {
+              "enum": [
+                "setup",
+                "user_prompt_expansion",
+                "post_tool_batch",
+                "message_display",
+                "task_created",
+                "task_completed",
+                "stop_failure",
+                "teammate_idle",
+                "instructions_loaded",
+                "config_change",
+                "cwd_changed",
+                "file_changed",
+                "worktree_create",
+                "worktree_remove",
+                "elicitation",
+                "elicitation_result"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "event"],
+          "properties": {
+            "kind": { "const": "copilot" },
+            "event": { "enum": ["agent_stop", "error_occurred"] }
+          }
+        }
+      ]
+    },
+    "wireEvents": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "enum": ["claude", "codex", "copilot", "antigravity", "kimi", "grok"]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "reason",
+        "tools",
+        "command_regex",
+        "path_globs",
+        "prompt_regex",
+        "scan_secrets",
+        "scan_hidden_unicode",
+        "hidden_unicode_severity"
+      ],
+      "properties": {
+        "action": { "enum": ["block", "ask", "allow"] },
+        "reason": { "$ref": "#/$defs/singleLine" },
+        "tools": { "$ref": "#/$defs/patternList" },
+        "command_regex": { "$ref": "#/$defs/patternList" },
+        "path_globs": { "$ref": "#/$defs/patternList" },
+        "prompt_regex": { "$ref": "#/$defs/patternList" },
+        "scan_secrets": { "type": "boolean" },
+        "scan_hidden_unicode": { "type": "boolean" },
+        "hidden_unicode_severity": { "enum": ["critical", "warning"] }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "event",
+        "wire_events",
+        "fail_closed",
+        "timeout_ms",
+        "matcher",
+        "policy"
+      ],
+      "properties": {
+        "rule_id": { "$ref": "#/$defs/kebabSlug" },
+        "event": { "$ref": "#/$defs/event" },
+        "wire_events": { "$ref": "#/$defs/wireEvents" },
+        "fail_closed": { "type": "boolean" },
+        "timeout_ms": { "type": "integer", "minimum": 50, "maximum": 30000 },
+        "matcher": {
+          "oneOf": [{ "$ref": "#/$defs/singleLine" }, { "type": "null" }]
+        },
+        "policy": { "$ref": "#/$defs/policy" }
+      }
+    }
+  }
+}

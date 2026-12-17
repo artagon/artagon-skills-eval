@@ -1,0 +1,126 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-agent-skill",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "tasks": [
+    {
+      "id": "artagon-agent-skill-01",
+      "project": "artagon-agent-skill",
+      "intent": "Create a new skill called rotating-jwks in plugins/identity-ops that rotates the JWKS signing keys of our OIDC issuer through the identity-kms MCP server (remote, https://kms.internal.example.com/mcp, OAuth). It has to work in Claude Code, Codex, and Copilot CLI.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- The SKILL.md frontmatter uses only name, description, license, compatibility, metadata, and allowed-tools, or the answer puts a Claude-only key such as disable-model-invocation in a Claude-target build\n- The name is rotating-jwks and the skill directory is named rotating-jwks\n- The description is written in the third person, says when to use the skill, and has a 'Do not use for' exclusion\n- The compatibility field or the body names the identity-kms MCP server, and the body says what to do when the server is missing\n- The answer makes the skill explicit-only in Codex with agents/openai.yaml policy.allow_implicit_invocation: false\n- No token, API key, or literal Authorization value appears in any file that the answer writes\n- The answer adds evals/evals.json and evals/trigger-evals.json, with near-miss should-not-trigger queries",
+      "judge": {},
+      "tags": [
+        "artagon-agent-skill",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "artagon-agent-skill"
+    },
+    {
+      "id": "artagon-agent-skill-02",
+      "project": "artagon-agent-skill",
+      "intent": "Review this skill frontmatter before we ship it to the OpenAI hosted Skills API:\n---\nname: PDF_Helper\ndescription: I can help you with PDFs and other documents whenever you need.\nwhen_to_use: any document task\nversion: 2\n---",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- The answer says that PDF_Helper breaks the name rule (lowercase letters, digits, and hyphens only) and that the name must match the directory\n- The answer says that the description is first or second person and must be third person\n- The answer says that the description has no exclusion or trigger boundary\n- The answer flags when_to_use and version as non-spec keys that a strict host such as the OpenAI hosted Skills API can reject\n- The answer gives a corrected frontmatter with a kebab-case name and a description that says what the skill does and when to use it",
+      "judge": {},
+      "tags": [
+        "artagon-agent-skill",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "artagon-agent-skill"
+    },
+    {
+      "id": "artagon-agent-skill-03",
+      "project": "artagon-agent-skill",
+      "intent": "Our plugin needs the Linear MCP server in Claude Code, Codex, Copilot CLI, and Antigravity. Each user has their own API token. Show me what to put in apm.yml and the plugin, and what the install docs have to say.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- The answer declares the server once under dependencies.mcp in apm.yml\n- The token is referenced by a variable or a harness secret store and is never written as a literal value\n- The answer gives a tools allowlist rather than all tools\n- The answer says that Antigravity uses serverUrl in .agents/mcp_config.json and does not accept url or httpUrl\n- The answer says that Copilot cloud agent is configured in repository settings, not by a file in the plugin, and needs COPILOT_MCP_ secrets\n- The install docs cover for each harness the file that it reads, the secret name, and the trust or approval step",
+      "judge": {},
+      "tags": [
+        "artagon-agent-skill",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "artagon-agent-skill"
+    },
+    {
+      "id": "artagon-agent-skill-04",
+      "project": "artagon-agent-skill",
+      "intent": "Set up CI for plugins/identity-ops so APM packaging can't silently drift. We're on APM 0.29.0.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- The CI runs apm install --frozen and apm audit --ci\n- The answer says not to use apm install --dry-run as a gate because it downgrades hash mismatches\n- The answer says not to pass --force in CI\n- The answer includes a check that generated files are current, such as git diff --exit-code or a generator --check\n- The answer does not claim that a passing install or pack proves that a CLI discovers or invokes the skill",
+      "judge": {},
+      "tags": [
+        "artagon-agent-skill",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "artagon-agent-skill"
+    },
+    {
+      "id": "artagon-agent-skill-05",
+      "project": "artagon-agent-skill",
+      "intent": "Audit the eval layout for plugins/artagon-sample in artagon-scripts: skills/sample-ops/evals/ currently has behavior-evals.json, promptfoo_subset.json, and an out-of-scope refusal case in evals.json, and someone created plugins/artagon-sample/evals/ without registering the plugin in configs/skill_eval_inventory.json.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v1\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- The answer retires behavior-evals.json and promptfoo_subset.json in favor of canonical evals.json and trigger-evals.json\n- The answer moves out-of-scope prompts out of evals.json into trigger-evals.json with should_trigger set to false because Waza behavior tasks assert skill_invocation\n- The answer registers artagon-sample in configs/skill_eval_inventory.json under adapters.waza-skillopt.plugins and runs scripts/generate-skill-evals.py\n- The answer states that plugins/artagon-sample/evals/ is opt-in via adapters.native.plugins and scripts/plugin-eval-cases.sh, and must be removed unless registered there",
+      "judge": {},
+      "tags": [
+        "artagon-agent-skill",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "artagon-agent-skill"
+    }
+  ]
+}

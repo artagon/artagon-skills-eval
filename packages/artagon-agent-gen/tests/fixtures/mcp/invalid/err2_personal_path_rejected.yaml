@@ -1,0 +1,7 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+servers:
+  personal-bin:
+    transport: stdio
+    command: /Users/alice/bin/mcp-server

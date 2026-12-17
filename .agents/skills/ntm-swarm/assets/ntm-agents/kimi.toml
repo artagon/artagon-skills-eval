@@ -1,0 +1,7 @@
+# Opt-in NTM agent registration. Kimi retains native manual approval behavior.
+# No model default, effort flag, permission bypass, or readiness claim.
+[agent]
+name = "kimi"
+alias = "km"
+description = "Kimi Code with native manual permissions; readiness unverified"
+command = "kimi{{if .Model}} --model {{shellQuote .Model}}{{end}}"

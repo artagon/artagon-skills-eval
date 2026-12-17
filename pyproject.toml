@@ -32,6 +32,7 @@ all-adapters = [
   "artagon-eval-skillspec>=0.2.0,<0.3",
   "artagon-eval-observability[phoenix,mlflow]>=0.2.0,<0.3",
 ]
+agent-gen = ["artagon-agent-gen>=2.2.0,<3"]
 
 [project.scripts]
 skill-eval = "artagon_eval_skills.cli.app:main"
@@ -42,21 +43,25 @@ harness-eval-nix-check = "artagon_eval_core.packaging.nix_check:main"
 
 [dependency-groups]
 dev = [
+  "artagon-agent-gen>=2.2.0,<3",
   "artagon-eval-dspy",
   "artagon-eval-evoskill",
   "artagon-eval-observability",
   "artagon-eval-skillopt",
   "artagon-eval-skillspec",
   "artagon-eval-waza",
+  "bandit>=1.8.0",
   "basedpyright>=1.39.0",
   "hatchling>=1.27.0",
   "hypothesis>=6.150.0",
   "import-linter>=2.17",
   "mypy>=1.20.0",
+  "packaging>=24.2",
   "pytest>=9.0.0",
   "pytest-cov>=6.0.0",
   "pytest-xdist>=3.6.0",
   "radon>=6.0.1",
+  "referencing>=0.36.0",
   "ruff>=0.15.0",
   "types-jsonschema>=4.23.0",
   "types-protobuf>=5.29.1",
@@ -73,6 +78,7 @@ only-include = ["src/artagon_skills_eval", "pyproject.toml", "README.md", "LICEN
 members = ["packages/*"]
 
 [tool.uv.sources]
+artagon-agent-gen = { workspace = true }
 artagon-eval-core = { workspace = true }
 artagon-eval-skills = { workspace = true }
 artagon-eval-waza = { workspace = true }
@@ -89,6 +95,7 @@ evoskill = { url = "https://github.com/sentient-agi/EvoSkill/archive/331ac10aac0
 [tool.pytest.ini_options]
 minversion = "8.3"
 testpaths = ["packages", "tests"]
+norecursedirs = ["fixtures", ".*", "build", "dist", "rust"]
 addopts = [
   "--import-mode=importlib",
   "-ra",
@@ -101,6 +108,7 @@ markers = [
   "slow: Long-running integration or Nix staging test",
   "hotpath: ADR-0012 -P -s -m zero-heavy-import shim contract test",
   "typing: Compile-time negative typing contract test",
+  "rust_e2e: Cross-language Python <-> Rust agent-gen-hooks end-to-end test",
 ]
 
 # ---------------------------------------------------------------------------
@@ -110,7 +118,11 @@ markers = [
 target-version = "py312"
 line-length = 100
 src = ["src", "packages/*/src", "packages/*/tests", "tests"]
-extend-exclude = [".agents", ".claude"]
+extend-exclude = [
+  ".agents",
+  ".claude",
+  "packages/artagon-agent-gen/tests/fixtures",
+]
 
 [tool.ruff.lint]
 select = [
@@ -136,11 +148,30 @@ ignore = ["E501"]
 "**/tests/**" = ["S101", "ARG", "T20", "TRY003", "S603"]
 "tests/**" = ["S101", "ARG", "T20", "TRY003", "S603"]
 "**/cli/**" = ["T20"]
+"packages/artagon-agent-gen/tests/**" = ["S101", "S105", "S108", "ARG", "T20", "TRY003", "S603"]
+"packages/artagon-agent-gen/src/**" = ["TRY003"]
+"packages/artagon-agent-gen/src/artagon_agent_gen/cli/app.py" = ["BLE001", "TRY003", "T20"]
+"packages/artagon-agent-gen/src/artagon_agent_gen/shell/git.py" = ["S603", "TRY003"]
+"packages/artagon-agent-gen/src/artagon_agent_gen/shell/hooks/_delegate.py" = ["S603", "S606", "TRY003"]
+"packages/artagon-agent-gen/src/artagon_agent_gen/shell/loaders/python_dsl.py" = ["S102", "TRY003"]
+"packages/artagon-agent-gen/scripts/agent-gen.py" = ["UP", "S603", "T20"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 8
 
 [tool.ruff.lint.isort]
+known-first-party = [
+  "artagon_skills_eval",
+  "artagon_eval_core",
+  "artagon_eval_skills",
+  "artagon_eval_waza",
+  "artagon_eval_dspy",
+  "artagon_eval_skillopt",
+  "artagon_eval_evoskill",
+  "artagon_eval_skillspec",
+  "artagon_eval_observability",
+  "artagon_agent_gen",
+]
 combine-as-imports = true
 
 # ---------------------------------------------------------------------------
@@ -150,6 +181,7 @@ combine-as-imports = true
 pythonVersion = "3.12"
 include = [
   "src",
+  "packages/artagon-agent-gen/src",
   "packages/artagon-eval-core/src",
   "packages/artagon-eval-skills/src",
   "packages/artagon-eval-waza/src",
@@ -158,6 +190,16 @@ include = [
   "packages/artagon-eval-evoskill/src",
   "packages/artagon-eval-skillspec/src",
   "packages/artagon-eval-observability/src",
+  "scripts/check_repo_rules.py",
+  "scripts/check_doc_links.py",
+  "scripts/check_ast_rules.py",
+  "scripts/check_diff.py",
+  "scripts/check_make_catalog.py",
+  "scripts/_check_release_workflow.py",
+  "scripts/check_release_versions.py",
+  "scripts/make_help.py",
+  "scripts/_cargo_deny_advisory.py",
+  "scripts/run_cargo_deny.py",
 ]
 stubPath = "typings"
 typeCheckingMode = "strict"
@@ -179,6 +221,7 @@ explicit_package_bases = true
 mypy_path = [
   "typings",
   "src",
+  "packages/artagon-agent-gen/src",
   "packages/artagon-eval-core/src",
   "packages/artagon-eval-skills/src",
   "packages/artagon-eval-waza/src",
@@ -190,6 +233,7 @@ mypy_path = [
 ]
 files = [
   "src",
+  "packages/artagon-agent-gen/src",
   "packages/artagon-eval-core/src",
   "packages/artagon-eval-skills/src",
   "packages/artagon-eval-waza/src",
@@ -198,6 +242,16 @@ files = [
   "packages/artagon-eval-evoskill/src",
   "packages/artagon-eval-skillspec/src",
   "packages/artagon-eval-observability/src",
+  "scripts/check_repo_rules.py",
+  "scripts/check_doc_links.py",
+  "scripts/check_ast_rules.py",
+  "scripts/check_diff.py",
+  "scripts/check_make_catalog.py",
+  "scripts/_check_release_workflow.py",
+  "scripts/check_release_versions.py",
+  "scripts/make_help.py",
+  "scripts/_cargo_deny_advisory.py",
+  "scripts/run_cargo_deny.py",
 ]
 enable_error_code = [
   "ignore-without-code",
@@ -212,7 +266,12 @@ init_typed = true
 warn_required_dynamic_aliases = true
 
 [[tool.mypy.overrides]]
-module = ["artagon_eval_core.domain.*"]
+module = [
+  "artagon_eval_core.domain.*",
+  "artagon_agent_gen.domain.*",
+  "artagon_agent_gen.shims.*",
+  "artagon_agent_gen.ports.*",
+]
 disallow_any_explicit = true
 
 [[tool.mypy.overrides]]
@@ -225,11 +284,12 @@ module = [
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------------------
-# Import Linter (6 Mechanical Architecture Boundary Contracts)
+# Import Linter (13 Mechanical Architecture Boundary Contracts)
 # ---------------------------------------------------------------------------
 [tool.importlinter]
 include_external_packages = true
 root_packages = [
+  "artagon_agent_gen",
   "artagon_eval_core",
   "artagon_eval_skills",
   "artagon_eval_waza",
@@ -330,6 +390,121 @@ source_modules = [
 ]
 forbidden_modules = ["skills_ref"]
 ignore_imports = ["artagon_eval_skills.spec_adapter -> skills_ref"]
+
+[[tool.importlinter.contracts]]
+name = "FCIS layers inside artagon_agent_gen"
+type = "layers"
+layers = [
+  "artagon_agent_gen.cli",
+  "artagon_agent_gen.shell",
+  "artagon_agent_gen.ports",
+  "artagon_agent_gen.domain",
+  "artagon_agent_gen.shims",
+]
+
+[[tool.importlinter.contracts]]
+name = "artagon_agent_gen domain forbids I/O, CLI, template, network, and wire parsers"
+type = "forbidden"
+source_modules = ["artagon_agent_gen.domain"]
+forbidden_modules = [
+  "typer",
+  "rich",
+  "click",
+  "jinja2",
+  "yaml",
+  "tomlkit",
+  "structlog",
+  "subprocess",
+  "urllib",
+  "http",
+  "socket",
+  "httpx",
+  "fcntl",
+]
+ignore_imports = [
+  "artagon_agent_gen.shims.paths -> urllib",
+]
+
+[[tool.importlinter.contracts]]
+name = "artagon_agent_gen ports forbid shell adapters and CLI/wire frameworks"
+type = "forbidden"
+source_modules = ["artagon_agent_gen.ports"]
+forbidden_modules = [
+  "artagon_agent_gen.shell",
+  "artagon_agent_gen.cli",
+  "typer",
+  "rich",
+  "jinja2",
+  "yaml",
+  "tomlkit",
+]
+
+[[tool.importlinter.contracts]]
+name = "artagon_agent_gen shims forbid third-party packages and OS/network I/O"
+type = "forbidden"
+source_modules = ["artagon_agent_gen.shims"]
+forbidden_modules = [
+  "pydantic",
+  "rpds",
+  "typer",
+  "rich",
+  "jinja2",
+  "yaml",
+  "tomlkit",
+  "structlog",
+  "subprocess",
+  "http",
+  "socket",
+  "httpx",
+  "fcntl",
+]
+
+[[tool.importlinter.contracts]]
+name = "artagon_agent_gen CLI root app defers heavy dependencies for cold-start"
+type = "forbidden"
+source_modules = ["artagon_agent_gen.cli.app"]
+forbidden_modules = [
+  "pydantic",
+  "rpds",
+  "jinja2",
+  "yaml",
+  "tomlkit",
+  "structlog",
+  "expression",
+  "jsonschema",
+  "referencing",
+  "markdown_it",
+]
+
+[[tool.importlinter.contracts]]
+name = "artagon_agent_gen never imports artagon_eval sibling packages"
+type = "forbidden"
+source_modules = ["artagon_agent_gen"]
+forbidden_modules = [
+  "artagon_eval_core",
+  "artagon_eval_skills",
+  "artagon_eval_waza",
+  "artagon_eval_dspy",
+  "artagon_eval_skillopt",
+  "artagon_eval_evoskill",
+  "artagon_eval_skillspec",
+  "artagon_eval_observability",
+]
+
+[[tool.importlinter.contracts]]
+name = "artagon_eval packages never import artagon_agent_gen"
+type = "forbidden"
+source_modules = [
+  "artagon_eval_core",
+  "artagon_eval_skills",
+  "artagon_eval_waza",
+  "artagon_eval_dspy",
+  "artagon_eval_skillopt",
+  "artagon_eval_evoskill",
+  "artagon_eval_skillspec",
+  "artagon_eval_observability",
+]
+forbidden_modules = ["artagon_agent_gen"]
 
 # ---------------------------------------------------------------------------
 # Coverage

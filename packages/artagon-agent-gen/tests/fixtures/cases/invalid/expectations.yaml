@@ -1,0 +1,78 @@
+schema_version: agent-gen/v2
+cases:
+  - file: err2_readonly_mutating_cap.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_readonly_no_shell_exec.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_claude_plugin_forbids_permission_mode.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_copilot_deprecated_infer.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_copilot_model_list_rejected.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_codex_sidecar_command_rejected.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_codex_mcp_both_cmd_and_url.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_cao_literal_secret_header.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_ntm_transport_token_in_body.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_undeclared_jinja_var.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: template_render_error
+    error_substring: undeclared variable
+  - file: err2_readonly_agy_eager.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err2_readonly_noshell_agy_auto.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification
+  - file: err3_strict_projection_agy_tools.yaml
+    command: validate
+    extra_args: [--strict-projections]
+    expected_exit_code: 3
+    expected_reason_code: policy_violation
+    error_substring: strict_projections
+  - file: err3_copilot_body_exceeds_cap.yaml
+    command: validate
+    expected_exit_code: 3
+    expected_reason_code: policy_violation
+    error_substring: maximum character limit
+  - file: err3_ntm_part_exceeds_max_bytes.yaml
+    command: validate
+    expected_exit_code: 2
+    expected_reason_code: validation_failed
+    error_substring: Invalid v2 agent bundle specification

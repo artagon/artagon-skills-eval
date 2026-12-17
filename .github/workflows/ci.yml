@@ -74,7 +74,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          radon_out="$(uv run --frozen radon cc -n C src packages/*/src)"
+          radon_out="$(uv run --frozen radon cc -n C src packages/*/src scripts/check_*.py scripts/make_help.py scripts/run_cargo_deny.py)"
           if [[ -n "$radon_out" ]]; then
             printf 'Functions exceeding CC <= 10 (grade C or worse):\n%s\n' "$radon_out" >&2
             exit 1
@@ -84,21 +84,15 @@ jobs:
         shell: bash
         run: uv run --frozen lint-imports
 
-      - name: Source file length gate (300 lines)
+      - name: Native rules, policy inventories, and 300-line source gate
+        shell: bash
         run: |
-          uv run --frozen python - <<'PY'
-          from pathlib import Path
-
-          sources = sorted([*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")])
-          if not sources:
-              raise SystemExit("No package source files found")
-          lengths = [(path, len(path.read_text(encoding="utf-8").splitlines())) for path in sources]
-          oversized = [(path, lines) for path, lines in lengths if lines > 300]
-          for path, lines in oversized:
-              print(f"{path}: {lines} lines (limit 300)")
-          if oversized:
-              raise SystemExit(1)
-          PY
+          set -euo pipefail
+          uv run --frozen python scripts/check_repo_rules.py --check loc
+          uv run --frozen python scripts/check_doc_links.py
+          uv run --frozen python scripts/check_ast_rules.py
+          uv run --frozen python scripts/check_make_catalog.py
+          uv run --frozen agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine
 
       - name: Hypothesis property-based test suite (ci profile, zero skips)
         shell: bash
@@ -113,7 +107,17 @@ jobs:
         shell: bash
         env:
           HYPOTHESIS_PROFILE: "ci"
-        run: uv run --frozen pytest --cov --fail-on-skip -q
+        run: uv run --frozen pytest -m "not typing and not rust_e2e" --cov --fail-on-skip -q
+
+      - name: Static security scan (Bandit on artagon-agent-gen)
+        if: matrix.python == '3.12'
+        shell: bash
+        run: uv run --frozen bandit -r packages/artagon-agent-gen/src -ll -q
+
+      - name: Negative typing contract tests (zero skips)
+        if: matrix.python == '3.12'
+        shell: bash
+        run: uv run --frozen pytest -m typing --fail-on-skip -q
 
       - name: Verify launchers on Python 3.9
         if: matrix.python == '3.12'
@@ -126,12 +130,19 @@ jobs:
           import ast
           from pathlib import Path
 
-          for name in ("harness-eval", "harness-eval-nix-check"):
-              path = Path("scripts") / (name + ".py")
-              ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+          for rel in (
+              "scripts/harness-eval.py",
+              "scripts/harness-eval-nix-check.py",
+              "scripts/agent-gen.py",
+              "packages/artagon-agent-gen/scripts/agent-gen.py",
+          ):
+              path = Path(rel)
+              ast.parse(path.read_text(encoding="utf-8"), filename=rel)
           PY
           "$PYTHON39" scripts/harness-eval.py version
           "$PYTHON39" scripts/harness-eval-nix-check.py --offline
+          "$PYTHON39" scripts/agent-gen.py --version
+          "$PYTHON39" packages/artagon-agent-gen/scripts/agent-gen.py --version
 
       - name: Nix locked-versions receipt check
         shell: bash
@@ -143,6 +154,7 @@ jobs:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/core-only
         run: |
           uv sync --frozen --group dev \
+            --no-install-package artagon-agent-gen \
             --no-install-package artagon-eval-waza \
             --no-install-package artagon-eval-skillspec \
             --no-install-package artagon-eval-dspy \
@@ -155,7 +167,7 @@ jobs:
           test "$status" -eq 69
           jq -e '.ok == false and .exit_code == 69 and .reason_code == "optional_dependency_missing"' \
             "$RUNNER_TEMP/skillopt-status.json"
-          uv run --frozen --no-sync pytest tests/conftest.py \
+          uv run --frozen --no-sync pytest \
             packages/artagon-eval-core/tests packages/artagon-eval-skills/tests \
             tests/packaging/test_license_guard.py --fail-on-skip -q
 
@@ -218,9 +230,9 @@ jobs:
           ADAPTER_PACKAGE: ${{ matrix.package }}
         shell: bash
         run: |
-          # The locked dev group supplies test tools and all six adapter roots.
-          # Exclude the other five roots while retaining the selected extra.
-          excluded=()
+          # The locked dev group supplies test tools, agent-gen, and all six adapter roots.
+          # Exclude agent-gen and the other five adapter roots while retaining the selected extra.
+          excluded=(--no-install-package artagon-agent-gen)
           if [[ "$ADAPTER_EXTRA" != "all-adapters" ]]; then
             for adapter in waza skillspec dspy skillopt evoskill observability; do
               if [[ "$adapter" != "$ADAPTER_PACKAGE" ]]; then
@@ -267,7 +279,7 @@ jobs:
             uv run --frozen --no-sync lint-imports
           # Each leg targets packages/artagon-eval-<package>/tests. Phoenix
           # and MLflow test the same observability package in separate installs.
-          uv run --frozen --no-sync pytest tests/conftest.py \
+          uv run --frozen --no-sync pytest \
             "packages/artagon-eval-$ADAPTER_PACKAGE/tests" \
             tests/packaging/test_license_guard.py --fail-on-skip -q
           if [[ "$ADAPTER_EXTRA" == "skillopt" || "$ADAPTER_EXTRA" == "all-adapters" ]]; then
@@ -350,8 +362,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          openspec --version
-          openspec validate --all --strict
+          python3 -c 'import json, pathlib, subprocess, sys
+          pinned = json.loads(pathlib.Path(".github/ci/openspec/package.json").read_text(encoding="utf-8"))["dependencies"]["@fission-ai/openspec"]
+          actual = subprocess.check_output(["openspec", "--version"], text=True).strip()
+          if actual != pinned:
+              sys.exit(f"FAIL openspec: {actual!r} != pinned {pinned!r}")
+          proc = subprocess.run(["openspec", "validate", "--all", "--strict", "--json"], text=True, capture_output=True, check=False)
+          payload = json.loads(proc.stdout) if proc.stdout.strip() else {}
+          bad = [
+              str(it.get("id")) + ": " + str(iss.get("level")) + " " + str(iss.get("message"))
+              for it in payload.get("items", [])
+              for iss in it.get("issues", [])
+              if iss.get("level") in {"ERROR", "WARNING"} or "Archive would refuse" in str(iss.get("message", ""))
+          ]
+          totals = payload.get("summary", {}).get("totals", {})
+          if proc.returncode != 0 or totals.get("failed", 1) != 0 or bad:
+              sys.exit("FAIL openspec: " + ("; ".join(bad) or proc.stderr.strip() or proc.stdout.strip()))
+          print("OK openspec:", actual, totals)
+          '
 
   plugin-and-apm:
     name: Standalone plugin and APM parity
@@ -431,14 +459,311 @@ jobs:
               assert not legacy.search(path.read_bytes()), f"Legacy reference: {path}"
           PY
 
-  nix-offline:
-    name: Build the Nix offline check and SkillOpt output
+  agent-gen-only:
+    name: agent-gen standalone & pure branch coverage (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - name: Harden Runner (egress audit)
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.7"
+          require-checksums: true
+          enable-cache: true
+      - name: Export hashed requirements, verify isolated closure, sdist, branch coverage, and co-install
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv sync --frozen --group dev
+          uv export --frozen --no-dev --package artagon-agent-gen --no-emit-workspace \
+            --format requirements.txt --output-file "$RUNNER_TEMP/agent-gen-reqs.txt"
+          uv build --package artagon-agent-gen --out-dir "$RUNNER_TEMP/ag-dist"
+          uv venv --python "${UV_PYTHON}" "$RUNNER_TEMP/ag-isolated"
+          uv pip install --python "$RUNNER_TEMP/ag-isolated/bin/python" --no-deps \
+            "$RUNNER_TEMP"/ag-dist/artagon_agent_gen-*.whl
+          uv pip install --python "$RUNNER_TEMP/ag-isolated/bin/python" --no-deps \
+            --require-hashes -r "$RUNNER_TEMP/agent-gen-reqs.txt"
+          "$RUNNER_TEMP/ag-isolated/bin/python" - <<'PY'
+          import importlib.metadata as meta, importlib.util
+          assert importlib.util.find_spec("artagon_eval_core") is None
+          dist = meta.distribution("artagon-agent-gen")
+          assert dist.read_text("direct_url.json") is None or '"editable": true' not in (dist.read_text("direct_url.json") or "")
+          PY
+          # Pre-co-install installed-closure license guard
+          uv pip install --python "$RUNNER_TEMP/ag-isolated/bin/python" pytest packaging hypothesis
+          "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest tests/packaging/test_license_guard.py --fail-on-skip -q
+          # Extracted sdist verification outside checkout (exact 28 SPDX nodes + deliberate-skip proof)
+          sdist_dir="$(mktemp -d "$RUNNER_TEMP/ag-sdist.XXXXXX")"
+          tar -xzf "$RUNNER_TEMP"/ag-dist/artagon_agent_gen-*.tar.gz -C "$sdist_dir"
+          pkg_dir="$(find "$sdist_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          (
+            cd "$pkg_dir"
+            "$RUNNER_TEMP/ag-isolated/bin/python" -I scripts/agent-gen.py --version
+            "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest --import-mode=importlib \
+              -p tests._support.standalone_pytest_plugin \
+              -m "not typing and not rust_e2e" --fail-on-skip \
+              --junitxml="$RUNNER_TEMP/sdist-junit.xml" -v tests
+            "$RUNNER_TEMP/ag-isolated/bin/python" - "$RUNNER_TEMP/sdist-junit.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root = ET.parse(sys.argv[1]).getroot()
+          passed = {
+              tc.attrib["name"]
+              for tc in root.iter("testcase")
+              if tc.attrib.get("classname", "").endswith("test_spdx_license_policy")
+              and list(tc) == []
+          }
+          expected = {
+              "test_spdx_boolean_evaluator_precedence_and_denylist[simple-mit]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[permissive-or]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[permissive-and]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[dual-or-with-mit]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[nested-and-or-admitted]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[nested-or-and-copyleft]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[nested-and-copyleft-or]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[gpl-3]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[agpl-3]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[lgpl-3]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[mpl-2-denied-in-strict-set]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[sspl]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[with-exception-default-denied]",
+              "test_spdx_boolean_evaluator_precedence_and_denylist[licenseref-denied]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[gpl-expr]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[agpl-expr]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[elv2-invalid-spdx]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unknown-spdx-id]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[malformed-dollar]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[missing-all-metadata]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unknown-legacy-no-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[multiline-prose-no-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[legacy-mit-masked-gpl-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[mixed-mit-and-agpl-classifiers]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[unmapped-epl-classifier]",
+              "test_resolve_distribution_license_fails_closed_on_disallowed_or_unknown[mpl-2-rejected-under-strict-allowlist]",
+              "test_resolve_distribution_license_accepts_step1_step2_and_step3_permissive",
+              "test_core_dev_manual_overrides_are_forbidden",
+          }
+          missing = sorted(expected - passed)
+          if missing:
+              raise SystemExit(f"Missing/failed expected SPDX policy nodes: {missing}")
+          if len(passed) != len(expected):
+              raise SystemExit(f"Unexpected SPDX node count: {len(passed)} != {len(expected)}")
+          PY
+            # D2-02: Real extracted-sdist pass + deliberate-skip probes with production flags.
+            probe_dir="$(mktemp -d "$RUNNER_TEMP/sdist-skip-probe.XXXXXX")"
+            mkdir -p tests/_skip_probe_tmp
+            cat >tests/_skip_probe_tmp/test_skip_probe.py <<'PY'
+          import pytest
+
+          def test_probe_pass() -> None:
+              if 1 + 1 != 2:
+                  raise RuntimeError("unreachable")
+
+          @pytest.mark.skip(reason="deliberate extracted-sdist fail-on-skip probe")
+          def test_probe_skip() -> None:
+              pass
+          PY
+            "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest --import-mode=importlib \
+              -p tests._support.standalone_pytest_plugin --fail-on-skip \
+              --junitxml="$probe_dir/pass.xml" tests/_skip_probe_tmp/test_skip_probe.py -k test_probe_pass
+            set +e
+            "$RUNNER_TEMP/ag-isolated/bin/python" -m pytest --import-mode=importlib \
+              -p tests._support.standalone_pytest_plugin --fail-on-skip \
+              --junitxml="$probe_dir/skip.xml" tests/_skip_probe_tmp/test_skip_probe.py -k test_probe_skip
+            skip_rc=$?
+            set -e
+            rm -rf tests/_skip_probe_tmp
+            "$RUNNER_TEMP/ag-isolated/bin/python" - "$probe_dir/pass.xml" "$probe_dir/skip.xml" "$skip_rc" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          pass_root = ET.parse(sys.argv[1]).getroot()
+          pass_nodes = [tc for tc in pass_root.iter("testcase") if tc.attrib.get("name") == "test_probe_pass" and list(tc) == []]
+          if len(pass_nodes) != 1:
+              raise SystemExit(f"Expected 1 passing probe node, found {len(pass_nodes)}")
+          if int(sys.argv[3]) != 1:
+              raise SystemExit(f"Deliberate skip probe must exit 1 under --fail-on-skip, got {sys.argv[3]}")
+          skip_root = ET.parse(sys.argv[2]).getroot()
+          skip_nodes = [tc for tc in skip_root.iter("testcase") if tc.attrib.get("name") == "test_probe_skip" and tc.find("skipped") is not None]
+          if len(skip_nodes) != 1:
+              raise SystemExit(f"Expected 1 skipped probe node in skip.xml, found {len(skip_nodes)}")
+          PY
+          )
+          # Pure >= 85% branch coverage on fresh JSON report (explicitly package-scoped)
+          cov_json="$RUNNER_TEMP/agent-gen-cov.json"
+          uv run --frozen pytest packages/artagon-agent-gen/tests \
+            -m "not typing and not rust_e2e" \
+            --cov=artagon_agent_gen --cov-branch --cov-fail-under=0 \
+            --cov-report="json:${cov_json}" --fail-on-skip -q
+          uv run --frozen python scripts/check_branch_coverage.py \
+            --coverage-json "$cov_json" \
+            --path-prefix packages/artagon-agent-gen/src/ \
+            --min-branch-pct 85 --max-age-seconds 600
+          # Co-install alongside eval core and clean uninstall
+          uv build --package artagon-eval-core --wheel --out-dir "$RUNNER_TEMP/eval-dist"
+          uv pip install --python "$RUNNER_TEMP/ag-isolated/bin/python" --no-deps \
+            "$RUNNER_TEMP"/eval-dist/artagon_eval_core-*.whl
+          uv pip uninstall --python "$RUNNER_TEMP/ag-isolated/bin/python" artagon-agent-gen
+          "$RUNNER_TEMP/ag-isolated/bin/python" -c 'import importlib.util; assert importlib.util.find_spec("artagon_agent_gen") is None'
+
+  agent-gen-darwin-fs:
+    name: agent-gen Darwin APFS & confinement (macOS)
+    runs-on: macos-15
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.7"
+          require-checksums: true
+          enable-cache: true
+      - name: Run Darwin confinement, locking, walk, and security tests
+        shell: bash
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: |
+          set -euo pipefail
+          uv sync --frozen --group dev
+          uv run --frozen pytest \
+            packages/artagon-agent-gen/tests/test_fs_confinement.py \
+            packages/artagon-agent-gen/tests/test_wp6_fs_locks.py \
+            packages/artagon-agent-gen/tests/test_wp8_fs_walk.py \
+            packages/artagon-agent-gen/tests/test_monorepo_security_hardenings.py \
+            --fail-on-skip -q
+
+  agent-gen-hooks-rs:
+    name: Rust hook runtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
       - name: Harden Runner (egress audit)
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.7"
+          require-checksums: true
+          enable-cache: true
+      - name: Set up Rust MSRV 1.89.0, stable, and pinned cargo-deny 0.19.6
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.89.0 --profile minimal
+          rustup component add rustfmt clippy
+          cargo install --locked cargo-deny@0.19.6
+      - name: MSRV 1.89.0 check and workspace tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.89.0 check --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked
+          cargo +1.89.0 test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --locked
+      - name: Stable fmt, clippy, online 4-graph cargo-deny, feature tests, release build, and prebuilt E2E
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv sync --frozen --group dev
+          cargo fmt --all --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --check
+          cargo clippy --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings
+          uv run --frozen python scripts/run_cargo_deny.py \
+            --manifest rust/agent-gen-hooks-rs/Cargo.toml \
+            --policy rust/agent-gen-hooks-rs/deny.toml \
+            --mode online
+          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --locked
+          https_log="$(mktemp "$RUNNER_TEMP/rust-https.XXXXXX")"
+          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-ipc --features client-http --test https | tee "$https_log"
+          uv run --frozen python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test client_https_pins_ca_and_ignores_proxy_and_redirect ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$https_log"
+          otlp_log="$(mktemp "$RUNNER_TEMP/rust-otlp.XXXXXX")"
+          cargo test --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --locked -p hook-server --features otlp --test transports | tee "$otlp_log"
+          uv run --frozen python -c 'import pathlib, sys; lines = {l.strip() for l in pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").splitlines()}; exp = "test otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers ... ok"; sys.exit(0 if exp in lines else f"MISSING EXACT PASS RECEIPT: {exp}")' "$otlp_log"
+          cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace
+          AGENT_GEN_HOOKS_NO_BUILD=1 uv run --frozen pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q
+      - name: Linux positive 0777 symlink-in-protected-dir probe (SOL-9)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv run --frozen python - <<'PY'
+          import os, stat, tempfile
+          from pathlib import Path
+          from artagon_agent_gen.shell.hooks._binary_trust import validate_trusted_binary
+          with tempfile.TemporaryDirectory(prefix="sol9-") as td:
+              root = Path(td)
+              os.chmod(root, 0o700)
+              real_bin = root / "agent-gen-hooks"
+              real_bin.write_bytes(b"#!/bin/sh\nexit 0\n")
+              os.chmod(real_bin, 0o755)
+              link = root / "agent-gen-hooks-link"
+              link.symlink_to(real_bin)
+              assert stat.S_IMODE(os.lstat(link).st_mode) == 0o777
+              resolved = validate_trusted_binary(link)
+              assert resolved == real_bin.resolve()
+          PY
+
+  nix-offline:
+    name: Nix offline check & polyglot outputs (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            system: x86_64-linux
+          - os: macos-15
+            system: aarch64-darwin
+    steps:
+      - name: Harden Runner (egress audit)
+        if: runner.os == 'Linux'
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
         with:
           egress-policy: audit
@@ -454,14 +779,24 @@ jobs:
         with:
           determinate: false
           diagnostic-endpoint: ""
+          extra-conf: |
+            sandbox = true
+            sandbox-fallback = false
 
-      - name: Parse flake.nix, check metadata, and build Nix outputs
+      - name: Verify strict Nix sandboxing, parse flake.nix, and build Nix outputs
         shell: bash
         run: |
           set -euo pipefail
+          sandbox_val="$(nix config show sandbox | tr -d '[:space:]')"
+          fallback_val="$(nix config show sandbox-fallback | tr -d '[:space:]')"
+          echo "nix sandbox=${sandbox_val} sandbox-fallback=${fallback_val} system=${{ matrix.system }}"
+          test "${sandbox_val}" = "true"
+          test "${fallback_val}" = "false"
           nix-instantiate --parse flake.nix >/dev/null
           nix flake metadata --no-write-lock-file --no-update-lock-file
-          nix build .#checks.x86_64-linux.offline --no-link --no-write-lock-file
-          nix build .#packages.x86_64-linux.default --no-link --no-write-lock-file
-          nix build .#packages.x86_64-linux.skillopt --no-link --no-write-lock-file
-          nix build .#packages.x86_64-linux.skillopt-runner --no-link --no-write-lock-file
+          nix build ".#checks.${{ matrix.system }}.offline" --no-link --no-write-lock-file
+          nix build ".#packages.${{ matrix.system }}.default" --no-link --no-write-lock-file
+          nix build ".#packages.${{ matrix.system }}.skillopt" --no-link --no-write-lock-file
+          nix build ".#packages.${{ matrix.system }}.skillopt-runner" --no-link --no-write-lock-file
+          nix build ".#packages.${{ matrix.system }}.agent-gen" --no-link --no-write-lock-file
+          nix build ".#packages.${{ matrix.system }}.agent-gen-hooks" --no-link --no-write-lock-file

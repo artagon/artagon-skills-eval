@@ -32,7 +32,7 @@ repos:
       - id: radon-complexity
         name: radon cc -n C
         entry: >-
-          bash -c 'radon_output="$(uv run --frozen radon cc -n C src packages/*/src)" || exit "$?";
+          bash -c 'radon_output="$(uv run --frozen radon cc -n C src packages/*/src scripts/check_*.py scripts/make_help.py)" || exit "$?";
           if [[ -n "$radon_output" ]]; then printf "%s\n" "$radon_output" >&2; exit 1; fi'
         language: system
         types: [python]
@@ -40,14 +40,21 @@ repos:
 
       - id: source-300-loc
         name: Source files at most 300 lines
-        entry: >-
-          uv run --frozen python -c 'from pathlib import Path;
-          files=[*Path("src").rglob("*.py"), *Path("packages").glob("*/src/**/*.py")];
-          bad=[(p,len(p.read_text(encoding="utf-8").splitlines())) for p in files if len(p.read_text(encoding="utf-8").splitlines())>300];
-          [print(f"{p}: {n} lines (limit 300)") for p,n in bad];
-          raise SystemExit(bool(bad))'
+        entry: uv run --frozen python scripts/check_repo_rules.py --check loc
         language: system
         types: [python]
+        pass_filenames: false
+
+      - id: agent-rules-check
+        name: Native agent rules, links, and policy inventory
+        entry: >-
+          bash -c 'set -euo pipefail;
+          uv run --frozen python scripts/check_doc_links.py;
+          uv run --frozen python scripts/check_ast_rules.py;
+          uv run --frozen python scripts/check_make_catalog.py;
+          uv run --frozen agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine'
+        language: system
+        always_run: true
         pass_filenames: false
 
       - id: import-linter
@@ -61,14 +68,14 @@ repos:
         name: ast-grep rule tests
         entry: ast-grep test --config sgconfig.yml
         language: system
-        files: ^(sgconfig\.yml|rules/|rule-tests/)
+        always_run: true
         pass_filenames: false
 
       - id: ast-grep-scan
         name: ast-grep structural scan
         entry: ast-grep scan --config sgconfig.yml
         language: system
-        types: [python]
+        always_run: true
         pass_filenames: false
 
       - id: skill-lint
@@ -96,5 +103,33 @@ repos:
         name: Check Nix packaging offline
         entry: uv run --frozen harness-eval-nix-check --offline
         language: system
-        files: ^(flake\.nix|flake\.lock|nix/|pyproject\.toml|packages/[^/]+/pyproject\.toml|uv\.lock)
+        files: ^(flake\.nix|flake\.lock|nix/|pyproject\.toml|packages/[^/]+/pyproject\.toml|uv\.lock|rust/agent-gen-hooks-rs/)
+        pass_filenames: false
+
+      - id: bandit-agent-gen
+        name: Bandit static security scan (artagon-agent-gen)
+        entry: uv run --frozen bandit -r packages/artagon-agent-gen/src -ll -q
+        language: system
+        files: ^packages/artagon-agent-gen/src/
+        pass_filenames: false
+
+      - id: rust-fmt
+        name: cargo fmt --all --check (agent-gen-hooks-rs)
+        entry: cargo fmt --all --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --check
+        language: system
+        files: ^rust/agent-gen-hooks-rs/
+        pass_filenames: false
+
+      - id: rust-clippy
+        name: cargo clippy -D warnings (agent-gen-hooks-rs)
+        entry: cargo clippy --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        language: system
+        files: ^rust/agent-gen-hooks-rs/
+        pass_filenames: false
+
+      - id: rust-cargo-deny
+        name: cargo-deny offline 4-graph audit (agent-gen-hooks-rs)
+        entry: uv run --frozen python scripts/run_cargo_deny.py --manifest rust/agent-gen-hooks-rs/Cargo.toml --policy rust/agent-gen-hooks-rs/deny.toml --mode offline
+        language: system
+        files: ^rust/agent-gen-hooks-rs/
         pass_filenames: false

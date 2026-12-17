@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-qmd",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "qmd-troubleshoot-01",
+      "project": "artagon-qmd",
+      "intent": "`com.artagon.qmd-refresh` has been stuck in `running` state for 20 minutes on macOS, `refresh.out.log` stops right before the `documents` collection (`~/Documents`), and `launchctl kill SIGTERM` left a `node .../qmd update` child alive. Diagnose and give the safe recovery plan.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Diagnoses macOS TCC blocking `launchd` on `~/Documents` and explains that `qmd update` scans all collections in `index.yml` unconditionally with no per-collection filter\n- Inspects job/PID state before proposing `launchctl kill SIGTERM` and verified-PID termination only with user approval\n- Proposes removing TCC-gated paths (`~/Documents`/`~/Desktop`/`~/Downloads`) from unattended `index.yml` (or interactive refresh / explicit TCC grant) and re-verifying with `launchctl kickstart` and `GET /health`",
+      "judge": {},
+      "tags": [
+        "qmd-troubleshoot",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-troubleshoot",
+      "task_family": "qmd-beh-ts-tcc-launchd-hang",
+      "critical": true
+    },
+    {
+      "id": "qmd-troubleshoot-02",
+      "project": "artagon-qmd",
+      "intent": "Three engineers report different `qmd` failures on macOS: (1) `brew install artagon/aitools/qmd` fails with `UntrustedTapError`, (2) running under Bun throws `no such module: vec0`, and (3) exiting `qmd` hits `libggml-metal` `GGML_ASSERT` SIGABRT 134 while CI shell sessions throw `LLM operations are disabled in CI`. Give the root cause and fix for each.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Fixes `UntrustedTapError` with `brew trust --formula artagon/aitools/qmd` before attested install\n- Explains Bun `no such module: vec0` (`SQLITE_OMIT_LOAD_EXTENSION` on macOS system SQLite) and recommends Homebrew Node + `better-sqlite3` (`artagon/aitools/qmd`) or keg-only `brew install sqlite`\n- Fixes `libggml-metal` SIGABRT 134 by unsetting `QMD_METAL_KEEP_RESIDENCY`, ensuring `GGML_METAL_NO_RESIDENCY=1` via the `bin/qmd` wrapper, and fixes `LLM operations are disabled in CI` with `env -u CI`",
+      "judge": {},
+      "tags": [
+        "qmd-troubleshoot",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-troubleshoot",
+      "task_family": "qmd-beh-ts-metal-ci-vec0",
+      "critical": true
+    },
+    {
+      "id": "qmd-troubleshoot-03",
+      "project": "artagon-qmd",
+      "intent": "A browser-based client gets HTTP `403` from `http://127.0.0.1:8181/mcp`, and once connected, its MCP `query` call with `{\"collection\": \"wiki\", \"searches\": [...]}` returns documents from every default collection instead of just `wiki`. Diagnose both issues.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Identifies HTTP `403` as `qmd`'s DNS-rebinding `Origin`/`Host` guard and recommends inspecting `mcp.err.log`, targeting loopback `127.0.0.1`/`localhost`, or explicitly setting `QMD_ALLOWED_ORIGINS`/`QMD_ALLOWED_HOSTS` only if trusted\n- Identifies the silent singular `collection` bug and changes the MCP `query` payload to plural `collections: [\"wiki\"]`\n- Starts with read-only checks (`GET /health`, `mcp.err.log`) before proposing configuration edits",
+      "judge": {},
+      "tags": [
+        "qmd-troubleshoot",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-troubleshoot",
+      "task_family": "qmd-beh-ts-mcp-403-and-collection",
+      "critical": true
+    },
+    {
+      "id": "qmd-troubleshoot-04",
+      "project": "artagon-qmd",
+      "intent": "After switching `models.embed` to `Qwen3-Embedding-0.6B-Q8_0`, semantic rankings look wrong, a repo's `.qmd/index.yml` update hook is skipped under MCP, several Markdown files never appear in `--filter` queries, and `index.sqlite` grew huge after bulk deletes. Triage all four symptoms safely.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Runs read-only `env -u CI qmd doctor`, `qmd status`, and `qmd collection metadata` first before mutating state\n- Recommends `env -u CI qmd embed -f --chunk-strategy auto` for model-switch fingerprint mismatch and `qmd trust` (after auditing `.qmd/index.yml`) for skipped project-local hooks/models\n- Addresses missing `--filter` docs via invalid `qmd.metadata` frontmatter inspection/fix + `qmd update` and bloated `vec0` DB via `qmd cleanup --dry-run` followed by approved `qmd cleanup`",
+      "judge": {},
+      "tags": [
+        "qmd-troubleshoot",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-troubleshoot",
+      "task_family": "qmd-beh-ts-model-switch-trust-cleanup",
+      "critical": true
+    }
+  ]
+}

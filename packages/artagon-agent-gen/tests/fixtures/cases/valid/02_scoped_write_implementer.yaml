@@ -1,0 +1,110 @@
+schema_version: agent-gen/v2
+name: scoped-write-kit
+description: Scoped-write implementer permitted to edit source and tests only.
+agents:
+- slug: feature-implementer
+  description: Scoped-write implementer editing src and tests with read-only shell verification.
+  policy:
+    writable_globs:
+    - src/**
+    - tests/**
+    allow_shell_write: false
+    allow_destructive_mcp: false
+    kind: restricted_write
+  capabilities:
+  - kind: file_read
+  - kind: dir_list
+  - kind: file_glob
+  - kind: file_search
+  - kind: file_write
+  - kind: file_edit
+  - kind: notebook_edit
+  - kind: shell_exec
+    mode: read_only
+    allowed_commands:
+    - pytest
+    - ruff
+  - kind: mcp_tool
+    server: serena
+    tool_or_glob: find_symbol
+    access: read
+  skills:
+  - code-quality
+  targets:
+  - claude
+  - antigravity
+  - copilot
+  - codex
+  - kimi
+  - opencode
+  - gemini
+  - cao
+  overrides:
+    claude:
+      scope: plugin
+      model: sonnet
+      effort: high
+      maxTurns: 25
+      memory: project
+      isolation: worktree
+      color: green
+    antigravity:
+      scope: plugin
+      model: pro
+    copilot:
+      scope: plugin
+      target: vscode
+      argument-hint: Describe the feature and test scope
+      handoffs:
+      - label: Review Changes
+        agent: code-reviewer
+        prompt: Review the scoped edits for defects.
+        send: false
+    codex:
+      scope: plugin_staged
+      model_reasoning_effort: high
+      model_reasoning_summary: concise
+      model_verbosity: medium
+      nickname_candidates:
+      - Builder
+      permissions:
+        kind: sandbox
+        sandbox_mode: workspace-write
+    kimi:
+      emit_standalone_md: true
+      model_preference: primary
+      subagents:
+      - code-reviewer
+    opencode:
+      mode: subagent
+      temperature: 0.2
+      steps: 25
+      color: '#2E8B57'
+    gemini:
+      model: inherit
+      temperature: 0.3
+      max_turns: 25
+      timeout_mins: 10
+    cao:
+      provider: claude_code
+      role: developer
+      permissionMode: acceptEdits
+      claudeConfig:
+        effort: high
+      capabilities:
+      - scoped-implementation
+      - unit-testing
+      tags:
+      - implementer
+      - scoped_write
+  body:
+    kind: structured
+    title: Feature Implementer
+    intro: Implement requested features strictly within `src/**` and `tests/**`.
+    sections:
+    - heading: Boundaries
+      level: 2
+      content: Never modify `.git/**`, `.claude/**`, `.codex/**`, or `.agents/**`.
+    - heading: Verification
+      level: 2
+      content: Run focused tests and report exact pass counts.

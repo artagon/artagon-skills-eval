@@ -1,0 +1,9 @@
+interface:
+  display_name: "NTM Agentic Swarm"
+  short_description: "Orchestrate and operate multi-model NTM swarms, Agent Mail events, and bounded workers"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "agent-mail"

@@ -2,7 +2,7 @@
 
 ## Scope
 
-This directory holds OpenSpec `2.1.0` configuration ([`config.yaml`](config.yaml)), project context ([`project.md`](project.md)), the `spec-driven-evidence` workflow schema ([`schemas/spec-driven-evidence/schema.yaml`](schemas/spec-driven-evidence/schema.yaml)), promoted capability specs (`specs/`), and active changes (`changes/`).
+This directory holds OpenSpec `2.4.0` configuration ([`config.yaml`](config.yaml)), project context ([`project.md`](project.md)), the `spec-driven-evidence` workflow schema ([`schemas/spec-driven-evidence/schema.yaml`](schemas/spec-driven-evidence/schema.yaml)), promoted capability specs (`specs/`), and active changes (`changes/`).
 
 Before editing any specification or change artifact, read:
 1. [`../AGENTS.md`](../AGENTS.md) for repository-wide typing, security, and testing contracts.

@@ -1,0 +1,44 @@
+id: py_rule_no_stdout_logging
+snapshots:
+  "import structlog\nf = structlog.PrintLoggerFactory()\n":
+    labels:
+    - source: structlog.PrintLoggerFactory()
+      style: primary
+      start: 21
+      end: 51
+  "import sys, logging\nh = logging.StreamHandler(sys.stdout)\n":
+    labels:
+    - source: logging.StreamHandler(sys.stdout)
+      style: primary
+      start: 24
+      end: 57
+  "import sys, structlog\nf = structlog.WriteLoggerFactory(file=sys.stdout)\n":
+    labels:
+    - source: structlog.WriteLoggerFactory(file=sys.stdout)
+      style: primary
+      start: 26
+      end: 71
+    - source: WriteLoggerFactory
+      style: secondary
+      start: 36
+      end: 54
+    - source: structlog.WriteLoggerFactory
+      style: secondary
+      start: 26
+      end: 54
+    - source: file
+      style: secondary
+      start: 55
+      end: 59
+    - source: sys.stdout
+      style: secondary
+      start: 60
+      end: 70
+    - source: file=sys.stdout
+      style: secondary
+      start: 55
+      end: 70
+    - source: (file=sys.stdout)
+      style: secondary
+      start: 54
+      end: 71

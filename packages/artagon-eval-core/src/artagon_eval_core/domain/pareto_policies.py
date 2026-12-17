@@ -225,4 +225,4 @@ def make_candidate_sha256(payload: str | HashTrieMap[str, str]) -> Sha256Hex:
         raw = payload
     else:
         raw = json.dumps(dict(sorted(payload.items())), sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return hashlib.sha256(raw.encode("utf-8", errors="surrogatepass")).hexdigest()

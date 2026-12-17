@@ -12,6 +12,7 @@ from artagon_eval_core.shell.transcript.common import (
     DecodedTranscript,
     DecodedUsage,
     JsonObject,
+    ReasoningKind,
     get_float,
     get_int,
     get_obj,
@@ -43,6 +44,17 @@ def _assistant(acc: TranscriptAccumulator, message: JsonObject) -> None:
             acc.upsert_call(get_str(block, "id"), get_str(block, "name"), block.get("input"))
         elif kind == "text":
             acc.observe_text(get_str(block, "text"))
+        elif kind == "thinking":
+            text = get_str(block, "thinking", "text")
+            reasoning_kind: ReasoningKind = "thinking" if text is not None else "encrypted"
+            acc.upsert_reasoning(
+                get_str(block, "id"),
+                reasoning_kind,
+                text,
+                encrypted_present=bool(get_str(block, "signature")),
+            )
+        elif kind == "redacted_thinking":
+            acc.upsert_reasoning(get_str(block, "id"), "encrypted", None, encrypted_present=True)
 
 
 def _user(acc: TranscriptAccumulator, message: JsonObject) -> None:

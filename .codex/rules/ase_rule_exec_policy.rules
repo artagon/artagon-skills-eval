@@ -1,0 +1,58 @@
+# Project-specific (`artagon-skills-eval`) Codex execution policy guardrails.
+# Validate with:
+#   codex execpolicy check --pretty --rules .codex/rules/ase_rule_exec_policy.rules -- git reset --hard
+
+prefix_rule(
+    pattern = ["rm", ["-rf", "-fr"]],
+    decision = "forbidden",
+    justification = "Destructive recursive forced deletion is forbidden outside explicit user-approved cleanup.",
+    match = [
+        "rm -rf packages/",
+        "rm -fr .agents/skills",
+    ],
+    not_match = [
+        "rm tmp.txt",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "Hard git resets can discard uncommitted workspace changes; inspect `git status` and ask before resetting.",
+    match = [
+        "git reset --hard",
+        "git reset --hard 'HEAD~1'",
+    ],
+    not_match = [
+        "git status --short --branch",
+        "git diff --stat",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+    justification = "Force-pushing shared refs is forbidden without explicit user approval.",
+    match = [
+        "git push --force origin main",
+        "git push -f",
+        "git push --force-with-lease origin feature",
+    ],
+    not_match = [
+        "git status",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", ["commit", "push"]],
+    decision = "prompt",
+    justification = "Require explicit user approval before committing or pushing repository changes.",
+    match = [
+        "git commit -m test",
+        "git push origin main",
+    ],
+    not_match = [
+        "git diff",
+        "git log -n 5",
+    ],
+)

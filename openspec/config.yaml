@@ -21,6 +21,12 @@ context: |
     - Six decoupled lazy Pluggy adapters: `artagon-eval-{waza,dspy,skillopt,
       evoskill,skillspec,observability}` (zero cross-adapter imports; missing
       adapters fail closed with `AdapterUnavailableError`, exit `69`).
+    - `packages/artagon-agent-gen/`: decoupled Hybrid v3 Python authoring,
+      lint/SARIF, and hook-policy IR compiler (sole owner of `agent-gen` CLI;
+      zero cross-imports with `artagon-eval-*`).
+    - `rust/agent-gen-hooks-rs/`: isolated Edition 2024 MSRV `1.89` Cargo
+      workspace (`hook-policy`, `hook-ipc`, `hook-server`) building
+      `agent-gen-hooks` and `agent-gen-hook-dispatch` with `unsafe_code = "forbid"`.
     - Root `flake.nix` + `flake.lock` + `nix/locked-versions.json` enforcing
       ADR-0006 `lib.fileset.toSource` clean-source filtering, eval-time
       forbidden-file assertions, `O_NOFOLLOW` host staging, and offline checks.
@@ -35,10 +41,12 @@ context: |
     - Capability-sealed `RedactedStr` minted only by `SecretVault` /
       `SecretScrubberPort` or literal `static_redacted_literal(...)`.
     - Hypothesis property-based testing (`@pytest.mark.property`, profiles
-      `dev`/`ci`/`thorough`) as default for domain and boundary invariants.
+      `dev`/`ci`/`thorough`/`nightly` in root `conftest.py`) as default for
+      domain and boundary invariants.
     - Mandatory gates: `openspec validate --all --strict`, `pytest --fail-on-skip`,
       `ruff`, `mypy --strict`, `basedpyright --strict`, `radon cc -n C`,
-      `lint-imports` (6 contracts), `ast-grep` (`sgconfig.yml`), and Nix offline.
+      `lint-imports` (13 contracts), `ast-grep` (`sgconfig.yml`), Rust
+      `fmt`/`clippy`/`cargo-deny`, and Nix offline.
     - Public repository hygiene: repository-relative paths only; never include
       corporate domains, personal emails, local home paths, local file-scheme
       URIs, or secrets.

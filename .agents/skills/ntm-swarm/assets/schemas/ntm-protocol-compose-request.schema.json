@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon-ntm-protocol-compose-request/v1",
+  "title": "NTM protocol compose request",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-compose-request/v1"
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "preparation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "kind": {
+          "const": "event"
+        },
+        "event": {
+          "enum": [
+            "ACK",
+            "STATUS",
+            "BLOCKED",
+            "CONTRACT",
+            "ISSUE",
+            "DONE",
+            "NACK"
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "maxProperties": 20
+        },
+        "sequence_basis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$",
+          "description": "Retained operation reference: previous same-event draft for ordinary event continuation; DONE lineage for lead_to_lane NACK; matching NACK lineage for a corrected DONE, at most two corrections. This is prospective lineage, not delivery or rejection proof."
+        }
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "preparation",
+        "agent",
+        "kind",
+        "event",
+        "payload"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "event": {
+                "const": "NACK"
+              },
+              "payload": {
+                "properties": {
+                  "direction": {
+                    "const": "lead_to_lane"
+                  }
+                },
+                "required": [
+                  "direction"
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "payload"
+            ]
+          },
+          "then": {
+            "required": [
+              "sequence_basis"
+            ],
+            "properties": {
+              "payload": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "rejected_done_seq"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "next_done_seq"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "retry_budget_remaining"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "artagon-ntm-protocol-compose-request/v1"
+        },
+        "operation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "preparation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "kind": {
+          "const": "commit"
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 20000
+        }
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "preparation",
+        "agent",
+        "kind",
+        "subject"
+      ]
+    }
+  ]
+}

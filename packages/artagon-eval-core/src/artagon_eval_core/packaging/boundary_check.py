@@ -8,15 +8,21 @@ from pathlib import Path
 
 _CORE = "artagon_eval_core"
 _SKILLS = "artagon_eval_skills"
+_AGENT_GEN = "artagon_agent_gen"
 _SPEC_ADAPTER = f"{_SKILLS}.spec_adapter"
+_AG_SHIMS_PATHS = f"{_AGENT_GEN}.shims.paths"
 _LAYERS = tuple(
     f"{_CORE}.{layer}"
     for layer in ("cli", "shell", "store", "runtime", "plugins", "ports", "domain")
+)
+_AG_LAYERS = tuple(
+    f"{_AGENT_GEN}.{layer}" for layer in ("cli", "shell", "ports", "domain", "shims")
 )
 _ADAPTERS = tuple(
     f"artagon_eval_{name}"
     for name in ("waza", "dspy", "skillopt", "evoskill", "skillspec", "observability")
 )
+_EVAL_PACKAGES = (_CORE, _SKILLS, *_ADAPTERS)
 _DOMAIN_FORBIDDEN = (
     "subprocess",
     "shutil",
@@ -45,6 +51,57 @@ _SHIM_FORBIDDEN = (
     "tomlkit",
     "jinja2",
     "jmespath",
+)
+_AG_DOMAIN_FORBIDDEN = (
+    "typer",
+    "rich",
+    "click",
+    "jinja2",
+    "yaml",
+    "tomlkit",
+    "structlog",
+    "subprocess",
+    "urllib",
+    "http",
+    "socket",
+    "httpx",
+    "fcntl",
+)
+_AG_PORTS_FORBIDDEN = (
+    f"{_AGENT_GEN}.shell",
+    f"{_AGENT_GEN}.cli",
+    "typer",
+    "rich",
+    "jinja2",
+    "yaml",
+    "tomlkit",
+)
+_AG_SHIMS_FORBIDDEN = (
+    "pydantic",
+    "rpds",
+    "typer",
+    "rich",
+    "jinja2",
+    "yaml",
+    "tomlkit",
+    "structlog",
+    "subprocess",
+    "http",
+    "socket",
+    "httpx",
+    "fcntl",
+)
+_AG_CLI_APP_FORBIDDEN = (
+    "pydantic",
+    "rpds",
+    "jinja2",
+    "yaml",
+    "tomlkit",
+    "structlog",
+    "expression",
+    "jsonschema",
+    "referencing",
+    "markdown_it",
 )
 
 type _Import = tuple[str, int]
@@ -98,7 +155,7 @@ def _module_name(path: Path, source: Path) -> str:
 def _source_files(root: Path) -> dict[str, Path]:
     return {
         _module_name(path, source): path
-        for package in (_CORE, _SKILLS, *_ADAPTERS)
+        for package in (*_EVAL_PACKAGES, _AGENT_GEN)
         for source in (root / "packages" / package.replace("_", "-") / "src",)
         for path in sorted((source / package).rglob("*.py"))
     }
@@ -119,6 +176,17 @@ def _rules() -> tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...]:
             for adapter in _ADAPTERS
         ),
         ("skills-ref isolation", (_CORE, _SKILLS), ("skills_ref",)),
+        *(
+            ("agent-gen FCIS layers", (layer,), _AG_LAYERS[:index])
+            for index, layer in enumerate(_AG_LAYERS)
+            if index
+        ),
+        ("agent-gen pure domain", (f"{_AGENT_GEN}.domain",), _AG_DOMAIN_FORBIDDEN),
+        ("agent-gen ports isolation", (f"{_AGENT_GEN}.ports",), _AG_PORTS_FORBIDDEN),
+        ("agent-gen pure shims", (f"{_AGENT_GEN}.shims",), _AG_SHIMS_FORBIDDEN),
+        ("agent-gen CLI cold-start", (f"{_AGENT_GEN}.cli.app",), _AG_CLI_APP_FORBIDDEN),
+        ("agent-gen eval sibling isolation", (_AGENT_GEN,), _EVAL_PACKAGES),
+        ("eval agent-gen sibling isolation", _EVAL_PACKAGES, (_AGENT_GEN,)),
     )
 
 
@@ -139,6 +207,12 @@ def _scan_imports(sources: dict[str, Path], repo_root: Path, findings: list[str]
             (target, line)
             for target, line in graph[_SPEC_ADAPTER]
             if not _within(target, "skills_ref")
+        )
+    if _AG_SHIMS_PATHS in graph:
+        graph[_AG_SHIMS_PATHS] = tuple(
+            (target, line)
+            for target, line in graph[_AG_SHIMS_PATHS]
+            if not _within(target, "urllib")
         )
     return graph
 
@@ -162,20 +236,41 @@ def _forbidden_paths(
     return tuple(hits)
 
 
+def _missing_roots(sources: dict[str, Path]) -> tuple[str, ...]:
+    return tuple(
+        f"workspace: missing Python package root ({pkg})"
+        for pkg in (*_EVAL_PACKAGES, _AGENT_GEN)
+        if not any(_within(m, pkg) for m in sources)
+    )
+
+
+def _check_rule_hits(
+    sources: dict[str, Path],
+    graph: _Graph,
+    repo_root: Path,
+    rule: str,
+    origins: tuple[str, ...],
+    forbidden: tuple[str, ...],
+) -> list[str]:
+    out: list[str] = []
+    for module, path in sources.items():
+        if _matches(module, origins):
+            out.extend(
+                f"{path.relative_to(repo_root)}:{line}: {rule}: {' -> '.join(chain)}"
+                for line, chain in _forbidden_paths(graph, module, forbidden)
+            )
+    return out
+
+
 def check_workspace_boundaries(repo_root: Path) -> tuple[str, ...]:
-    """Return source-relative findings for all six offline import contracts."""
+    """Return source-relative findings for all thirteen offline import contracts."""
     sources = _source_files(repo_root)
     if not sources:
         return ("workspace: no Python package sources found",)
-    findings: list[str] = []
+    findings: list[str] = list(_missing_roots(sources))
     graph = _scan_imports(sources, repo_root, findings)
     for rule, origins, forbidden in _rules():
-        for module, path in sources.items():
-            if _matches(module, origins):
-                findings.extend(
-                    f"{path.relative_to(repo_root)}:{line}: {rule}: {' -> '.join(chain)}"
-                    for line, chain in _forbidden_paths(graph, module, forbidden)
-                )
+        findings.extend(_check_rule_hits(sources, graph, repo_root, rule, origins, forbidden))
     return tuple(findings)
 
 

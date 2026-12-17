@@ -1,0 +1,44 @@
+id: py_rule_no_raw_reason_code_literal
+snapshots:
+  "err = AuthError(reason_code=\"missing_token\", message=msg)\n":
+    labels:
+    - source: reason_code="missing_token"
+      style: primary
+      start: 16
+      end: 43
+    - source: reason_code
+      style: secondary
+      start: 16
+      end: 27
+    - source: "\"missing_token\""
+      style: secondary
+      start: 28
+      end: 43
+  "err = DomainError(reason_code=\"invalid_input\", message=msg)\n":
+    labels:
+    - source: reason_code="invalid_input"
+      style: primary
+      start: 18
+      end: 45
+    - source: reason_code
+      style: secondary
+      start: 18
+      end: 29
+    - source: "\"invalid_input\""
+      style: secondary
+      start: 30
+      end: 45
+  "err = ValidationFailedError(reason_code=\"bad_payload\", message=msg)\n":
+    labels:
+    - source: reason_code="bad_payload"
+      style: primary
+      start: 28
+      end: 53
+    - source: reason_code
+      style: secondary
+      start: 28
+      end: 39
+    - source: "\"bad_payload\""
+      style: secondary
+      start: 40
+      end: 53

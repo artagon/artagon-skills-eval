@@ -1,0 +1,700 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Codex hook configuration",
+  "description": "Derived wrapper for the ten documented lifecycle events and current handler fields.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "codex.md §12",
+  "type": "object",
+  "required": [
+    "hooks"
+  ],
+  "properties": {
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "SessionStart": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "SubagentStart": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "PreToolUse": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "PermissionRequest": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "PostToolUse": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "PreCompact": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "PostCompact": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "UserPromptSubmit": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "SubagentStop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "Stop": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "command",
+                        "prompt",
+                        "agent"
+                      ],
+                      "description": "Only command executes in the documented stable behavior."
+                    },
+                    "command": {
+                      "type": "string"
+                    },
+                    "commandWindows": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "async": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "type": {
+                            "const": "command"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "command"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "hooks"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

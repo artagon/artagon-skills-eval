@@ -1,0 +1,17 @@
+id: ase_rule_no_hardcoded_harness_paths
+valid:
+  - |
+    auth_dir = home / profile.paths.default_home_rel
+  - |
+    receipt = layout.trace / layout_cfg.shim_exec_filename
+  - |
+    report_path = out_dir / "summary.md"
+invalid:
+  - |
+    auth_dir = home / ".codex"
+  - |
+    receipt = layout.trace / "shim-exec.json"
+  - |
+    is_nix = str(real_path).startswith("/nix/store/")
+  - |
+    usage = layout.trace / "usage.json"

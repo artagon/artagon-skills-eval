@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity CapabilitiesConfig",
+  "description": "Source-derived fallback; installed Pydantic model_json_schema() is authoritative.",
+  "x-schema-status": "source-derived-fallback",
+  "x-source": "agy.md §10.3",
+  "type": "object",
+  "properties": {
+    "enable_subagents": {
+      "type": "boolean",
+      "default": true
+    },
+    "enabled_tools": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "enum": [
+          "list_directory",
+          "search_directory",
+          "find_file",
+          "view_file",
+          "create_file",
+          "edit_file",
+          "run_command",
+          "ask_question",
+          "start_subagent",
+          "generate_image",
+          "search_web",
+          "read_url_content",
+          "finish"
+        ]
+      }
+    },
+    "disabled_tools": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "enum": [
+          "list_directory",
+          "search_directory",
+          "find_file",
+          "view_file",
+          "create_file",
+          "edit_file",
+          "run_command",
+          "ask_question",
+          "start_subagent",
+          "generate_image",
+          "search_web",
+          "read_url_content",
+          "finish"
+        ]
+      }
+    },
+    "compaction_threshold": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "finish_tool_schema_json": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "not": {
+        "required": [
+          "enabled_tools",
+          "disabled_tools"
+        ]
+      }
+    }
+  ]
+}

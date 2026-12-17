@@ -1,0 +1,19 @@
+schema_version: agent-gen/v2
+name: inv-jinja-undeclared
+agents:
+- slug: bad-template
+  description: Agent template referencing an undeclared Jinja2 variable.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - claude
+  body:
+    template: '# {{ agent.slug }}
+
+
+      Missing variable: {{ nonexistent_var }}
+
+      '
+    kind: template

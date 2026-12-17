@@ -1,0 +1,194 @@
+schema_version: agent-gen/v2
+name: cao-fleet-kit
+description: CAO supervisor and multi-provider workers with Stdio, HTTP, and SSE MCP servers.
+agents:
+- slug: fleet-supervisor
+  description: CAO supervisor orchestrating specialist workers with stdio, HTTP, and SSE MCP servers.
+  policy:
+    allow_shell_write: true
+    allow_destructive_mcp: false
+    kind: full_write
+  capabilities:
+  - kind: file_read
+  - kind: dir_list
+  - kind: file_write
+  - kind: file_edit
+  - kind: shell_exec
+    mode: read_only
+  - kind: mcp_tool
+    server: serena
+    tool_or_glob: '*'
+    access: read
+  targets:
+  - cao
+  overrides:
+    cao:
+      name_override: cao_fleet_supervisor
+      provider: claude_code
+      role: supervisor
+      model: claude-opus-4-6
+      permissionMode: acceptEdits
+      delegateTools:
+      - fs_read
+      - fs_list
+      - execute_bash
+      - '@serena'
+      skills:
+      - orchestration
+      capabilities:
+      - worker-coordination
+      - code-review
+      tags:
+      - supervisor
+      - fleet
+      claudeConfig:
+        effort: xhigh
+        fallback_model: claude-sonnet-4-6
+      mcpServers:
+        ast-grep:
+          transport: stdio
+          command: ast-grep-mcp-server
+          args:
+          - --stdio
+          env:
+            LOG_LEVEL:
+              kind: env_ref
+              env_var: ENV_LOG_LEVEL
+          timeouts:
+            tool_timeout_sec: 30
+        serena:
+          transport: http
+          url: http://127.0.0.1:9871/mcp
+          headers:
+            X-Api-Key:
+              kind: env_ref
+              env_var: SERENA_API_KEY
+        events:
+          transport: sse
+          url: https://events.example.invalid/sse
+          headers:
+            Authorization:
+              kind: env_ref
+              env_var: EVENTS_TOKEN
+      provider_init_timeout: 90
+      container:
+        path_maps:
+        - host: /srv/repos
+          guest: /workspace
+      transport_appendix: 'Delegate narrow slices to workers and collect signed receipts before finishing.
+
+        '
+  body:
+    kind: markdown
+    markdown: '# fleet-supervisor
+
+
+      Coordinate workers cleanly, enforce scope boundaries, and synthesize verified results.
+
+      '
+- slug: codex-verifier
+  description: Read-only CAO Codex reviewer with bare-env HTTP header and sandbox enforcement.
+  policy:
+    allow_read_only_shell: true
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_search
+  - kind: shell_exec
+    mode: read_only
+  targets:
+  - cao
+  overrides:
+    cao:
+      name_override: cao_codex_verifier
+      provider: codex
+      role: reviewer
+      model: gpt-5.4
+      permissionMode: plan
+      skills: []
+      capabilities:
+      - diff-audit
+      - read-only
+      tags:
+      - codex
+      - reviewer
+      codexProfile: strict-reviewer
+      codexConfig:
+        model_reasoning_effort: high
+        service_tier: fast
+        default_tools_approval_mode: prompt
+      mcpServers:
+        serena:
+          transport: http
+          url: http://127.0.0.1:9871/mcp
+          headers:
+            X-Token:
+              kind: env_ref
+              env_var: SERENA_TOKEN
+  body:
+    kind: markdown
+    markdown: '# codex-verifier
+
+
+      Inspect code strictly read-only and report verifiable defects.
+
+      '
+- slug: kimi-builder
+  description: Scoped-write CAO Kimi developer with native swarm concurrency controls.
+  policy:
+    writable_globs:
+    - src/**
+    allow_shell_write: false
+    kind: restricted_write
+  capabilities:
+  - kind: file_read
+  - kind: file_edit
+  targets:
+  - cao
+  overrides:
+    cao:
+      name_override: cao_kimi_builder
+      provider: kimi_cli
+      role: developer
+      permissionMode: acceptEdits
+      kimiSwarm: true
+      kimiSwarmMaxConcurrency: 4
+      mcpServers:
+        ast-grep:
+          transport: stdio
+          command: ast-grep-mcp-server
+  body:
+    kind: markdown
+    markdown: '# kimi-builder
+
+
+      Apply minimal edits within src/** and report verification evidence.
+
+      '
+- slug: kiro-scout
+  description: Read-only CAO Kiro v3 workflow scout.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: dir_list
+  targets:
+  - cao
+  overrides:
+    cao:
+      name_override: cao_kiro_scout
+      provider: kiro_cli
+      role: workflow_scout
+      permissionMode: plan
+      engine: v3
+      kiroConfig:
+        effort: high
+  body:
+    kind: markdown
+    markdown: '# kiro-scout
+
+
+      Map repository architecture and report read-only findings.
+
+      '

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon:kimi:permission-rules.derived",
+  "title": "Kimi Code config.toml permission section (derived from official docs, 2026-07-29, baseline 0.30.0)",
+  "description": "Derived local validation aid; not a vendor-published schema. Validate parsed TOML. Rules are matched in order, first match wins.",
+  "type": "object",
+  "properties": {
+    "default_permission_mode": {
+      "type": "string",
+      "enum": ["manual", "yolo", "auto"],
+      "default": "manual"
+    },
+    "default_plan_mode": { "type": "boolean", "default": false },
+    "permission": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["decision", "pattern"],
+            "properties": {
+              "decision": { "type": "string", "enum": ["allow", "deny", "ask"] },
+              "pattern": {
+                "type": "string",
+                "description": "ToolName or ToolName(arg-pattern), e.g. Read, Bash(rm -rf*), mcp__github__*. MCP/custom tools and AgentSwarm match by name only."
+              },
+              "scope": {
+                "type": "string",
+                "enum": ["turn-override", "session-runtime", "project", "user"],
+                "default": "user"
+              },
+              "reason": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,19 @@
+id: py_rule_no_os_environ_outside_boundary
+language: Python
+severity: warning
+message: "Direct os.environ or os.getenv access outside Config/bootstrap/wiring/shim boundaries."
+note: "Parse environment variables once at the composition root into frozen Config/Profile objects and pass them explicitly via AppContext or ports."
+files:
+  - "src/**/*.py"
+  - "packages/*/src/**/*.py"
+ignores:
+  - "**/config.py"
+  - "**/settings.py"
+  - "**/bootstrap.py"
+  - "**/cli/wiring*.py"
+  - "**/cli/app.py"
+  - "**/shims/**/*.py"
+rule:
+  any:
+    - pattern: os.environ
+    - pattern: os.getenv($$$)

@@ -1,0 +1,693 @@
+schema_version: make-targets/v1
+groups:
+  - id: discovery
+    title: Discovery & Environment
+  - id: format-lint
+    title: Formatting & Static Lint
+  - id: rules-ast
+    title: Native Rules, Links & AST Policies
+  - id: architecture
+    title: Types, Complexity & Architecture
+  - id: workspace
+    title: OpenSpec, Skills & Nix
+  - id: workflows
+    title: Composite Agent & CI Loops
+  - id: testing
+    title: Test Suites
+  - id: release
+    title: Full Pre-PR Parity Gate
+
+targets:
+  help:
+    group: discovery
+    summary: List all targets or print a detailed skill card for one target.
+    mutates: none
+    when_to_use: Starting in the repository, discovering the right Make target, or inspecting one target's exact contract, variables, and exit codes.
+    do_not_use_when: You already know the target to run; invoke that target directly.
+    variables:
+      - name: TARGET
+        default: ""
+        description: Optional target name to inspect in full detail (equivalent to `make help-<target>`).
+      - name: FORMAT
+        default: text
+        description: Output format (`text` for human/agent skill card, `json` for structured discovery).
+    steps:
+      - Read externalized target metadata from `make/targets.yaml` via `scripts/make_help.py`.
+      - Render either the grouped index or the full skill card for the requested target.
+    exit_codes:
+      - "0: Catalog or target card rendered cleanly."
+      - "2: Unknown target or invalid `FORMAT` value."
+    examples:
+      - make help
+      - make help-gate
+      - make help TARGET=check-diff FORMAT=json
+
+  doctor:
+    group: discovery
+    summary: Check presence and PATH resolution of required local Python, Nix, and Rust CLI tools.
+    mutates: none
+    when_to_use: Onboarding a new host or diagnosing missing `uv`, `ast-grep`, `openspec`, `codex`, `nix`, `cargo`, `rustc`, or `cargo-deny` executables.
+    do_not_use_when: Running inside minimal CI legs that intentionally omit optional local tools such as `codex` or `nix`.
+    variables: []
+    steps:
+      - Probe `uv`, `ast-grep`, `openspec`, `codex`, `nix`, `cargo`, `rustc`, and `cargo-deny` with `command -v`.
+      - Print `OK` with resolved path or `MISSING` for each tool.
+    exit_codes:
+      - "0: All eight tools are present on PATH."
+      - "2: One or more tools are missing."
+    examples:
+      - make doctor
+
+  sync:
+    group: discovery
+    summary: Synchronize the locked `uv` workspace development environment.
+    mutates: venv
+    when_to_use: After pulling `pyproject.toml` or `uv.lock` changes, or initializing a fresh worktree.
+    do_not_use_when: Running read-only review checks; use `uv run --frozen` targets directly instead.
+    variables: []
+    steps:
+      - Run `uv sync --frozen --group dev` without modifying `uv.lock`.
+    exit_codes:
+      - "0: Locked workspace environment is synchronized."
+      - "2: Lockfile drift or environment sync error."
+    examples:
+      - make sync
+
+  fmt:
+    group: format-lint
+    summary: Format Python files in place with `ruff format`.
+    mutates: workspace
+    when_to_use: After editing Python files when you want canonical Ruff formatting applied automatically.
+    do_not_use_when: Performing read-only review or CI verification; use `make fmt-check` instead.
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional space-separated literal file or directory paths (no shell glob expansion) to scope formatting.
+    steps:
+      - Dispatch `uv run --frozen ruff format` via `scripts/check_diff.py --tool ruff-fmt`.
+    exit_codes:
+      - "0: Files formatted cleanly."
+      - "2: Invalid `FILES` quoting or Ruff failure."
+    examples:
+      - make fmt
+      - make fmt FILES=scripts/make_help.py
+
+  fmt-check:
+    group: format-lint
+    summary: Verify Python formatting without modifying files.
+    mutates: none
+    when_to_use: Read-only verification of Ruff formatting in agent loops or CI.
+    do_not_use_when: You want Ruff to rewrite unformatted files; use `make fmt` or `make fix`.
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional file or directory paths to scope formatting verification.
+    steps:
+      - Dispatch `uv run --frozen ruff format --check` via `scripts/check_diff.py --tool ruff-fmt-check`.
+    exit_codes:
+      - "0: All checked Python files are already formatted."
+      - "2: One or more files require reformatting."
+    examples:
+      - make fmt-check
+      - make fmt-check FILES=packages/artagon-eval-core/src
+
+  fix:
+    group: format-lint
+    summary: Apply safe Ruff autofixes and format Python files in place.
+    mutates: workspace
+    when_to_use: Cleaning up import sorting, unused imports, and formatting on edited Python files.
+    do_not_use_when: Performing read-only audits or when you want to inspect lint violations before editing; use `make lint`.
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional file or directory paths so autofixes touch only your intended files.
+    steps:
+      - Run `uv run --frozen ruff check --fix` scoped to literal `FILES` paths when set.
+      - If lint autofix exits 0, run `uv run --frozen ruff format` scoped to the same `FILES`.
+    exit_codes:
+      - "0: Autofixes and formatting succeeded with zero remaining lint errors."
+      - "2: Unfixable lint errors remain or `FILES` quoting is invalid."
+    examples:
+      - make fix FILES=scripts/check_doc_links.py
+      - make fix
+
+  lint:
+    group: format-lint
+    summary: Run Ruff static lint checks (including McCabe `C901 <= 8` and security rules).
+    mutates: none
+    when_to_use: Checking Python code quality, style, complexity, and Bandit (`S`) rules without mutating files.
+    do_not_use_when: You want structural AST rule checks (`make ast`) or strict type checking (`make typecheck`).
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional file or directory paths to scope linting.
+    steps:
+      - Dispatch `uv run --frozen ruff check` via `scripts/check_diff.py --tool ruff-check`.
+    exit_codes:
+      - "0: Zero Ruff lint findings."
+      - "2: One or more lint errors detected."
+    examples:
+      - make lint
+      - make lint FILES=scripts/check_repo_rules.py
+
+  typecheck:
+    group: architecture
+    summary: Run strict `mypy` and zero-Any `basedpyright` type checks across workspace and scripts.
+    mutates: none
+    when_to_use: After changing type signatures, domain ADTs, ports, or validator scripts.
+    do_not_use_when: Running a quick formatting-only check; use `make fmt-check` or `make check-diff`.
+    variables: []
+    steps:
+      - Run `uv run --frozen mypy` (strict, `pydantic.mypy`, exhaustive-match).
+      - Run `uv run --frozen basedpyright` (strict, zero-Any, unused call result errors).
+    exit_codes:
+      - "0: Both `mypy` and `basedpyright` report zero errors."
+      - "2: Static type error in either checker."
+    examples:
+      - make typecheck
+
+  ast-test:
+    group: rules-ast
+    summary: Run `ast-grep` rule unit and snapshot tests under `rule-tests/`.
+    mutates: none
+    when_to_use: After adding or editing rules in `rules/python/` or fixtures in `rule-tests/`.
+    do_not_use_when: Scanning repository Python code for violations; use `make ast-scan` or `make ast`.
+    variables: []
+    steps:
+      - Run `ast-grep test --config sgconfig.yml`.
+    exit_codes:
+      - "0: All ast-grep rule tests and snapshots match."
+      - "2: Rule test failure or snapshot mismatch."
+    examples:
+      - make ast-test
+
+  ast-scan:
+    group: rules-ast
+    summary: Run `ast-grep` structural scan across the workspace (0.42.1+ and 0.51.x compatible).
+    mutates: none
+    when_to_use: Auditing repository Python code against structural `py_rule_*`, `ase_rule_*`, and baseline AST rules.
+    do_not_use_when: Validating rule test snapshots alone; use `make ast-test`.
+    variables: []
+    steps:
+      - Run `ast-grep scan --config sgconfig.yml` (fails on error-severity rules, reports warnings).
+    exit_codes:
+      - "0: Zero error-severity structural findings."
+      - "2: One or more error-severity AST findings."
+    examples:
+      - make ast-scan
+
+  ast:
+    group: rules-ast
+    summary: Run both `ast-test` and `ast-scan`.
+    mutates: none
+    when_to_use: Verifying both ast-grep rule definitions and workspace compliance in one step.
+    do_not_use_when: You want to run only one half during tight rule authoring; use `make ast-test` or `make ast-scan`.
+    variables: []
+    steps:
+      - Run `ast-test`.
+      - Run `ast-scan`.
+    exit_codes:
+      - "0: Rule tests and structural scan both pass."
+      - "2: Either test or scan failed."
+    examples:
+      - make ast
+
+  complexity:
+    group: architecture
+    summary: Fail on any production or script function with Radon Grade-C or worse (`CC > 10`).
+    mutates: none
+    when_to_use: Verifying cyclomatic complexity compliance after writing or refactoring Python code.
+    do_not_use_when: Checking per-function Ruff `C901 <= 8` alone; use `make lint`.
+    variables: []
+    steps:
+      - Run exit-safe `uv run --frozen radon cc -n C` over `src`, `packages/*/src`, `scripts/check_*.py`, and `scripts/make_help.py`.
+      - Fail non-zero whenever Radon emits any non-empty output.
+    exit_codes:
+      - "0: Every scanned function has `CC <= 10` (Grade A or B)."
+      - "2: One or more functions reached Grade C (`CC > 10`)."
+    examples:
+      - make complexity
+
+  loc-check:
+    group: architecture
+    summary: Enforce the `<= 300` line limit on all production Python source modules and validator scripts.
+    mutates: none
+    when_to_use: Checking module size caps before commit or after refactoring large shell/domain modules.
+    do_not_use_when: Auditing non-Python docs or rule files; use `make rules-check`.
+    variables: []
+    steps:
+      - Run `uv run --frozen python scripts/check_repo_rules.py --check loc`.
+    exit_codes:
+      - "0: All matched source modules are `<= 300` lines."
+      - "2: One or more modules exceed 300 lines or no source files were found."
+    examples:
+      - make loc-check
+
+  imports:
+    group: architecture
+    summary: Enforce all 13 `import-linter` FCIS/adapter/sibling contracts and the AST boundary checker.
+    mutates: none
+    when_to_use: After adding imports across layers, splitting modules, or modifying package boundaries.
+    do_not_use_when: Making doc-only or rule-only edits with no Python import changes.
+    variables: []
+    steps:
+      - Run `uv run --frozen lint-imports`.
+      - Run `uv run --frozen python -m artagon_eval_core.packaging.boundary_check .`.
+    exit_codes:
+      - "0: All 13 import-linter contracts and AST boundary checks pass."
+      - "2: Layer, sibling, or cross-adapter import violation detected."
+    examples:
+      - make imports
+
+  codex-rules-check:
+    group: rules-ast
+    summary: Validate workspace rules and `.codex/rules/*.rules` via `agent-gen rules check` and live `codex execpolicy check`.
+    mutates: none
+    when_to_use: After editing `authoring/rules/` or `.codex/rules/*.rules` or verifying Codex command-execution guardrails.
+    do_not_use_when: Checking doc links, ast-grep inventories, or Make catalogs; use `make rules-check`.
+    variables:
+      - name: REQUIRE_CODEX
+        default: "0"
+        description: Set `REQUIRE_CODEX=1` to fail closed if the `codex` binary is absent on PATH.
+    steps:
+      - Run `agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
+      - Stage validated `.rules` bytes into a private `0700` temp directory (`0600` files) before invoking `codex execpolicy check`.
+    exit_codes:
+      - "0: Workspace rule inventory matches with zero drift and live engine passed (or skipped when `REQUIRE_CODEX=0`)."
+      - "2: Policy/drift error, live engine rejection/timeout, or missing `codex` with `REQUIRE_CODEX=1`."
+    examples:
+      - make codex-rules-check
+      - make codex-rules-check REQUIRE_CODEX=1
+
+  rules-check:
+    group: rules-ast
+    summary: Validate Claude/Agy/Codex native rules via `agent-gen rules check`, doc links, ast-grep inventory, and Make catalog parity.
+    mutates: none
+    when_to_use: After editing `authoring/rules/`, `.agents/rules/`, `.claude/rules/`, `.codex/rules/`, `AGENTS.md`, `docs/`, `rules/`, `Makefile`, or `make/targets.yaml`.
+    do_not_use_when: Running only Python code linting on a single module; use `make check-diff`.
+    variables:
+      - name: REQUIRE_CODEX
+        default: "0"
+        description: Set `REQUIRE_CODEX=1` to require the live `codex` binary during policy validation.
+    steps:
+      - Run `scripts/check_doc_links.py`.
+      - Run `scripts/check_ast_rules.py`.
+      - Run `scripts/check_make_catalog.py`.
+      - Run `agent-gen rules check authoring/rules/bundle.yaml --policy authoring/rules/policy.yaml --layout workspace --codex-engine` (plus `--require-codex` when `REQUIRE_CODEX=1`).
+    exit_codes:
+      - "0: All native-rule, link, AST, catalog, and Codex policy checks report zero issues."
+      - "2: Any validator failed (first failing step aborts immediately)."
+    examples:
+      - make rules-check
+      - make rules-check REQUIRE_CODEX=1
+
+  arch:
+    group: architecture
+    summary: Run import contracts, Radon complexity, 300-LOC, and ast-grep checks together.
+    mutates: none
+    when_to_use: Verifying all structural and architectural invariants after a refactor or module split.
+    do_not_use_when: You also need strict typing, OpenSpec, skills, and Nix verification; use `make check`.
+    variables: []
+    steps:
+      - Run `imports`, `complexity`, `loc-check`, and `ast`.
+    exit_codes:
+      - "0: All architectural gates pass."
+      - "2: Any architectural gate failed."
+    examples:
+      - make arch
+
+  openspec-check:
+    group: workspace
+    summary: Verify pinned OpenSpec CLI version parity and strictly validate all specs and active changes.
+    mutates: none
+    when_to_use: After creating or modifying files under `openspec/` or updating `.github/ci/openspec/`.
+    do_not_use_when: Editing only Python tests or formatting without touching specs.
+    variables: []
+    steps:
+      - Assert `openspec --version` matches `.github/ci/openspec/package.json` (`2.4.0`).
+      - Run `openspec validate --all --strict --json` and fail on any error, warning, or archive refusal.
+    exit_codes:
+      - "0: OpenSpec CLI matches pinned version and all specs and changes pass strictly."
+      - "2: OpenSpec CLI version mismatch or validation/archive refusal error."
+    examples:
+      - make openspec-check
+
+  skills-check:
+    group: workspace
+    summary: Lint exported portable skills, plugin manifests, and generated evaluation suites.
+    mutates: none
+    when_to_use: After editing `skills/`, `plugin.json`, `apm.yml`, or generated skill eval suites.
+    do_not_use_when: Working solely on internal `artagon-eval-core` modules unrelated to exported skills.
+    variables: []
+    steps:
+      - Run `uv run --frozen skill-lint --skills-dir skills`.
+      - Run `uv run --frozen skill-lint --plugin-dir .`.
+      - Run `uv run --frozen skill-eval generate --check --repo-root .`.
+    exit_codes:
+      - "0: Skills, plugin manifests, and generated suites are clean with zero drift."
+      - "2: Skill lint error or generated eval drift."
+    examples:
+      - make skills-check
+
+  nix-check:
+    group: workspace
+    summary: Parse `flake.nix` and verify the offline Nix locked-versions self-check receipt.
+    mutates: none
+    when_to_use: After editing `flake.nix`, `flake.lock`, `nix/`, `pyproject.toml`, or `uv.lock`.
+    do_not_use_when: You need a full Nix derivation build (run `nix build .#checks.<system>.offline` directly).
+    variables: []
+    steps:
+      - Run `nix-instantiate --parse flake.nix`.
+      - Run `uv run --frozen harness-eval-nix-check --offline`.
+    exit_codes:
+      - "0: Flake syntax and offline locked-versions check pass."
+      - "2: Flake parse error or offline receipt mismatch."
+    examples:
+      - make nix-check
+
+  security:
+    group: architecture
+    summary: Run Bandit static security audit (`-ll`) across `packages/artagon-agent-gen/src`.
+    mutates: none
+    when_to_use: After modifying Python filesystem, subprocess, DSL, or hook delegation code in `artagon-agent-gen`.
+    do_not_use_when: Auditing Ruff `S` rules across the full workspace alone; use `make lint`.
+    variables: []
+    steps:
+      - Run `uv run --frozen bandit -r packages/artagon-agent-gen/src -ll -q`.
+    exit_codes:
+      - "0: Zero Medium or High Bandit findings."
+      - "2: One or more Medium/High security issues detected."
+    examples:
+      - make security
+
+  rust-fmt:
+    group: workspace
+    summary: Check Rust formatting for `rust/agent-gen-hooks-rs` with `cargo fmt --all --check`.
+    mutates: none
+    when_to_use: After editing Rust files under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running full Clippy and `cargo-deny` verification; use `make rust-check`.
+    variables: []
+    steps:
+      - Run `cargo fmt --all --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --check`.
+    exit_codes:
+      - "0: All Rust files are formatted cleanly."
+      - "2: Rust formatting drift detected."
+    examples:
+      - make rust-fmt
+
+  rust-clippy:
+    group: workspace
+    summary: Run locked Clippy `-D warnings` across all targets in `rust/agent-gen-hooks-rs`.
+    mutates: none
+    when_to_use: After editing Rust crates or tests under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running formatting or dependency policy audits alone; use `make rust-check`.
+    variables: []
+    steps:
+      - Run `cargo clippy --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --workspace --all-targets --locked -- -D warnings`.
+    exit_codes:
+      - "0: Zero Clippy warnings across all targets."
+      - "2: Compilation error or Clippy diagnostic detected."
+    examples:
+      - make rust-clippy
+
+  rust-deny:
+    group: workspace
+    summary: Run offline 4-graph `cargo-deny` policy checks for `rust/agent-gen-hooks-rs`.
+    mutates: none
+    when_to_use: After changing `Cargo.toml`, `Cargo.lock`, or `deny.toml` under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running online advisory freshness verification (use `make gate` or `scripts/run_cargo_deny.py --mode online`).
+    variables: []
+    steps:
+      - Run `scripts/run_cargo_deny.py --mode offline` across all 4 workspace-qualified feature graphs.
+    exit_codes:
+      - "0: All 4 offline cargo-deny graphs pass bans, licenses, and sources."
+      - "2: Policy, license, or source violation detected."
+    examples:
+      - make rust-deny
+
+  rust-build:
+    group: workspace
+    summary: Build locked release Rust binaries (`agent-gen-hooks`, `agent-gen-hook-dispatch`).
+    mutates: workspace
+    when_to_use: Before running prebuilt-only Python-to-Rust E2E tests or packaging native binaries.
+    do_not_use_when: Checking formatting or lints without compiling release binaries; use `make rust-check`.
+    variables: []
+    steps:
+      - Run `cargo build --manifest-path rust/agent-gen-hooks-rs/Cargo.toml --release --locked --workspace`.
+    exit_codes:
+      - "0: Release binaries compiled cleanly."
+      - "2: Cargo release build failed."
+    examples:
+      - make rust-build
+
+  rust-check:
+    group: workspace
+    summary: Verify Rust formatting, Clippy `-D warnings`, and offline 4-graph `cargo-deny` for `rust/agent-gen-hooks-rs`.
+    mutates: none
+    when_to_use: After editing Rust crates, `Cargo.toml`, `Cargo.lock`, or `deny.toml` under `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running online advisory freshness checks (performed automatically in `make gate` or via `scripts/run_cargo_deny.py --mode online`).
+    variables: []
+    steps:
+      - Run `make rust-fmt`.
+      - Run `make rust-clippy`.
+      - Run `make rust-deny`.
+    exit_codes:
+      - "0: Rust formatting, Clippy, and all 4 offline cargo-deny graphs pass."
+      - "2: Formatting drift, Clippy warning, or policy/license/source violation."
+    examples:
+      - make rust-check
+
+  rust-test:
+    group: testing
+    summary: Run locked Rust unit/integration tests for default, `hook-ipc/client-http`, and `hook-server/otlp` feature graphs.
+    mutates: none
+    when_to_use: After changing Rust policy, IPC, transport, or OTLP code in `rust/agent-gen-hooks-rs/`.
+    do_not_use_when: Running live Python-to-Rust end-to-end hook dispatch tests; use `make test-rust-e2e`.
+    variables: []
+    steps:
+      - Run `cargo test --workspace --locked`.
+      - Run `cargo test --locked -p hook-ipc --features client-http --test https` and assert `client_https_pins_ca_and_ignores_proxy_and_redirect` passed.
+      - Run `cargo test --locked -p hook-server --features otlp --test transports` and assert `otlp_exports_both_signals_to_explicit_loopback_without_ambient_headers` passed.
+    exit_codes:
+      - "0: All Rust workspace and named feature-gated tests pass."
+      - "2: Rust compile or test failure."
+    examples:
+      - make rust-test
+
+  check-fast:
+    group: workflows
+    summary: Fast agent edit loop covering Ruff lint/format, Radon, 300-LOC, ast-grep, and all rule checks.
+    mutates: none
+    when_to_use: After any code, rule, or config edit to get sub-10-second static feedback before heavier type/test runs.
+    do_not_use_when: Preparing a final PR sign-off; use `make gate` instead.
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional scope for the `lint` and `fmt-check` legs (other legs still check repo-wide).
+      - name: REQUIRE_CODEX
+        default: "0"
+        description: Set `REQUIRE_CODEX=1` to require live `codex` policy validation.
+    steps:
+      - Run `lint`, `fmt-check`, `complexity`, `loc-check`, `ast`, and `rules-check`.
+    exit_codes:
+      - "0: All fast static and rules gates passed."
+      - "2: Any fast static or rules gate failed."
+    examples:
+      - make check-fast
+      - make check-fast REQUIRE_CODEX=1
+
+  check-diff:
+    group: workflows
+    summary: Run Ruff, `ast-grep`, and rule/doc/catalog validators scoped to git-changed and untracked files.
+    mutates: none
+    when_to_use: Fast inner-loop verification of only the files you touched in the working tree or since `BASE=<ref>`.
+    do_not_use_when: Replacing full workspace type checks or pre-PR gates; use `make check` or `make gate`.
+    variables:
+      - name: BASE
+        default: ""
+        description: Optional git commit/ref (resolved via `git rev-parse --verify --end-of-options`) to diff against while still including untracked files.
+    steps:
+      - Collect modified, staged, deleted, and untracked paths via `scripts/check_diff.py`.
+      - Run Ruff lint, Ruff format check, and `ast-grep scan` on changed Python files.
+      - Run `ast-grep test` and full `ast-grep scan` whenever `sgconfig.yml`, `rules/`, or `rule-tests/` were touched or deleted.
+      - Run all five native-rule, doc-link, AST-inventory, Make-catalog, and Codex validators.
+    exit_codes:
+      - "0: All diff-scoped and rule checks passed."
+      - "2: Invalid `BASE` ref, missing tool, or any failing check."
+    examples:
+      - make check-diff
+      - make check-diff BASE=HEAD
+
+  check:
+    group: workflows
+    summary: Full static, type, architecture, rules, OpenSpec, skills, Nix, and offline Rust check without running pytest.
+    mutates: none
+    when_to_use: Verifying every non-test quality gate cleanly before running the full test suite.
+    do_not_use_when: You also need Hypothesis, hot-path, and full coverage pytest execution; use `make gate`.
+    variables:
+      - name: REQUIRE_CODEX
+        default: "0"
+        description: Set `REQUIRE_CODEX=1` to fail closed if `codex` is absent on PATH.
+    steps:
+      - Run `check-fast`, `typecheck`, `imports`, `openspec-check`, `skills-check`, `nix-check`, and `rust-check`.
+    exit_codes:
+      - "0: Every static, architectural, rule, OpenSpec, skills, Nix, and offline Rust gate passed."
+      - "2: One or more static gates failed."
+    examples:
+      - make check
+      - make check REQUIRE_CODEX=1
+
+  test-prop:
+    group: testing
+    summary: Run Hypothesis property-based tests with `--fail-on-skip`.
+    mutates: none
+    when_to_use: Verifying domain/parser/validator invariants with Hypothesis (`HYPOTHESIS_PROFILE=dev|ci|thorough`).
+    do_not_use_when: Running non-property unit tests; use `make test-fast` or `make test`.
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional test files or directories (root `conftest.py` is auto-discovered by pytest).
+      - name: PYTEST_ARGS
+        default: ""
+        description: Optional extra pytest flags such as `-k expr` or `-vv`.
+      - name: HYPOTHESIS_PROFILE
+        default: ci
+        description: Hypothesis profile (`dev`, `ci`, `thorough`, or `nightly`).
+    steps:
+      - Dispatch `uv run --frozen pytest -m property --fail-on-skip -q` via `scripts/check_diff.py --tool pytest-prop`.
+    exit_codes:
+      - "0: All selected property tests passed with zero skips."
+      - "2: Test failure, skipped test, or invalid `FILES`/`PYTEST_ARGS` quoting."
+    examples:
+      - make test-prop
+      - HYPOTHESIS_PROFILE=thorough make test-prop FILES=packages/artagon-eval-dspy/tests/test_dspy_module.py
+
+  test-hotpath:
+    group: testing
+    summary: Run ADR-0012 `-P -s -m` hot-path shim performance and zero-heavy-import tests.
+    mutates: none
+    when_to_use: After editing `shims/`, `materializer_shim.py`, or verifying trampoline startup latency budgets.
+    do_not_use_when: Running concurrent heavy workloads on the same CPU if strict millisecond latency budgets are active.
+    variables:
+      - name: PYTEST_ARGS
+        default: ""
+        description: Optional extra pytest flags.
+    steps:
+      - Dispatch `uv run --frozen pytest -m hotpath --fail-on-skip -q` via `scripts/check_diff.py --tool pytest-hotpath`.
+    exit_codes:
+      - "0: All hot-path contract tests passed with zero skips."
+      - "2: Hot-path latency or import contract regression."
+    examples:
+      - make test-hotpath
+
+  test-typing:
+    group: testing
+    summary: Run compile-time negative typing contract tests (`-m typing --fail-on-skip`).
+    mutates: none
+    when_to_use: After modifying static types, protocols, NewTypes, or mypy/basedpyright config.
+    do_not_use_when: Running fast unit tests; negative typing tests invoke typecheckers in subprocesses.
+    variables: []
+    steps:
+      - Run `uv run --frozen pytest -m typing --fail-on-skip -q`.
+    exit_codes:
+      - "0: All negative typing contracts passed with zero skips."
+      - "2: Typing contract regression or skip detected."
+    examples:
+      - make test-typing
+
+  test-rust-e2e:
+    group: testing
+    summary: Build release Rust hook binaries and run prebuilt-only Python-to-Rust E2E tests (`AGENT_GEN_HOOKS_NO_BUILD=1`).
+    mutates: workspace
+    when_to_use: Verifying end-to-end Python hook projection, deployment-bound dispatch, and live Rust hook-server evaluation.
+    do_not_use_when: Running strictly read-only checks without building `rust/agent-gen-hooks-rs/target/release/`.
+    variables: []
+    steps:
+      - Build release binaries via `cargo build --release --locked --workspace`.
+      - Run `AGENT_GEN_HOOKS_NO_BUILD=1 uv run --frozen pytest packages/artagon-agent-gen/tests -m rust_e2e --fail-on-skip -q`.
+    exit_codes:
+      - "0: Release binaries built and all live Rust E2E tests passed with zero skips."
+      - "2: Rust build failure or E2E contract failure."
+    examples:
+      - make test-rust-e2e
+
+  agent-gen-test:
+    group: testing
+    summary: Run `artagon-agent-gen` tests and enforce `>= 85%` pure branch coverage on fresh JSON output.
+    mutates: none
+    when_to_use: Verifying `packages/artagon-agent-gen` unit/property tests and its pure branch coverage floor (`covered_branches / num_branches >= 85%`).
+    do_not_use_when: Running workspace-wide coverage across all packages; use `make gate`.
+    variables:
+      - name: HYPOTHESIS_PROFILE
+        default: ci
+        description: Hypothesis profile (`dev`, `ci`, `thorough`, or `nightly`).
+    steps:
+      - Run `pytest packages/artagon-agent-gen/tests -m "not typing and not rust_e2e" --cov=artagon_agent_gen --cov-branch --cov-fail-under=0 --cov-report=json:<tmp> --fail-on-skip -q`.
+      - Verify pure branch ratio `>= 85%` on the fresh JSON report via `scripts/check_branch_coverage.py`.
+    exit_codes:
+      - "0: All agent-gen tests passed with zero skips and pure branch ratio >= 85%."
+      - "2: Test failure, skip, stale report, or pure branch coverage below 85%."
+    examples:
+      - make agent-gen-test
+
+  test-fast:
+    group: testing
+    summary: Run fast non-slow unit tests (scoped to `FILES` when set).
+    mutates: none
+    when_to_use: Rapid targeted unit testing during implementation before running the full suite.
+    do_not_use_when: Performing final pre-PR sign-off; use `make gate` instead.
+    variables:
+      - name: FILES
+        default: ""
+        description: Optional test file/directory paths (`./` added for `@`-prefixed names; root `conftest.py` auto-discovered).
+      - name: PYTEST_ARGS
+        default: ""
+        description: Optional extra pytest flags such as `-k expr`.
+    steps:
+      - Dispatch `uv run --frozen pytest -m "not slow"` (or `"not slow and not property"` when `FILES` is empty) with `--fail-on-skip -q`.
+    exit_codes:
+      - "0: Selected fast tests passed with zero skips."
+      - "2: Test failure, unexpected skip, or invalid quoting."
+    examples:
+      - make test-fast FILES=tests/test_check_repo_rules.py
+      - make test-fast FILES=packages/artagon-eval-core/tests PYTEST_ARGS="-k codex"
+
+  test:
+    group: testing
+    summary: Run the full workspace pytest suite with `--fail-on-skip`.
+    mutates: none
+    when_to_use: Running all unit, property, integration, and slow tests without running the static/lint gates.
+    do_not_use_when: Performing full pre-PR parity sign-off with coverage; use `make gate`.
+    variables:
+      - name: PYTEST_ARGS
+        default: ""
+        description: Optional extra pytest flags.
+    steps:
+      - Dispatch `uv run --frozen pytest --fail-on-skip -q` via `scripts/check_diff.py --tool pytest-all`.
+    exit_codes:
+      - "0: Every workspace test passed with zero skips."
+      - "2: One or more tests failed or skipped."
+    examples:
+      - make test
+
+  gate:
+    group: release
+    summary: Full polyglot pre-PR parity gate (`check` + `security` + online Rust checks/tests/E2E + typing + pure branch coverage + hot-path + workspace `--cov`).
+    mutates: none
+    when_to_use: Final verification before opening or updating a pull request or closing an implementation epic.
+    do_not_use_when: Running quick edit-loop checks; use `make check-diff` or `make check-fast`. Refuses `FILES=` and `PYTEST_ARGS=` narrowing.
+    variables:
+      - name: REQUIRE_CODEX
+        default: "0"
+        description: Set `REQUIRE_CODEX=1` to fail closed if `codex` is absent on PATH.
+    steps:
+      - Refuse non-empty `FILES` or `PYTEST_ARGS` with exit `2`.
+      - Run `$(MAKE) check` and `$(MAKE) security`.
+      - Run Rust `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, online 4-graph `scripts/run_cargo_deny.py --mode online`, `$(MAKE) rust-test`, and `$(MAKE) test-rust-e2e`.
+      - Run `$(MAKE) test-typing`, `$(MAKE) agent-gen-test` (fresh-JSON pure `>= 85%` branch ratio), `pytest -m hotpath --fail-on-skip -q`, and `pytest -m "not typing and not rust_e2e" --cov --fail-on-skip -q`.
+    exit_codes:
+      - "0: Complete polyglot pre-PR parity gate passed with zero skips and coverage >= 85%."
+      - "2: Narrowing refused or any static/Rust/security/test/coverage check failed."
+    examples:
+      - make gate
+      - make gate REQUIRE_CODEX=1

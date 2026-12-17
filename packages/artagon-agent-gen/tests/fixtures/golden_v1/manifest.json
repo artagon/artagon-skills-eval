@@ -1,0 +1,166 @@
+{
+  "note": "Byte-exact v1 baseline snapshots captured before v2 refactor ([FABLE-5]). Zero host-local paths.",
+  "schema_version": "agent-gen-golden-v1/v1",
+  "suites": {
+    "mcp_global_multi_provider": {
+      "files": {
+        ".claude.json": {
+          "byte_length": 819,
+          "fixture_file": "mcp_global_multi_provider/_dot_claude.json.golden",
+          "sha256": "ebc664145f07f1d958b9dca3848b9d3646b562f8fec2682f232e41de1548191f"
+        },
+        ".claude/settings.json": {
+          "byte_length": 2367,
+          "fixture_file": "mcp_global_multi_provider/_dot_claude/settings.json.golden",
+          "sha256": "859651e4821513ba36ae4b8bb27b4f602ff6801559fb849fd61db49c3e9a9e6e"
+        },
+        ".config/agents/config.toml": {
+          "byte_length": 5216,
+          "fixture_file": "mcp_global_multi_provider/_dot_config/agents/config.toml.golden",
+          "sha256": "cee012de31022794ebcc2f1fe92b306ca1a6e1fa7fd157d1ff37263ed06327f0"
+        },
+        ".copilot/mcp-config.json": {
+          "byte_length": 861,
+          "fixture_file": "mcp_global_multi_provider/_dot_copilot/mcp-config.json.golden",
+          "sha256": "9bb99ecf65ec38e776da395c40f668c2f8e0d152da0b4493f7e0b968379e18d1"
+        },
+        ".gemini/config/mcp_config.json": {
+          "byte_length": 716,
+          "fixture_file": "mcp_global_multi_provider/_dot_gemini/config/mcp_config.json.golden",
+          "sha256": "43273beebda79a9b70020d082b317c06d4f82385dacc2cbae767c629125805c3"
+        },
+        ".grok/config.toml": {
+          "byte_length": 635,
+          "fixture_file": "mcp_global_multi_provider/_dot_grok/config.toml.golden",
+          "sha256": "173ffc7ef84118e91117e23fdb2b37ed408c2dc5df5763a1f24e7f456e0b2cb5"
+        },
+        ".kimi-code/mcp.json": {
+          "byte_length": 778,
+          "fixture_file": "mcp_global_multi_provider/_dot_kimi-code/mcp.json.golden",
+          "sha256": "d7da9acd2f600e00b40a728a24188aa641df423d75a50b7814ba78f600e51e37"
+        }
+      },
+      "spec_rel_to_repo": "packages/artagon-agent-gen/tests/fixtures/mcp/valid/01_global_multi_provider_bundle.yaml"
+    },
+    "mcp_project_trusted": {
+      "files": {
+        ".agents/mcp_config.json": {
+          "byte_length": 550,
+          "fixture_file": "mcp_project_trusted/_dot_agents/mcp_config.json.golden",
+          "sha256": "f38fad12567ae5cd58a122f60210794f7395932d31f1a6fbe1f95742b28a67c3"
+        },
+        ".claude/settings.local.json": {
+          "byte_length": 2553,
+          "fixture_file": "mcp_project_trusted/_dot_claude/settings.local.json.golden",
+          "sha256": "5e2e5f1c1997dc6c51731715073ca0dcaa40ced506506a02b4f1cacd5256ba87"
+        },
+        ".codex/config.toml": {
+          "byte_length": 5523,
+          "fixture_file": "mcp_project_trusted/_dot_codex/config.toml.golden",
+          "sha256": "f116af778013b5ef7874ccec6cbda97a49d3644eac6c3cd41ee3e2614599f318"
+        },
+        ".grok/config.toml": {
+          "byte_length": 419,
+          "fixture_file": "mcp_project_trusted/_dot_grok/config.toml.golden",
+          "sha256": "676e01c6c0d5075079ccb23c64f4835333f929fd6704926ca648d987583e26a7"
+        },
+        ".kimi-code/mcp.json": {
+          "byte_length": 654,
+          "fixture_file": "mcp_project_trusted/_dot_kimi-code/mcp.json.golden",
+          "sha256": "c1379425eb24b7a519d070100a166973270ea4584b704ae2178e2d7d316ff3c9"
+        },
+        ".mcp.json": {
+          "byte_length": 623,
+          "fixture_file": "mcp_project_trusted/_dot_mcp.json.golden",
+          "sha256": "bfca163b5f8543dde80933ff1aa17580c0acfc053ca7b79a0cb5754a11bb8264"
+        }
+      },
+      "spec_rel_to_repo": "packages/artagon-agent-gen/tests/fixtures/mcp/valid/02_project_trusted_dev_bundle.yaml"
+    },
+    "qmd_agents": {
+      "files": {
+        ".claude-plugin/plugin.json": {
+          "byte_length": 481,
+          "fixture_file": "qmd_agents/_dot_claude-plugin/plugin.json.golden",
+          "sha256": "4e6b7f90cdb8a6f187206b2779d77a3ba16f7cdf04cdac214a60c02d45b9886a"
+        },
+        ".copilot-plugin/plugin.json": {
+          "byte_length": 194,
+          "fixture_file": "qmd_agents/_dot_copilot-plugin/plugin.json.golden",
+          "sha256": "2633cc292c88cf8cdce507abc6a39fea02ba731b3b84bf21779350a15702faa6"
+        },
+        ".plugin/plugin.json": {
+          "byte_length": 347,
+          "fixture_file": "qmd_agents/_dot_plugin/plugin.json.golden",
+          "sha256": "fa05db4b1f53da47f10fec3c6b4e8b0e2abf961c0cd72bd81e12e9879b28eed3"
+        },
+        "agents/qmd-researcher.md": {
+          "byte_length": 3917,
+          "fixture_file": "qmd_agents/agents/qmd-researcher.md.golden",
+          "sha256": "86b89333026eb7819ca07b81bb6a2fd81d915c852337e81300bec01ea841139f"
+        },
+        "agents/qmd-troubleshooter.md": {
+          "byte_length": 4355,
+          "fixture_file": "qmd_agents/agents/qmd-troubleshooter.md.golden",
+          "sha256": "e9cbd5e9038141377232be90fce32de5c72a4a157b02dc793ab94f586987af42"
+        },
+        "assets/personas/qmd-researcher.md": {
+          "byte_length": 3614,
+          "fixture_file": "qmd_agents/assets/personas/qmd-researcher.md.golden",
+          "sha256": "bd89701d371d314c3ff0d1d9e00c45ce20f20da8cbb971ec21873e22ede13338"
+        },
+        "assets/personas/qmd-troubleshooter.md": {
+          "byte_length": 3998,
+          "fixture_file": "qmd_agents/assets/personas/qmd-troubleshooter.md.golden",
+          "sha256": "7b5c267ef979fabe5f77138fc4715ecb006194d1025ab1b59ee40534a59155d0"
+        },
+        "cao-profiles/qmd-researcher.md": {
+          "byte_length": 4516,
+          "fixture_file": "qmd_agents/cao-profiles/qmd-researcher.md.golden",
+          "sha256": "ea6ec00af5f662cc18239fceaef5bb7f133db09c818c5fc26220904803d34965"
+        },
+        "cao-profiles/qmd-troubleshooter.md": {
+          "byte_length": 4972,
+          "fixture_file": "qmd_agents/cao-profiles/qmd-troubleshooter.md.golden",
+          "sha256": "2649f0a063d308f0c538a5b99868fa4b96ea1ca9b5ede979908398d0749e6990"
+        },
+        "claude/agents/qmd-researcher.md": {
+          "byte_length": 4179,
+          "fixture_file": "qmd_agents/claude/agents/qmd-researcher.md.golden",
+          "sha256": "b3cfa0a02a49535433950eea6d1460e95307ccfbdb1c60b8044f5bec8c3ab01f"
+        },
+        "claude/agents/qmd-troubleshooter.md": {
+          "byte_length": 4542,
+          "fixture_file": "qmd_agents/claude/agents/qmd-troubleshooter.md.golden",
+          "sha256": "64dfa9833821b3e3f26391662abf50bcb7afc43dae71cbfb727f8e1ac4140ada"
+        },
+        "codex/agents/qmd-researcher.toml": {
+          "byte_length": 3949,
+          "fixture_file": "qmd_agents/codex/agents/qmd-researcher.toml.golden",
+          "sha256": "a7c1f120cb476dee69be7b3789cf1ea37714991f1f40d6d35ba958adacabd612"
+        },
+        "codex/agents/qmd-troubleshooter.toml": {
+          "byte_length": 4341,
+          "fixture_file": "qmd_agents/codex/agents/qmd-troubleshooter.toml.golden",
+          "sha256": "9f5d5b7b5b61973374672375d9c940e37ac24ae1e3c7a187cf4ec2be5dba20de"
+        },
+        "com.github.copilot/agents/qmd-researcher.agent.md": {
+          "byte_length": 4052,
+          "fixture_file": "qmd_agents/com.github.copilot/agents/qmd-researcher.agent.md.golden",
+          "sha256": "d25b735f5b060de2c5dc85fb2818117a1290853dfde1c3356e57055749a3efdb"
+        },
+        "com.github.copilot/agents/qmd-troubleshooter.agent.md": {
+          "byte_length": 4446,
+          "fixture_file": "qmd_agents/com.github.copilot/agents/qmd-troubleshooter.agent.md.golden",
+          "sha256": "a7a34b5f66b3f43e77d5e7d17503d4388dec0792f2e6544b11ca29b412639929"
+        },
+        "ntm/personas.toml": {
+          "byte_length": 9149,
+          "fixture_file": "qmd_agents/ntm/personas.toml.golden",
+          "sha256": "13fc2a52a94235d7cafd261a78233e5c8cf1483a95805588032bfbaa32fc8b00"
+        }
+      },
+      "spec_rel_to_repo": "packages/artagon-agent-gen/tests/fixtures/upstream/qmd_plugin/agent-gen/agents.yaml"
+    }
+  }
+}

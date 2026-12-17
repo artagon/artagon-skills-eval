@@ -1,0 +1,22 @@
+schema_version: agent-gen/v2
+name: inv-codex-mcp-both
+agents:
+- slug: bad-codex-mcp
+  description: Codex standalone MCP server declaring both command and url.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - codex
+  overrides:
+    codex:
+      scope: project
+      mcp_servers:
+        hybrid:
+          transport: stdio
+          command: srv-bin
+          url: http://127.0.0.1:8181/mcp
+  body:
+    kind: markdown
+    markdown: Read only.

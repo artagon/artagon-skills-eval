@@ -251,6 +251,8 @@ def snapshot_workspace(
     max_files: int = 100_000,
 ) -> EvalResult[WorkspaceSnapshot]:
     """SHA-256 and size of every regular file; a symlink is hashed by its target string."""
+    if is_symlink(workspace):
+        return Error(tamper("symlink_workspace"))
     digests: dict[str, _Digest] = {}
     try:
         for rel, entry in _scan(workspace, "", ignore_top):

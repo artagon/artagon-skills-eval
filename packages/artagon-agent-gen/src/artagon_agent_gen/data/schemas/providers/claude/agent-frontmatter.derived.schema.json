@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude Code custom agent frontmatter",
+  "description": "Current documented agents/*.md metadata. Plugin-loaded agents ignore permissionMode, mcpServers, and hooks.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "guidance.md §7",
+  "type": "object",
+  "required": [
+    "name",
+    "description"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "tools": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "disallowedTools": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "model": {
+      "type": "string"
+    },
+    "permissionMode": {
+      "enum": [
+        "default",
+        "manual",
+        "acceptEdits",
+        "auto",
+        "dontAsk",
+        "bypassPermissions",
+        "plan"
+      ]
+    },
+    "maxTurns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "skills": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "mcpServers": {
+      "oneOf": [
+        {
+          "type": "array"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "hooks": {
+      "type": "object"
+    },
+    "memory": {
+      "enum": [
+        "user",
+        "project",
+        "local"
+      ]
+    },
+    "background": {
+      "type": "boolean"
+    },
+    "effort": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "isolation": {
+      "const": "worktree"
+    },
+    "color": {
+      "enum": [
+        "red",
+        "blue",
+        "green",
+        "yellow",
+        "purple",
+        "orange",
+        "pink",
+        "cyan"
+      ]
+    },
+    "initialPrompt": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

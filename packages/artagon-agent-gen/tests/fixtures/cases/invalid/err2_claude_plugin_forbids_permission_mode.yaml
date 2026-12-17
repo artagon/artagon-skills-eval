@@ -1,0 +1,18 @@
+schema_version: agent-gen/v2
+name: inv-claude-plugin-perm
+agents:
+- slug: bad-claude-plugin
+  description: Plugin-scoped Claude agent attempting forbidden permissionMode.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - claude
+  overrides:
+    claude:
+      scope: plugin
+      permissionMode: plan
+  body:
+    kind: markdown
+    markdown: Read only.

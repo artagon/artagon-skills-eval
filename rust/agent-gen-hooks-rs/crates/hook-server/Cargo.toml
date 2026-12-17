@@ -1,0 +1,67 @@
+[package]
+name = "hook-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Multi-transport async hook policy daemon (UDS, TLS 1.3 loopback HTTPS, opt-in loopback HTTP, stdio) and agent-gen-hooks CLI."
+
+[lints]
+workspace = true
+
+[lib]
+name = "hook_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "agent-gen-hooks"
+path = "src/bin/agent_gen_hooks.rs"
+
+[features]
+default = []
+otlp = [
+    "dep:async-trait",
+    "dep:opentelemetry",
+    "dep:opentelemetry-http",
+    "dep:opentelemetry_sdk",
+    "dep:opentelemetry-otlp",
+    "dep:tracing-opentelemetry",
+    "hyper/client",
+]
+
+[dependencies]
+anstream.workspace = true
+arc-swap.workspace = true
+axum.workspace = true
+clap.workspace = true
+hook-ipc.workspace = true
+hook-policy.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+rcgen.workspace = true
+ring.workspace = true
+rustix.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+signal-hook.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+time = { version = "0.3.55", default-features = false, features = ["std"] }
+tokio = { workspace = true, features = ["io-std", "macros"] }
+tokio-rustls.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+
+# Optional loopback-only OTLP telemetry export (off by default)
+async-trait = { version = "0.1.89", optional = true }
+opentelemetry = { workspace = true, optional = true }
+opentelemetry-http = { version = "0.33.1", default-features = false, optional = true }
+opentelemetry-otlp = { workspace = true, optional = true }
+opentelemetry_sdk = { workspace = true, optional = true }
+tracing-opentelemetry = { workspace = true, optional = true }

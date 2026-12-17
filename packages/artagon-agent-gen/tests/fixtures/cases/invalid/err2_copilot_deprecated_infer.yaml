@@ -1,0 +1,17 @@
+schema_version: agent-gen/v2
+name: inv-copilot-infer
+agents:
+- slug: bad-copilot
+  description: Copilot agent using retired infer key.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - copilot
+  overrides:
+    copilot:
+      infer: true
+  body:
+    kind: markdown
+    markdown: Read only.

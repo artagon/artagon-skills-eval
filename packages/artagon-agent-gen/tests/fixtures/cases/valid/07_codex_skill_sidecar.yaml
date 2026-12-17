@@ -1,0 +1,54 @@
+schema_version: agent-gen/v2
+name: codex-sidecar-kit
+description: Focused Codex agent + skills/*/agents/openai.yaml metadata sidecar fixture.
+agents:
+- slug: docs-assistant
+  description: Read-only Codex documentation assistant with explicit openai.yaml skill sidecar.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_search
+  - kind: web_search
+  targets:
+  - codex
+  overrides:
+    codex:
+      scope: plugin_staged
+      model_reasoning_effort: medium
+      model_reasoning_summary: auto
+      model_verbosity: low
+      service_tier: standard
+      web_search: cached
+      nickname_candidates:
+      - DocBot
+      - Guide
+      emit_skill_sidecar: true
+      skill_sidecar_path: skills/docs-assistant/agents/openai.yaml
+      skill_sidecar:
+        display_name: Docs Assistant
+        short_description: Read-only documentation lookup and synthesis
+        default_prompt: Answer documentation questions with exact section citations.
+        allow_implicit_invocation: false
+        tool_dependencies:
+        - type: mcp
+          value: docs-mcp
+          description: Primary documentation MCP endpoint
+          transport: streamable_http
+          url: https://docs.example.invalid/mcp
+        - type: mcp
+          value: local-index
+          description: Local stdio documentation index
+          transport: stdio
+      permissions:
+        kind: sandbox
+        sandbox_mode: read-only
+  body:
+    kind: markdown
+    markdown: '# docs-assistant
+
+
+      Answer documentation questions read-only with exact citations and never mutate files.
+
+      '

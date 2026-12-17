@@ -1,0 +1,10 @@
+{
+  "schema": "artagon/ntm-native-type-mappings/v1",
+  "research": "docs/research/evidence/ntm-beads-workflow-2026-11-05/native-subagent-contract.md",
+  "pricing_verified": false,
+  "types": [
+    {"cli":"claude-code","type":"haiku","model_pattern":"^claude-haiku-[A-Za-z0-9._-]+$","selector":"$model","route":"ordinary-custom","selector_status":"documented-runtime-unverified"},
+    {"cli":"codex-cli","type":"luna","model_pattern":"^gpt-[0-9]+([.][0-9]+)?-luna$","selector":"$model","route":"standalone","selector_status":"standalone-versus-legacy-unverified"},
+    {"cli":"antigravity","type":"flash","model_pattern":"^gemini-[0-9]+([.][0-9]+)?-flash-(low|medium|high)$","selector":"flash","route":"custom","selector_status":"alias-resolution-unverified"}
+  ]
+}

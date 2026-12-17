@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Nix](https://img.shields.io/badge/nix-nixos--26.05-blue)
-![OpenSpec](https://img.shields.io/badge/OpenSpec-2.1.0-blue)
+![OpenSpec](https://img.shields.io/badge/OpenSpec-2.4.0-blue)
 
 Evaluate Agent Skills and compare CLI harness campaigns across Claude, Codex, Copilot, and Antigravity. The workspace provides skill linting, evaluation workflows, campaign tooling, trace analysis, and optional adapters. See [ABOUT.md](ABOUT.md) for architecture and design guarantees.
 
@@ -25,6 +25,7 @@ Install optional integrations with the tool, or into an existing Python environm
 uv tool install 'artagon-skills-eval[waza,skillspec,dspy,skillopt,evoskill,phoenix,mlflow]'
 uv pip install 'artagon-skills-eval[waza,skillspec,dspy,skillopt,evoskill,phoenix,mlflow]'
 uv tool install 'artagon-skills-eval[all-adapters]'
+uv tool install 'artagon-skills-eval[agent-gen]'
 uv pip install 'artagon-skills-eval[mlflow-skinny]'
 ```
 
@@ -36,8 +37,11 @@ From a checkout, run the locked workspace or use the Nix flake:
 uv sync --frozen
 uv run --frozen harness-eval version
 uv run --frozen skill-eval version
+uv run --frozen agent-gen --version
 nix run . -- --help
 nix run .#skill-lint -- --help
+nix run .#agent-gen -- --help
+nix build .#agent-gen-hooks
 nix develop .#dev
 nix develop .#skillopt
 ```
@@ -85,6 +89,17 @@ Run `skill-eval COMMAND --help` for the required paths and options.
 | `report`, `purge` | Render a redacted campaign report or remove a confined run directory. |
 | `ntm-lab` | Analyze paired NTM lab evidence and lane health; requires `--experiment`. |
 
+### `agent-gen` and Rust hook runtime
+
+`artagon-agent-gen` ([packages/artagon-agent-gen](packages/artagon-agent-gen/README.md)) compiles multi-harness agent, skill, hook, plugin, NTM, CAO, and MCP specifications (`agent-gen/v2`) and pairs with the isolated Rust hook-policy runtime under [rust/agent-gen-hooks-rs](rust/agent-gen-hooks-rs/Cargo.toml) (`agent-gen-hooks` and `agent-gen-hook-dispatch`).
+
+| Command | Purpose |
+| --- | --- |
+| `compile`, `check`, `validate`, `inspect` | Compile specs atomically, detect metadata-only drift (`exit 10`), validate schemas, and inspect bundles. |
+| `targets`, `schema` | Inspect the 15-harness capability registry and export Draft 2020-12 JSON Schemas. |
+| `mcp`, `skills`, `hooks`, `plugins` | Manage multi-provider MCP configs, portable skills/APM archives, operator-trusted hooks, and 8-manifest plugins. |
+| `lint` | Run AST-based Markdown, link, security, and `31/31` provider-schema linting (`text`, `json`, `sarif`). |
+
 ### Other entry points
 
 `skill-lint` validates skills selected by `--skills-dir`, `--plugin-dir`, or `--all-plugins`. Use `--repo-root` to select the repository. `skill-eval lint` uses the same linter.
@@ -120,26 +135,21 @@ EvoSkill reports `os_sandbox_active=True` only when candidates run inside the OS
 
 ## Verification
 
-From a checkout with the development dependencies installed, run:
+From a checkout with the development dependencies installed, use the root [Makefile](Makefile) (`make help` lists all targets):
 
 ```bash
-openspec validate --all --strict
-uv run --frozen pytest -q
-uv run --frozen pytest -m property --fail-on-skip -q
-uv run --frozen pytest -m hotpath --fail-on-skip -q
-uv run --frozen ruff check
-uv run --frozen ruff format --check
-uv run --frozen mypy
-uv run --frozen basedpyright
-uv run --frozen radon cc -n C packages/*/src
-uv run --frozen lint-imports
-ast-grep test --config sgconfig.yml
-ast-grep scan --config sgconfig.yml
-uv run --frozen skill-lint --plugin-dir .
-uv run --frozen skill-eval generate --check --repo-root .
+make check-fast      # ruff lint/format, exit-safe radon, 300-LOC, ast-grep, native agent rules
+make check-diff      # fast checks scoped to git-changed files
+make rules-check     # validate Claude/Agy/Codex native rules, links, and policy files
+make check           # full static, architecture, OpenSpec, skills, and Nix offline checks
+make rust-check      # cargo fmt, clippy -D warnings, and offline 4-graph cargo-deny
+make rust-test       # locked Rust workspace, client-http, and otlp feature tests
+make agent-gen-test  # agent-gen tests + fresh-JSON >= 85% pure branch coverage check
+make security        # Bandit static security scan on packages/artagon-agent-gen/src
+make gate            # full polyglot pre-PR parity gate (Python + Rust + coverage, --fail-on-skip)
 ```
 
-Use `harness-eval-nix-check check --offline` for the offline Nix selfcheck. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
+Use `make nix-check` (`harness-eval-nix-check --offline`) for the offline Nix selfcheck. See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
 
 ## Project information
 

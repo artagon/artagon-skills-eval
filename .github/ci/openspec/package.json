@@ -4,6 +4,6 @@
   "private": true,
   "description": "CI dependency pin for OpenSpec CLI",
   "dependencies": {
-    "@fission-ai/openspec": "2.1.0"
+    "@fission-ai/openspec": "2.4.0"
   }
 }

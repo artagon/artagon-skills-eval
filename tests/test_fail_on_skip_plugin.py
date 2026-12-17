@@ -13,7 +13,7 @@ import pytest
 
 
 def _load_conftest_module() -> ModuleType:
-    conftest_src = Path(__file__).resolve().with_name("conftest.py")
+    conftest_src = Path(__file__).resolve().parents[1] / "conftest.py"
     spec = importlib.util.spec_from_file_location("workspace_conftest_under_test", conftest_src)
     assert spec is not None
     assert spec.loader is not None
@@ -23,7 +23,7 @@ def _load_conftest_module() -> ModuleType:
 
 
 def _prepare_isolated_suite(tmp_path: Path) -> list[str]:
-    conftest_src = Path(__file__).resolve().with_name("conftest.py")
+    conftest_src = Path(__file__).resolve().parents[1] / "conftest.py"
     _ = shutil.copyfile(conftest_src, tmp_path / "conftest.py")
     _ = (tmp_path / "pyproject.toml").write_text(
         '[tool.pytest.ini_options]\ntestpaths = ["."]\n',
@@ -221,3 +221,101 @@ def test_subprocess_keyboard_interrupt_after_skip_preserves_exit_code_2(tmp_path
     res = _run_pytest(tmp_path, [*base_cmd, "--fail-on-skip", str(interrupt_file)])
     assert res.returncode == int(pytest.ExitCode.INTERRUPTED), res.stdout + res.stderr
     assert "1 skipped" in res.stdout
+
+
+def test_four_execution_modes_pass_and_deliberate_skip_pairs(tmp_path: Path) -> None:
+    """QA-03: Verify pass (rc=0) and deliberate-skip (rc=1) pairs across all 4 real execution modes."""
+    repo_root = Path(__file__).resolve().parents[1]
+    standalone_plugin_src = (
+        repo_root
+        / "packages"
+        / "artagon-agent-gen"
+        / "tests"
+        / "_support"
+        / "standalone_pytest_plugin.py"
+    )
+    pair_body = (
+        "import pytest\n\n"
+        "def test_pass_node() -> None:\n"
+        "    assert 1 + 1 == 2\n\n"
+        "def test_deliberate_skip_node() -> None:\n"
+        '    pytest.skip("deliberate skip probe")\n'
+    )
+
+    # Mode 1: Workspace root conftest.py layout
+    m1 = tmp_path / "m1_workspace"
+    m1.mkdir()
+    _ = shutil.copyfile(repo_root / "conftest.py", m1 / "conftest.py")
+    _ = (m1 / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\ntestpaths = ["."]\n', encoding="utf-8"
+    )
+    m1_test = m1 / "test_pair.py"
+    _ = m1_test.write_text(pair_body, encoding="utf-8")
+
+    # Mode 2: Member package layout inheriting root conftest.py
+    m2 = tmp_path / "m2_member"
+    m2_sub = m2 / "packages" / "artagon-agent-gen" / "tests"
+    m2_sub.mkdir(parents=True)
+    _ = shutil.copyfile(repo_root / "conftest.py", m2 / "conftest.py")
+    _ = (m2 / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\ntestpaths = ["packages"]\n', encoding="utf-8"
+    )
+    m2_test = m2_sub / "test_pair.py"
+    _ = m2_test.write_text(pair_body, encoding="utf-8")
+
+    # Mode 3: Standalone extracted sdist layout using `-p tests._support.standalone_pytest_plugin`
+    m3 = tmp_path / "m3_sdist"
+    m3_support = m3 / "tests" / "_support"
+    m3_support.mkdir(parents=True)
+    _ = (m3 / "tests" / "_support" / "__init__.py").write_text("", encoding="utf-8")
+    _ = shutil.copyfile(standalone_plugin_src, m3_support / "standalone_pytest_plugin.py")
+    m3_test = m3 / "tests" / "test_pair.py"
+    _ = m3_test.write_text(pair_body, encoding="utf-8")
+
+    # Mode 4: Standalone layout via direct plugin import from member root
+    m4 = tmp_path / "m4_direct"
+    m4_support = m4 / "tests" / "_support"
+    m4_support.mkdir(parents=True)
+    _ = (m4 / "tests" / "_support" / "__init__.py").write_text("", encoding="utf-8")
+    _ = shutil.copyfile(standalone_plugin_src, m4_support / "standalone_pytest_plugin.py")
+    m4_test = m4 / "tests" / "test_pair.py"
+    _ = m4_test.write_text(pair_body, encoding="utf-8")
+
+    modes: tuple[tuple[str, Path, list[str], Path], ...] = (
+        ("workspace", m1, ["-c", str(m1 / "pyproject.toml")], m1_test),
+        ("member", m2, ["-c", str(m2 / "pyproject.toml")], m2_test),
+        (
+            "sdist-importlib",
+            m3,
+            ["--import-mode=importlib", "-p", "tests._support.standalone_pytest_plugin"],
+            m3_test,
+        ),
+        (
+            "standalone-direct",
+            m4,
+            ["-p", "tests._support.standalone_pytest_plugin"],
+            m4_test,
+        ),
+    )
+
+    for label, cwd, extra_flags, test_file in modes:
+        base = [
+            sys.executable,
+            "-B",
+            "-m",
+            "pytest",
+            "-p",
+            "no:cacheprovider",
+            *extra_flags,
+            "--fail-on-skip",
+            "-v",
+        ]
+        pass_res = _run_pytest(cwd, [*base, f"{test_file}::test_pass_node"])
+        assert pass_res.returncode == 0, f"{label} pass failed: {pass_res.stdout + pass_res.stderr}"
+        assert "test_pass_node PASSED" in pass_res.stdout
+
+        skip_res = _run_pytest(cwd, [*base, f"{test_file}::test_deliberate_skip_node"])
+        assert skip_res.returncode == 1, (
+            f"{label} skip failed to exit 1: {skip_res.stdout + skip_res.stderr}"
+        )
+        assert "test_deliberate_skip_node SKIPPED" in skip_res.stdout

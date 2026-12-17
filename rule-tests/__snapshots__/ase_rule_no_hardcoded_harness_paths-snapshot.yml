@@ -1,0 +1,26 @@
+id: ase_rule_no_hardcoded_harness_paths
+snapshots:
+  "auth_dir = home / \".codex\"\n":
+    labels:
+    - source: .codex
+      style: primary
+      start: 19
+      end: 25
+  "is_nix = str(real_path).startswith(\"/nix/store/\")\n":
+    labels:
+    - source: /nix/store/
+      style: primary
+      start: 36
+      end: 47
+  "receipt = layout.trace / \"shim-exec.json\"\n":
+    labels:
+    - source: shim-exec.json
+      style: primary
+      start: 26
+      end: 40
+  "usage = layout.trace / \"usage.json\"\n":
+    labels:
+    - source: usage.json
+      style: primary
+      start: 24
+      end: 34

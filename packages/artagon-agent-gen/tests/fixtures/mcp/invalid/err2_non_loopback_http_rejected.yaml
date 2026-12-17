@@ -1,0 +1,7 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+servers:
+  insecure-remote:
+    transport: http
+    url: http://example.com/mcp

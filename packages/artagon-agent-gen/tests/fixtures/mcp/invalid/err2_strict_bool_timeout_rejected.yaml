@@ -1,0 +1,9 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+servers:
+  bool-timeout:
+    transport: http
+    url: http://127.0.0.1:8090/servers/context7/mcp
+    timeouts:
+      startup_timeout_sec: true

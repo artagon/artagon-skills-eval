@@ -1,0 +1,7 @@
+{
+  "name": "artagon-qmd",
+  "version": "0.1.0",
+  "description": "GitHub Copilot CLI plugin entry point for artagon-qmd.",
+  "skills": "./skills/",
+  "agents": "./com.github.copilot/agents/"
+}

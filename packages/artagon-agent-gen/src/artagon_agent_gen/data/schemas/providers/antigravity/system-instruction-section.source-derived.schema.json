@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity SystemInstructionSection",
+  "description": "Source-derived fallback; regenerate from the installed SDK.",
+  "x-schema-status": "source-derived-fallback",
+  "x-source": "agy.md §6.4",
+  "type": "object",
+  "required": [
+    "content"
+  ],
+  "properties": {
+    "content": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "default": "user_system_instructions"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,662 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NTM swarm lifecycle event",
+  "description": "Packet shape only. Producers and consumers must compare event_id to its component values, verify assignment identity, enforce per-event sequence ordering and the 256 KiB report_json byte limit; see references/event-protocol.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "event_id",
+    "event",
+    "swarm",
+    "round",
+    "lane",
+    "nonce",
+    "seq",
+    "ts",
+    "fields"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ntm-swarm-event/v1"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "event": {
+      "enum": [
+        "ACK",
+        "STATUS",
+        "BLOCKED",
+        "CONTRACT",
+        "ISSUE",
+        "DONE",
+        "NACK"
+      ]
+    },
+    "swarm": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^:\\s]+$"
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "lane": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^:\\s]+$"
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fields": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "ACK": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task"
+      ],
+      "properties": {
+        "task": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "files_reserved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "STATUS": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "step"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "working",
+            "progress",
+            "waiting_tests",
+            "idle"
+          ]
+        },
+        "step": {
+          "type": "string"
+        },
+        "done": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "type": "string"
+        },
+        "pending_event_id": {
+          "type": "string"
+        }
+      }
+    },
+    "BLOCKED": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "detail"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "dialog",
+            "input",
+            "approval",
+            "lease_conflict",
+            "dependency"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^:\\s]+$"
+        }
+      }
+    },
+    "CONTRACT": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "request"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^:\\s]+$"
+        },
+        "request": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ISSUE": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detail"
+      ],
+      "properties": {
+        "detail": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string",
+          "pattern": "^[^:\\s]+$"
+        },
+        "finding_id": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "DONE": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "report",
+        "schema"
+      ],
+      "properties": {
+        "report": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schema": {
+          "enum": [
+            "art-swarm-impl-report/v1",
+            "art-swarm-impl-review/v1"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "failed"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "APPROVE",
+            "APPROVE_WITH_NITS",
+            "NEEDS_FIX"
+          ]
+        },
+        "tests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "passed",
+            "failed",
+            "skipped"
+          ],
+          "properties": {
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "files_touched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "report_json": {
+          "type": "object",
+          "description": "Validated report object. The consumer also enforces the 256 KiB encoded-byte limit and assignment identity."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "schema": {
+                "const": "art-swarm-impl-report/v1"
+              }
+            },
+            "required": [
+              "schema"
+            ]
+          },
+          "then": {
+            "required": [
+              "status"
+            ],
+            "not": {
+              "required": [
+                "verdict"
+              ]
+            },
+            "properties": {
+              "report_json": {
+                "allOf": [
+                  {
+                    "$ref": "art-swarm-impl-report.schema.json"
+                  },
+                  {
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "ok",
+                          "failed"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "schema": {
+                "const": "art-swarm-impl-review/v1"
+              }
+            },
+            "required": [
+              "schema"
+            ]
+          },
+          "then": {
+            "required": [
+              "verdict"
+            ],
+            "not": {
+              "required": [
+                "status"
+              ]
+            },
+            "properties": {
+              "report_json": {
+                "$ref": "art-swarm-impl-review.schema.json"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "NACK": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direction",
+        "reason",
+        "detail"
+      ],
+      "properties": {
+        "direction": {
+          "enum": [
+            "lane_to_lead",
+            "lead_to_lane"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "report": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rejected_done_seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "next_done_seq": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "retry_budget_remaining": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "lane_to_lead"
+              }
+            },
+            "required": [
+              "direction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "prompt_unparsable",
+                  "nonce_mismatch"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "lead_to_lane"
+              }
+            },
+            "required": [
+              "direction"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "report_missing",
+                  "report_invalid",
+                  "nonce_mismatch",
+                  "contract_rejected"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "ACK"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/ACK"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:ACK:[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "STATUS"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/STATUS"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:STATUS:[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "BLOCKED"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/BLOCKED"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:BLOCKED:[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "CONTRACT"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/CONTRACT"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:CONTRACT:[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "ISSUE"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/ISSUE"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:ISSUE:[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "DONE"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/DONE"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:DONE:[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "NACK"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "fields": {
+            "$ref": "#/$defs/NACK"
+          },
+          "event_id": {
+            "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:NACK:(lane_to_lead|lead_to_lane):[1-9][0-9]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "NACK"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "fields": {
+                  "properties": {
+                    "direction": {
+                      "const": "lane_to_lead"
+                    }
+                  },
+                  "required": [
+                    "direction"
+                  ]
+                }
+              },
+              "required": [
+                "fields"
+              ]
+            },
+            "then": {
+              "properties": {
+                "event_id": {
+                  "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:NACK:lane_to_lead:[1-9][0-9]*$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "fields": {
+                  "properties": {
+                    "direction": {
+                      "const": "lead_to_lane"
+                    }
+                  },
+                  "required": [
+                    "direction"
+                  ]
+                }
+              },
+              "required": [
+                "fields"
+              ]
+            },
+            "then": {
+              "properties": {
+                "event_id": {
+                  "pattern": "^[^:\\s]+:r[1-9][0-9]*:[^:\\s]+:[0-9a-f]{32}:NACK:lead_to_lane:[1-9][0-9]*$"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

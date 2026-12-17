@@ -34,6 +34,17 @@ type JsonObject = Mapping[str, object]
 TranscriptFormat = Literal[
     "claude_stream", "codex_exec", "codex_rollout", "agy_stream", "agy_brain", "copilot_events"
 ]
+ReasoningKind = Literal["summary", "thinking", "commentary", "encrypted"]
+
+
+class DecodedReasoning(FrozenModel):
+    """One pre-redacted reasoning, thinking, or commentary entry recovered from a transcript."""
+
+    item_id: NullableOption[RedactedStr] = NOTHING
+    kind: ReasoningKind
+    text: NullableOption[RedactedStr] = NOTHING
+    encrypted_present: bool = False
+    source_format: TranscriptFormat
 
 
 class DecodedToolCall(FrozenModel):
@@ -61,8 +72,10 @@ class DecodedTranscript(FrozenModel):
 
     harness: HarnessName
     source_format: TranscriptFormat
+    session_id: NullableOption[NonEmptyStr] = NOTHING
     observed_model: NullableOption[ModelId] = NOTHING
     tool_calls: tuple[DecodedToolCall, ...] = ()
+    reasoning_items: tuple[DecodedReasoning, ...] = ()
     usage: DecodedUsage = DecodedUsage()
     final_output_text: NullableOption[RedactedStr] = NOTHING
     event_count: NonNegInt = 0

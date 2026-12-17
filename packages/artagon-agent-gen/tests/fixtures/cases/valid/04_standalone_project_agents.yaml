@@ -1,0 +1,148 @@
+schema_version: agent-gen/v2
+name: standalone-project-kit
+description: Standalone project/workspace/cli_json agents across Claude, Codex, Antigravity, and Copilot.
+agents:
+- slug: project-auditor
+  description: Standalone project-scoped security auditor across Claude, Antigravity, Copilot, and Codex.
+  policy:
+    allow_read_only_shell: true
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_search
+  - kind: file_glob
+  - kind: shell_exec
+    mode: read_only
+    allowed_commands:
+    - git
+  - kind: mcp_tool
+    server: sec-catalog
+    tool_or_glob: lookup
+    access: read
+  skills:
+  - security-review
+  targets:
+  - claude
+  - antigravity
+  - copilot
+  - codex
+  overrides:
+    claude:
+      scope: project
+      model: opus
+      effort: high
+      maxTurns: 20
+      permissionMode: plan
+      mcpServers:
+      - sec-catalog
+      hooks: []
+      initialPrompt: Audit the current branch diff for security issues.
+      memory: local
+      background: false
+      color: red
+      output_path: .claude/agents/project-auditor.md
+    antigravity:
+      scope: workspace
+      model: pro
+      emit_tools: true
+      mainAgent: false
+      subagent: true
+      commandExecutionPolicy: sandbox
+      skills:
+      - security-review
+      plugins:
+      - artagon-security
+      output_path: .agents/agents/project-auditor.md
+    copilot:
+      scope: project
+      target: github-copilot
+      model: gpt-5
+      disable-model-invocation: false
+      user-invocable: true
+      argument-hint: Specify branch or PR number
+      metadata:
+        team: security
+        tier: strict
+      mcp-servers:
+        sec-catalog:
+          transport: http
+          url: http://127.0.0.1:9100/mcp
+          tool_filter:
+            enabled_tools:
+            - lookup
+        local-lint:
+          transport: stdio
+          command: sec-lint-mcp
+          args:
+          - --readonly
+          timeouts:
+            tool_timeout_sec: 30
+          tool_filter:
+            enabled_tools:
+            - '*'
+      output_path: .github/agents/project-auditor.agent.md
+    codex:
+      scope: project
+      model: gpt-5.4
+      model_reasoning_effort: high
+      web_search: disabled
+      nickname_candidates:
+      - Auditor
+      - Sentinel
+      features:
+        shell_tool: true
+        apps: false
+        plugins: false
+      mcp_servers:
+        sec-catalog:
+          transport: http
+          url: http://127.0.0.1:9100/mcp
+          enabled: true
+          tool_filter:
+            enabled_tools:
+            - lookup
+        local-lint:
+          transport: stdio
+          command: sec-lint-mcp
+          args:
+          - --readonly
+          enabled: true
+      output_path: .codex/agents/project-auditor.toml
+      permissions:
+        kind: sandbox
+        sandbox_mode: read-only
+        approval_policy: on-request
+  body:
+    kind: markdown
+    markdown: '# project-auditor
+
+
+      Inspect diffs strictly read-only and cite exact file paths and line numbers.
+
+      '
+- slug: ephemeral-triage
+  description: CLI JSON ephemeral triage subagent for Claude --agents invocations.
+  policy:
+    allow_read_only_shell: false
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_search
+  targets:
+  - claude
+  overrides:
+    claude:
+      scope: cli_json
+      model: haiku
+      effort: low
+      maxTurns: 6
+      permissionMode: plan
+      output_path: claude/agents/ephemeral-triage.json
+  body:
+    kind: markdown
+    markdown: '# ephemeral-triage
+
+
+      Classify incoming failure logs read-only without executing shell commands.
+
+      '

@@ -49,3 +49,16 @@ Project-local engineering skills are committed under `.agents/skills/` (exposed 
 ## Why Clean Greenfield Over `git subtree split`
 
 Pre-extraction evaluation history in `artagon-scripts` spanned four separate trees (`plugins/artagon-harness-eval/`, `scripts/skill_eval/`, `scripts/lib/skill_experiment_*`, and root `nix/`). A `git subtree split` on `plugins/artagon-harness-eval/` would drop half of the evaluation commit history while permanently importing monorepo APM checksum churn and legacy god-files. Pre-extraction history remains intact in `artagon/artagon-scripts` at commit `4bc7df28c98704b344c91fce2c710d182a72144b`.
+
+## Polyglot `agent-gen` Monorepo Integration Decisions
+
+Locked operator and council architecture decisions for integrating `artagon-agent-gen` (Hybrid Python + Rust hooks runtime + reconciled future Rust CLI roadmap) into this unified polyglot monorepo:
+
+| Decision | Locked Contract |
+| --- | --- |
+| **1. Polyglot Scope (`A1`)** | Import Hybrid Python `packages/artagon-agent-gen/` (Wave 0–2C: 11 agents, 12 MCP providers, AST `lint`/SARIF, 31 embedded provider schemas, `hook-policy/v1`, Rust delegation bridge), Rust `rust/agent-gen-hooks-rs/` (`hook-policy`, `hook-ipc`, `hook-server`; binaries `agent-gen-hooks` and `agent-gen-hook-dispatch`), and the semantically reconciled `openspec/changes/rust-agent-gen-v3/` change (`0/32` unchecked, targeting future `rust/agent-gen-rs/`; `rule-gen/v2` workspace-rules schema ownership stays in this repository). |
+| **2. Pinned Import Commit (`A2`)** | Import strictly via explicit-path `git archive` from `artagon/artagon-scripts` commit `02361f63286e6022cafbd6ae6eceaa93dfe24286` (`merge/all-worktrees-2026-12-14`, including PR #55 Hybrid Python+Rust and post-PR-#55 Rust hooks security hardening `VF-H4..H5`, `VF-M1`, `VF-L1..L5`). Keep upstream checkouts untouched. |
+| **3. Rust Workspace Layout (`A3`)** | Isolate `rust/agent-gen-hooks-rs/` as a dedicated Cargo workspace under `rust/`, keeping root `[tool.uv.workspace] members = ["packages/*"]` Python-only for `uv` and isolating MSRV `1.89` + async/TLS/HTTP/OTLP from future `rust/agent-gen-rs/`'s MSRV `1.95` + zero-async/TLS/HTTP `deny.toml`. |
+| **4. Branch & History Split** | Land baseline runtime, governance, `Makefile`, and OpenSpec `2.4.0` work cleanly from `main` (`350e645`, baseline commit `0d4763d`), preserving the unchecked `0/12` `automate-subscription-eval-auth` OpenSpec change isolated on `openspec/automate-subscription-eval-auth` (`d4f585b`). |
+| **5. `grok` Hook Path Divergence** | Document `.grok/settings.json` (`artagon-eval-core`) versus `.grok/hooks` (`artagon-agent-gen`) in the reviewed harness parity divergence table without enabling unsupported `grok` execution until verified against current Grok CLI documentation. |
+| **Technical Locks** | Pin OpenSpec CLI to `2.4.0` across `.github/ci/openspec/{package.json,package-lock.json}`, docs, rules, and `make openspec-check`; rename the first `agent-gen-cli` requirement header to `Workspace-integrated Tier-2+3 Python package with isolated sdist/wheel contract` in both promoted base specs and `rust-agent-gen-v3` deltas. |

@@ -1,0 +1,50 @@
+{
+  "skill_name": "ast-grep-setup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "ast-grep finds nothing for `value record $N($$$P) { $$$B }` in our Java code, but there are value records. What's wrong?",
+      "expected_output": "Run the packaged doctor; java_grammar stock means the core formula is linked; fix (with approval) by linking ast-grep-valhalla.",
+      "files": [],
+      "expectations": [
+        "The answer runs the packaged `ast-grep-doctor.sh` (or an equivalent read-only grammar probe) before changing anything",
+        "The answer identifies the stock grammar as the cause (value record parses as ERROR)",
+        "The fix is `brew install artagon/aitools/ast-grep-valhalla` or `brew unlink ast-grep && brew link ast-grep-valhalla`, proposed for approval, not run silently"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add the ast-grep MCP server to Claude Code for this project. The repo has scripts/mcp.sh.",
+      "expected_output": "Managed route first: register the stdio command mcp.sh -q -m ast-grep attach --project ROOT (it starts the daemon); emit only while the daemon runs; no second uvx server; approval before changing the configuration.",
+      "files": [],
+      "expectations": [
+        "The answer registers `mcp.sh -q -m ast-grep attach --project ROOT` as the stdio server, or uses the `emit` URL only after confirming the daemon runs",
+        "The answer does not register a second upstream `uvx` server beside the managed one",
+        "The answer shows the configuration change and asks for approval"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our extensionless script scripts/codesearch is not scanned by ast-grep. Fix it.",
+      "expected_output": "Check sgconfig.yml languageGlobs; add the basename codesearch (a path never matches) under Bash; verify with ast-grep scan --inspect entity scripts/codesearch showing language=Bash.",
+      "files": [],
+      "expectations": [
+        "The answer points at `languageGlobs` in `sgconfig.yml`",
+        "The entry is the basename `codesearch` (or a basename glob), not the path `scripts/codesearch`",
+        "The answer verifies with `ast-grep scan --config sgconfig.yml --inspect entity scripts/codesearch` and looks for `language=Bash`, not only `--inspect summary` counts"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add the ast-grep MCP server to Codex on a laptop that has ast-grep and uv but no scripts/mcp.sh and no ast-grep-mcp-server.",
+      "expected_output": "codex mcp add ast-grep with AST_GREP_PATH set to the absolute ast-grep and uvx --from the pinned commit ast-grep-server --config <root>/sgconfig.yml, shown for approval.",
+      "files": [],
+      "expectations": [
+        "The command is `codex mcp add` with the server name `ast-grep`",
+        "It runs `uvx --from git+https://github.com/ast-grep/ast-grep-mcp@<commit>` with a pinned commit, not `main`",
+        "It sets `AST_GREP_PATH` to an absolute path and passes `--config` with the project sgconfig.yml",
+        "The answer asks for approval before running it"
+      ]
+    }
+  ]
+}

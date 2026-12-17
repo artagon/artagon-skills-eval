@@ -1,0 +1,22 @@
+schema_version: agent-gen/v2
+name: inv-ntm-max-bytes
+agents:
+- slug: long-ntm
+  description: NTM persona whose Stage-1 Markdown part exceeds max_part_bytes.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  targets:
+  - ntm
+  overrides:
+    ntm:
+      max_part_bytes: 64
+  body:
+    kind: markdown
+    markdown: '# Role: long-ntm
+
+
+      This NTM persona body intentionally exceeds the sixty-four byte limit to trigger PolicyViolationError with exit code 3.
+
+      '

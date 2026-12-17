@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon/ntm-worker-resource-inventory/v1",
+  "title": "Committed resource snapshot; never native activation or readiness proof",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "authority",
+    "head",
+    "physical_root",
+    "audience",
+    "role",
+    "domains",
+    "selected_nodes",
+    "resources",
+    "closure_sha256",
+    "declared_capabilities",
+    "readiness_proven"
+  ],
+  "properties": {
+    "schema": {
+      "const": "artagon/ntm-worker-resource-inventory/v1"
+    },
+    "authority": {
+      "const": "resource-inventory-only"
+    },
+    "head": {
+      "$ref": "#/$defs/gitObject"
+    },
+    "physical_root": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^/"
+    },
+    "audience": {
+      "enum": [
+        "parent",
+        "leaf"
+      ]
+    },
+    "role": {
+      "$ref": "#/$defs/id"
+    },
+    "domains": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "selected_nodes": {
+      "type": "array",
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "minItems": 1
+    },
+    "resources": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2048,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "mode",
+          "sha256",
+          "git_blob",
+          "purposes"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/path"
+          },
+          "mode": {
+            "enum": [
+              "0644",
+              "0755"
+            ]
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "git_blob": {
+            "$ref": "#/$defs/gitObject"
+          },
+          "purposes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "resource",
+                "instruction",
+                "provenance"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "closure_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "declared_capabilities": {
+      "$ref": "#/$defs/capabilities"
+    },
+    "readiness_proven": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "allOf": [
+        {
+          "not": {
+            "pattern": "^/|/$|//"
+          }
+        },
+        {
+          "not": {
+            "pattern": "(^|/)\\.\\.?(/|$)"
+          }
+        },
+        {
+          "not": {
+            "pattern": "[\\\\*?\\[\\]\\u0000-\\u001f\\u007f]"
+          }
+        }
+      ]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "direct_shell",
+        "native_mcp",
+        "external_runtime_inputs",
+        "execution_authority"
+      ],
+      "properties": {
+        "direct_shell": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._/-]+$"
+          }
+        },
+        "native_mcp": {
+          "type": "array",
+          "maxItems": 128,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9._/-]+$"
+          }
+        },
+        "external_runtime_inputs": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "not": {
+              "pattern": "[\\u0000-\\u001f\\u007f]"
+            }
+          }
+        },
+        "execution_authority": {
+          "const": false
+        }
+      }
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gitObject": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    }
+  }
+}

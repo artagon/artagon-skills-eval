@@ -1,0 +1,66 @@
+id: py_rule_no_exit_in_domain
+language: Python
+severity: error
+message: Domain modules must not terminate the process or raise CLI exit exceptions; return `Err`/`DomainError` instead.
+note: >-
+  Pure functional core `domain/` modules must never call `sys.exit`, `os._exit`,
+  `exit`, `quit`, or raise `SystemExit`/`typer.Exit`; return typed errors and
+  let `cli/` map exit codes.
+files:
+  - packages/artagon-agent-gen/src/artagon_agent_gen/domain/**/*.py
+rule:
+  any:
+    - pattern: sys.exit($$$ARGS)
+    - pattern: os._exit($$$ARGS)
+    - pattern: exit($$$ARGS)
+    - pattern: quit($$$ARGS)
+    - pattern: typer.Exit($$$ARGS)
+    - pattern: SystemExit($$$ARGS)
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^sys$
+            stopBy: neighbor
+        - has:
+            field: name
+            any:
+              - regex: ^exit$
+              - kind: aliased_import
+                has:
+                  field: name
+                  regex: ^exit$
+                  stopBy: neighbor
+            stopBy: neighbor
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^os$
+            stopBy: neighbor
+        - has:
+            field: name
+            any:
+              - regex: ^_exit$
+              - kind: aliased_import
+                has:
+                  field: name
+                  regex: ^_exit$
+                  stopBy: neighbor
+            stopBy: neighbor
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^typer$
+            stopBy: neighbor
+        - has:
+            field: name
+            any:
+              - regex: ^Exit$
+              - kind: aliased_import
+                has:
+                  field: name
+                  regex: ^Exit$
+                  stopBy: neighbor
+            stopBy: neighbor

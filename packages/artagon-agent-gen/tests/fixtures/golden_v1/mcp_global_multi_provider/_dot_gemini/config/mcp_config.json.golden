@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "agent-mail": {
+      "serverUrl": "http://127.0.0.1:8765/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${AGENT_MAIL_TOKEN}"
+      }
+    },
+    "claude-code-docs": {
+      "serverUrl": "https://code.claude.com/docs/mcp"
+    },
+    "context7": {
+      "serverUrl": "http://127.0.0.1:8090/servers/context7/mcp"
+    },
+    "github": {
+      "command": "github-mcp-server",
+      "args": [
+        "stdio"
+      ],
+      "env": {
+        "GITHUB_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "github-docs": {
+      "serverUrl": "https://api.githubcopilot.com/mcp/readonly"
+    },
+    "openai-docs": {
+      "serverUrl": "https://developers.openai.com/mcp"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: project
+servers:
+  bad-http:
+    transport: http
+    url: https://example.invalid/mcp
+    command: forbidden-bin

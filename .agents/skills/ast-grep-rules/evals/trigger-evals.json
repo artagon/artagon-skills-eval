@@ -1,0 +1,18 @@
+[
+  {"query": "add an ast-grep rule that bans eval in our bash scripts", "should_trigger": true},
+  {"query": "write a rule test with valid and invalid cases for this lint rule", "should_trigger": true},
+  {"query": "update the ast-grep rule snapshots after changing the message", "should_trigger": true},
+  {"query": "why does the ast-grep-scan pre-commit hook fail on my commit", "should_trigger": true},
+  {"query": "add a fix to the no-direct-dotenv-source rule", "should_trigger": true},
+  {"query": "enforce this code pattern in CI with an sgconfig rule", "should_trigger": true},
+  {"query": "ast-grep test is failing for one rule, help me debug it", "should_trigger": true},
+  {"query": "turn this one-off ast-grep query into a permanent repository rule", "should_trigger": true},
+  {"query": "find every function that awaits without try/catch, just this once", "should_trigger": false},
+  {"query": "rewrite every foo() call to bar() across the repo", "should_trigger": false},
+  {"query": "outline the exports of src/", "should_trigger": false},
+  {"query": "is the ast-grep on PATH the Valhalla build", "should_trigger": false},
+  {"query": "add the ast-grep MCP server to Codex", "should_trigger": false},
+  {"query": "run shellcheck on scripts/", "should_trigger": false},
+  {"query": "search for TODO comments with ripgrep", "should_trigger": false},
+  {"query": "who calls dotenv::load", "should_trigger": false}
+]

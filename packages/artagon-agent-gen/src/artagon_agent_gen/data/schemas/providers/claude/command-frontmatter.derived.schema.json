@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claude Code legacy command frontmatter",
+  "description": "Flat commands/*.md compatibility metadata.",
+  "x-schema-status": "derived-from-documentation",
+  "x-source": "guidance.md §6",
+  "type": "object",
+  "properties": {
+    "description": {
+      "type": "string"
+    },
+    "argument-hint": {
+      "type": "string"
+    },
+    "arguments": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "disable-model-invocation": {
+      "type": "boolean"
+    },
+    "allowed-tools": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,71 @@
+id: py_rule_no_arbitrary_types_or_urllib_request
+language: Python
+severity: error
+message: Do not enable `arbitrary_types_allowed=True` or import `urllib.request`/`http.client` in pure domain or shims modules.
+note: >-
+  Domain models must validate closed typed ADTs without `arbitrary_types_allowed=True`.
+  Pure `domain/` and `shims/` modules may use `urllib.parse` for pure URL parsing, but
+  must never import network I/O modules (`urllib.request`, `http.client`).
+files:
+  - packages/artagon-agent-gen/src/artagon_agent_gen/domain/**/*.py
+  - packages/artagon-agent-gen/src/artagon_agent_gen/shims/**/*.py
+rule:
+  any:
+    - kind: keyword_argument
+      all:
+        - has:
+            field: name
+            regex: ^arbitrary_types_allowed$
+            stopBy: neighbor
+        - has:
+            field: value
+            kind: "true"
+            stopBy: neighbor
+    - kind: import_statement
+      has:
+        any:
+          - kind: dotted_name
+            regex: ^(urllib\.request|http\.client)(\.|$)
+          - kind: aliased_import
+            has:
+              field: name
+              kind: dotted_name
+              regex: ^(urllib\.request|http\.client)(\.|$)
+              stopBy: neighbor
+        stopBy: neighbor
+    - kind: import_from_statement
+      any:
+        - has:
+            field: module_name
+            regex: ^(urllib\.request|http\.client)(\.|$)
+            stopBy: neighbor
+        - all:
+            - has:
+                field: module_name
+                regex: ^urllib$
+                stopBy: neighbor
+            - has:
+                field: name
+                any:
+                  - regex: ^request$
+                  - kind: aliased_import
+                    has:
+                      field: name
+                      regex: ^request$
+                      stopBy: neighbor
+                stopBy: neighbor
+        - all:
+            - has:
+                field: module_name
+                regex: ^http$
+                stopBy: neighbor
+            - has:
+                field: name
+                any:
+                  - regex: ^client$
+                  - kind: aliased_import
+                    has:
+                      field: name
+                      regex: ^client$
+                      stopBy: neighbor
+                stopBy: neighbor

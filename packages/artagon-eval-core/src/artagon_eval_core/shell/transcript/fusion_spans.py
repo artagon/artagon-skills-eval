@@ -19,11 +19,16 @@ from artagon_eval_core.domain.trace_models import (
     ToolCallRecord,
 )
 from artagon_eval_core.ports.effects import SecretScrubberPort
-from artagon_eval_core.shell.transcript.common import build_model, sequence_results
+from artagon_eval_core.shell.transcript.common import (
+    DecodedReasoning,
+    build_model,
+    sequence_results,
+)
 from artagon_eval_core.shell.transcript.fusion_hooks import TrialIdentity, lifecycle_key
 from artagon_eval_core.shell.transcript.otel_reducer import ReducedSpan
 
 _TOOL_EVENTS = frozenset({"pretooluse", "posttooluse"})
+_MAX_REASONING_SPANS = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,3 +223,45 @@ def derived_spans(
     """Hook lifecycle, subagent, and fused tool spans parented to the trial root span."""
     specs = (*_hook_specs(identity, events), *_tool_specs(identity, calls))
     return sequence_results(_from_spec(identity, spec, scrubber, name) for spec, name in specs)
+
+
+def _reasoning_attrs(
+    item: DecodedReasoning, scrubber: SecretScrubberPort
+) -> HashTrieMap[str, RedactedJsonValue]:
+    entries: dict[str, RedactedJsonValue] = {
+        "reasoning.kind": scrubber.scrub(item.kind),
+        "reasoning.source_format": scrubber.scrub(item.source_format),
+        "reasoning.encrypted_present": item.encrypted_present,
+    }
+    if item.item_id.is_some():
+        entries["reasoning.item_id"] = item.item_id.value
+    if item.text.is_some():
+        entries["reasoning.text"] = item.text.value
+    return HashTrieMap(entries)
+
+
+def reasoning_spans(
+    identity: TrialIdentity,
+    items: tuple[DecodedReasoning, ...],
+    scrubber: SecretScrubberPort,
+) -> EvalResult[tuple[SpanRecord, ...]]:
+    """Emit bounded redacted transcript `chat` spans for decoded reasoning/thinking items."""
+    root = Some(root_span_id(identity))
+    return sequence_results(
+        _from_spec(
+            identity,
+            _SpanSpec(
+                f"reasoning-{index}",
+                "chat",
+                "transcript",
+                identity.started_wall_ns,
+                identity.started_wall_ns,
+                "ok",
+                root,
+            ),
+            scrubber,
+            f"reasoning:{item.kind}",
+            {"attributes": _reasoning_attrs(item, scrubber)},
+        )
+        for index, item in enumerate(items[:_MAX_REASONING_SPANS])
+    )

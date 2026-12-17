@@ -1,0 +1,6 @@
+interface:
+  display_name: "Cao Agents"
+  short_description: "Launches, messages, and shuts down authorized CAO agent sessions"
+  default_prompt: "Use $cao-agents only because I asked for it explicitly."
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,16 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+# Ban ambient rolling file appenders; use tracing_appender::non_blocking over confined WriteRoot only.
+disallowed-types = [
+    { path = "tracing_appender::rolling::RollingFileAppender", reason = "Use tracing_appender::non_blocking over confined WriteRoot (0o600, O_NOFOLLOW)" },
+    { path = "tracing_appender::rolling::Builder", reason = "Use tracing_appender::non_blocking over confined WriteRoot (0o600, O_NOFOLLOW)" },
+    { path = "tracing_appender::rolling::Rotation", reason = "Use tracing_appender::non_blocking over confined WriteRoot (0o600, O_NOFOLLOW)" },
+]
+
+disallowed-methods = [
+    { path = "tracing_appender::rolling::daily", reason = "Use tracing_appender::non_blocking over confined WriteRoot" },
+    { path = "tracing_appender::rolling::hourly", reason = "Use tracing_appender::non_blocking over confined WriteRoot" },
+    { path = "tracing_appender::rolling::minutely", reason = "Use tracing_appender::non_blocking over confined WriteRoot" },
+    { path = "tracing_appender::rolling::never", reason = "Use tracing_appender::non_blocking over confined WriteRoot" },
+]

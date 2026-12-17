@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Antigravity SubagentConfig",
+  "description": "Source-derived declarative shape; Python callable tools cannot be fully represented in JSON.",
+  "x-schema-status": "source-derived-fallback",
+  "x-source": "agy.md §9",
+  "type": "object",
+  "required": [
+    "name",
+    "description"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "system_instructions": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "./system-instruction-section.source-derived.schema.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capabilities": {
+      "oneOf": [
+        {
+          "$ref": "./subagent-capabilities.source-derived.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tools": {
+      "type": "array",
+      "items": {}
+    }
+  },
+  "additionalProperties": false
+}

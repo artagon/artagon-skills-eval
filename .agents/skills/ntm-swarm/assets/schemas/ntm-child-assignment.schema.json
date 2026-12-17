@@ -1,0 +1,25 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"artagon/ntm-child-assignment/v1",
+  "title":"Controller companion; never provider-native or Mail keys",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema","task_id","attempt_id","parent_identity","context_generation","workspace_generation","source","workspace","role","question","commands","owned_paths","write_policy","skills","expected_tools","deadline","retry_limit","definition","selection_receipt","expected_result"],
+  "properties":{
+    "schema":{"const":"artagon/ntm-child-assignment/v1"},
+    "task_id":{"$ref":"#/$defs/text"},"attempt_id":{"$ref":"#/$defs/text"},
+    "parent_identity":{"$ref":"#/$defs/text"},"context_generation":{"$ref":"#/$defs/text"},
+    "workspace_generation":{"$ref":"#/$defs/text"},"source":{"$ref":"#/$defs/text"},
+    "workspace":{"$ref":"#/$defs/text"},
+    "role":{"enum":["build-test","code-intelligence","documentation","routine"]},
+    "question":{"$ref":"#/$defs/text"},"commands":{"$ref":"#/$defs/strings"},
+    "owned_paths":{"$ref":"#/$defs/strings"},
+    "write_policy":{"enum":["read-only-task","owned-paths","build-outputs"]},
+    "skills":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["id","physical_root","digest","resources"],"properties":{"id":{"$ref":"#/$defs/text"},"physical_root":{"$ref":"#/$defs/text"},"digest":{"$ref":"#/$defs/text"},"resources":{"$ref":"#/$defs/strings"}}}},
+    "expected_tools":{"$ref":"#/$defs/strings"},"deadline":{"$ref":"#/$defs/text"},
+    "retry_limit":{"type":"integer","minimum":0,"maximum":3},
+    "definition":{"type":"object","additionalProperties":false,"required":["path","digest","route"],"properties":{"path":{"$ref":"#/$defs/text"},"digest":{"$ref":"#/$defs/text"},"route":{"enum":["ordinary-custom","standalone","custom"]}}},
+    "selection_receipt":{"$ref":"#/$defs/text"},"expected_result":{"$ref":"#/$defs/text"}
+  },
+  "$defs":{"text":{"type":"string","minLength":1},"strings":{"type":"array","items":{"$ref":"#/$defs/text"},"uniqueItems":true}}
+}

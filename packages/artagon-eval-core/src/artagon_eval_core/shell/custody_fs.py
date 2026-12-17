@@ -26,7 +26,13 @@ from artagon_eval_core.domain.primitives import (
 )
 from artagon_eval_core.ports.effects import FilesystemPort
 
-__all__ = ["PosixFilesystemPort", "is_symlink", "open_regular_nofollow", "tamper"]
+__all__ = [
+    "PosixFilesystemPort",
+    "atomic_write_mode",
+    "is_symlink",
+    "open_regular_nofollow",
+    "tamper",
+]
 
 _READ_FLAGS: Final[int] = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 _CREATE_FLAGS: Final[int] = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -128,6 +134,28 @@ def _require_dir(path: Path) -> EvalResult[Path]:
     return Ok(path) if is_dir else Error(tamper("scratch_dir_missing"))
 
 
+def atomic_write_mode(path: Path, data: bytes, *, mode: int) -> EvalResult[None]:
+    """Atomically write `data` to non-symlink `path` with exact owner-only `mode`."""
+    if mode & 0o077:
+        return Error(tamper("unsafe_file_mode"))
+    if is_symlink(path) or is_symlink(path.parent):
+        return Error(tamper("symlink_write_target"))
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
+    try:
+        fd = os.open(tmp, _CREATE_FLAGS, mode)
+        with os.fdopen(fd, "wb") as handle:
+            os.fchmod(handle.fileno(), mode)
+            _ = handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except OSError:
+        _ = _discard(tmp)
+        return Error(tamper("atomic_write_failed"))
+    _ = _fsync_dir(path.parent)
+    return Ok(None)
+
+
 def _decode_utf8(data: bytes) -> EvalResult[str]:
     try:
         return Ok(data.decode("utf-8"))
@@ -172,21 +200,7 @@ class PosixFilesystemPort(FilesystemPort):
         return self.read_regular_bytes(path, max_bytes=max_bytes).bind(_decode_utf8)
 
     def atomic_write_0600(self, path: Path, data: bytes) -> EvalResult[None]:
-        if is_symlink(path) or is_symlink(path.parent):
-            return Error(tamper("symlink_write_target"))
-        tmp = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
-        try:
-            fd = os.open(tmp, _CREATE_FLAGS, 0o600)
-            with os.fdopen(fd, "wb") as handle:
-                _ = handle.write(data)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp, path)
-        except OSError:
-            _ = _discard(tmp)
-            return Error(tamper("atomic_write_failed"))
-        _ = _fsync_dir(path.parent)
-        return Ok(None)
+        return atomic_write_mode(path, data, mode=0o600)
 
     def create_private_dir_0700(self, path: Path) -> EvalResult[Path]:
         try:

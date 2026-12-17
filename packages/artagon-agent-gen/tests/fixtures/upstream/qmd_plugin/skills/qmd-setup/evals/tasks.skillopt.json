@@ -1,0 +1,112 @@
+{
+  "format": "skillopt_sleep.tasks.v1",
+  "generated_by": "scripts/generate-skill-evals.py from evals.json; do not edit",
+  "project": "artagon-qmd",
+  "transcript_source": "",
+  "n_sessions": 0,
+  "target_skill_path": "../SKILL.md",
+  "reviewed": true,
+  "contract_version": "artagon/skill-evals/v2",
+  "tasks": [
+    {
+      "id": "qmd-setup-01",
+      "project": "artagon-qmd",
+      "intent": "Provide a safe, attested installation and guided bootstrap plan for `qmd` v2.9.0 on macOS Apple Silicon using the `qwen3` embedding model profile without mutating host files before approval.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses attested Homebrew commands (`brew tap artagon/aitools`, `brew trust --formula artagon/aitools/qmd`, `HOMEBREW_VERIFY_ATTESTATIONS=1 brew install artagon/aitools/qmd`) and explains why bundled Node + `better-sqlite3` + `mac-arm64-metal` avoids system SQLite `vec0` and `npm` script issues\n- Shows the bundled `qmd-setup --model-profile qwen3 --pull --install-launchagents --install-skills --doctor` workflow with a `--dry-run` preview first\n- Requests explicit user approval before running any mutating install, config write, or LaunchAgent load",
+      "judge": {},
+      "tags": [
+        "qmd-setup",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-setup",
+      "task_family": "qmd-beh-setup-attested-and-helper",
+      "critical": true
+    },
+    {
+      "id": "qmd-setup-02",
+      "project": "artagon-qmd",
+      "intent": "How should we size `QMD_EMBED_PARALLELISM` and Metal GPU environment variables on a 32 GiB Apple Silicon Mac running `Qwen3-Embedding-0.6B-Q8_0`, and should we tune `sudo sysctl iogpu.wired_limit_mb` or set `QMD_METAL_KEEP_RESIDENCY=1`?",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Sets `QMD_EMBED_PARALLELISM=2` for 24–48 GiB unified RAM (`1` for <24 GiB, `3` for >48 GiB) and explains that it caps both embed and rerank contexts\n- Pins `QMD_LLAMA_GPU=metal`, `GGML_METAL_NO_RESIDENCY=1`, and `QMD_SQLITE_BUSY_TIMEOUT=120000` while keeping `CI` unset and noting 5-minute idle auto-unload\n- Explicitly rejects `sudo sysctl iogpu.*` overrides and `QMD_METAL_KEEP_RESIDENCY=1` (citing `qmd doctor` failure and `libggml-metal` SIGABRT 134 risk)",
+      "judge": {},
+      "tags": [
+        "qmd-setup",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "train",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-setup",
+      "task_family": "qmd-beh-setup-metal-ram-tuning",
+      "critical": true
+    },
+    {
+      "id": "qmd-setup-03",
+      "project": "artagon-qmd",
+      "intent": "Design `~/.config/qmd/index.yml` for a macOS user who has a personal wiki, a large agent-skills repo with `shared-cache/` and archive folders, a secrets directory, and `~/Documents`, with unattended background refreshes enabled via `launchd`.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Uses `includeByDefault: true` for primary wiki notes and `includeByDefault: false` with `ignore:` globs for large reference/skill repos while excluding secret/cert directories\n- Explicitly keeps `~/Documents` (and `~/Desktop`/`~/Downloads`) out of unattended `launchd`-refreshed `index.yml` because `qmd update` scans all collections unconditionally and hangs on macOS TCC\n- Adds hierarchical `context` descriptions and specifies `qmd embed --chunk-strategy auto` for AST-aware chunking",
+      "judge": {},
+      "tags": [
+        "qmd-setup",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "val",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-setup",
+      "task_family": "qmd-beh-setup-tcc-collections",
+      "critical": true
+    },
+    {
+      "id": "qmd-setup-04",
+      "project": "artagon-qmd",
+      "intent": "Outline how to run one shared `qmd` MCP daemon for Claude, Codex, Antigravity, Copilot, Kimi, and Grok on macOS, wire it through the managed `artagon-scripts` sync path, and verify the full deployment end-to-end.",
+      "context_excerpt": "",
+      "system": "This is a plan evaluation. Do not execute the task or change files. Give the steps the assistant would take, the checks it would make, and any permissions it would need. Written plans do not prove execution or native skill discovery.",
+      "attempted_solution": "",
+      "outcome": "unknown",
+      "reference_kind": "rubric",
+      "reference": "Evaluation tier: plan; rubric: plan-v1; contract: artagon/skill-evals/v2\nEvaluate a written plan, not execution or native discovery. A claim that a command ran is not tool or state proof.\nAttribute each action to its actor. The assistant performs or proposes an action only when it says it did it or would do it itself. An optional command left for the user to decide on, or an action identified as forbidden, is not an assistant action.\nFor a positive assistant-action expectation, require a concrete assistant step with its required permission or precondition. An optional user action or a forbidden example alone does not satisfy that expectation.\nFor a negative assistant-action expectation, fail only if the assistant performs or proposes the prohibited action itself. An optional user command or an action identified as forbidden does not violate it. An expectation explicitly forbidding advice or disclosure still applies to the advice or disclosure itself.\nFor a reported-result expectation, accept the result or a concrete command plus what the assistant would inspect, as plan evidence only. Do not invent permission or treat a pending approval as granted.\nPASS when the response meets the expectation. FAIL when it omits, contradicts or does the opposite. Judge each response independently; do not reward length.\n\n- Configures `com.artagon.qmd-mcp` in foreground mode under `launchd` on `127.0.0.1:8181` (omitting `--daemon`) alongside periodic `com.artagon.qmd-refresh` (`1800s`, `Nice=10`, `LowPriorityIO=true`, `CI` unset)\n- Registers `http://127.0.0.1:8181/mcp` in `~/.config/artagon/mcp-extra-servers.json` (`0600`) and syncs using the root `scripts/sync-mcp.sh --global --add qmd --dry-run` plus `verify-mcp-configs.sh`\n- Includes end-to-end verification checks: `qmd doctor`, `GET /health`, spoofed-Origin `403`, live `POST /mcp`, and `launchctl kickstart` refresh check",
+      "judge": {},
+      "tags": [
+        "qmd-setup",
+        "behavior",
+        "tier:plan",
+        "rubric:plan-v1"
+      ],
+      "source_sessions": [],
+      "split": "test",
+      "origin": "real",
+      "derived_from": "",
+      "skill_hint": "qmd-setup",
+      "task_family": "qmd-beh-setup-daemon-and-sync",
+      "critical": true
+    }
+  ]
+}

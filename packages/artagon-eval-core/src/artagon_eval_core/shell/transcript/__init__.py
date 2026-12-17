@@ -15,9 +15,11 @@ from artagon_eval_core.shell.transcript.codex import (
     merge_codex_transcripts,
 )
 from artagon_eval_core.shell.transcript.common import (
+    DecodedReasoning,
     DecodedToolCall,
     DecodedTranscript,
     DecodedUsage,
+    ReasoningKind,
     TranscriptFormat,
 )
 from artagon_eval_core.shell.transcript.copilot import decode_copilot, decode_copilot_usage_file
@@ -26,10 +28,12 @@ from artagon_eval_core.shell.transcript.fusion_hooks import TrialIdentity, norma
 from artagon_eval_core.shell.transcript.otel_reducer import OtelSummary, ReducedSpan, reduce_otel
 
 __all__ = [
+    "DecodedReasoning",
     "DecodedToolCall",
     "DecodedTranscript",
     "DecodedUsage",
     "OtelSummary",
+    "ReasoningKind",
     "ReducedSpan",
     "TranscriptFormat",
     "TrialIdentity",

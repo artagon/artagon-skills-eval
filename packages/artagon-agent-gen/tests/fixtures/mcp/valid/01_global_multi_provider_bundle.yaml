@@ -1,0 +1,55 @@
+schema_version: mcp-sync/v1
+scope:
+  kind: user
+providers:
+- claude
+- codex
+- agy
+- kimi
+- copilot
+- grok
+servers:
+  agent-mail:
+    transport: http
+    url: http://127.0.0.1:8765/mcp/
+    bearer_token_env_var: AGENT_MAIL_TOKEN
+    timeouts:
+      startup_timeout_sec: 30
+  context7:
+    transport: http
+    url: http://127.0.0.1:8090/servers/context7/mcp
+    timeouts:
+      startup_timeout_sec: 120
+      tool_timeout_sec: 60
+  claude-code-docs:
+    transport: http
+    url: https://code.claude.com/docs/mcp
+  github:
+    transport: stdio
+    command: github-mcp-server
+    args:
+    - stdio
+    env:
+      GITHUB_TOKEN:
+        kind: env_ref
+        env_var: GITHUB_PERSONAL_ACCESS_TOKEN
+    timeouts:
+      tool_timeout_sec: 45
+  openai-docs:
+    transport: http
+    url: https://developers.openai.com/mcp
+  github-docs:
+    transport: http
+    url: https://api.githubcopilot.com/mcp/readonly
+policy:
+  include:
+  - agent-mail
+  - context7
+  - github
+  - cli-docs
+  preset: developer
+  permissions:
+    providers:
+      codex:
+        servers:
+          context7: ask

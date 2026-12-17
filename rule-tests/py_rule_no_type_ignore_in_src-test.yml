@@ -1,0 +1,7 @@
+id: py_rule_no_type_ignore_in_src
+valid:
+  - |
+    x: int = 1
+invalid:
+  - |
+    x: int = "bad"  # type: ignore[assignment]

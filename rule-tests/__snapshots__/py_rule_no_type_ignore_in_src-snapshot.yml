@@ -1,0 +1,8 @@
+id: py_rule_no_type_ignore_in_src
+snapshots:
+  "x: int = \"bad\"  # type: ignore[assignment]\n":
+    labels:
+    - source: "# type: ignore[assignment]"
+      style: primary
+      start: 16
+      end: 42

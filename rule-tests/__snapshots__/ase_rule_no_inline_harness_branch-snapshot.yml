@@ -1,0 +1,32 @@
+id: ase_rule_no_inline_harness_branch
+snapshots:
+  "if auth_target == \"copilot\":\n    read_usage_file()\n":
+    labels:
+    - source: auth_target == "copilot"
+      style: primary
+      start: 3
+      end: 27
+    - source: copilot
+      style: secondary
+      start: 19
+      end: 26
+  "if harness == \"codex\":\n    load_rollouts()\n":
+    labels:
+    - source: harness == "codex"
+      style: primary
+      start: 3
+      end: 21
+    - source: codex
+      style: secondary
+      start: 15
+      end: 20
+  "if spec.harness != \"agy\":\n    keep_effort()\n":
+    labels:
+    - source: spec.harness != "agy"
+      style: primary
+      start: 3
+      end: 24
+    - source: agy
+      style: secondary
+      start: 20
+      end: 23

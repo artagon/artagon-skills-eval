@@ -1,0 +1,102 @@
+schema_version: agent-gen/v2
+name: rw-operator-kit
+description: Full read-write operator exercising all 14 ToolCapability variants.
+agents:
+- slug: release-operator
+  description: Read-write automation operator with explicit shell write and destructive MCP opt-in.
+  policy:
+    allow_shell_write: true
+    allow_destructive_mcp: true
+    kind: full_write
+  capabilities:
+  - kind: file_read
+  - kind: dir_list
+  - kind: file_glob
+  - kind: file_search
+  - kind: file_write
+  - kind: file_edit
+  - kind: notebook_edit
+  - kind: shell_exec
+    mode: read_write
+    allowed_commands:
+    - git
+    - uv
+    - pytest
+  - kind: web_search
+  - kind: web_fetch
+  - kind: subagent_spawn
+    allowed_agents:
+    - release-auditor
+  - kind: user_prompt
+  - kind: mcp_tool
+    server: tracker
+    tool_or_glob: '*'
+    access: write
+  - kind: native_tool
+    harness: claude
+    raw_name: Bash
+    access: write
+    reason: Explicit write shell escape hatch
+  targets:
+  - claude
+  - antigravity
+  - copilot
+  - codex
+  - kimi
+  - opencode
+  - gemini
+  - cao
+  overrides:
+    claude:
+      scope: plugin
+      model: opus
+      effort: max
+      maxTurns: 40
+      color: orange
+    antigravity:
+      scope: plugin
+      model: pro
+    copilot:
+      scope: plugin
+      model: gpt-5
+      agents:
+      - release-auditor
+      disable-model-invocation: true
+      user-invocable: true
+    codex:
+      scope: plugin_staged
+      model_reasoning_effort: xhigh
+      web_search: cached
+      permissions:
+        kind: sandbox
+        sandbox_mode: workspace-write
+    kimi:
+      emit_standalone_md: true
+      override: true
+      model_preference: primary
+    opencode:
+      mode: primary
+      steps: 40
+      color: warning
+    gemini:
+      kind: remote
+      agent_card_url: https://agents.example.invalid/release-operator/card.json
+      max_turns: 40
+      timeout_mins: 15
+    cao:
+      provider: claude_code
+      role: developer
+      permissionMode: acceptEdits
+      capabilities:
+      - release-automation
+      tags:
+      - operator
+      - read_write
+  body:
+    kind: markdown
+    markdown: '# release-operator
+
+
+      Execute approved release automation steps, validate outputs, and summarize every change.
+
+      '

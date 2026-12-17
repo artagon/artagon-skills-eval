@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "ast-grep": {
+      "command": "ast-grep-mcp",
+      "args": [
+        "--project-local"
+      ],
+      "cwd": "src"
+    },
+    "context7": {
+      "serverUrl": "http://127.0.0.1:8090/servers/context7/mcp"
+    },
+    "github": {
+      "command": "github-mcp-server",
+      "args": [
+        "stdio"
+      ]
+    },
+    "idea": {
+      "serverUrl": "http://127.0.0.1:64342/sse",
+      "headers": {
+        "X-Client": "artagon-agent-gen"
+      }
+    },
+    "serena": {
+      "serverUrl": "http://127.0.0.1:9123/mcp"
+    }
+  }
+}

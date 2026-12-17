@@ -1,0 +1,66 @@
+[
+  {
+    "query": "Launch a 4-model NTM swarm of Opus, Fable, Sol, and Astra, dispatch Round 1, and start live status and event monitors",
+    "should_trigger": true
+  },
+  {
+    "query": "ntm-swarm preview a high-effort review swarm with cc=1, cod=1, agyx=1, and cop=1; do not spawn",
+    "should_trigger": true
+  },
+  {
+    "query": "Send prompt-sol.md with a fresh 32-hex nonce to pane %2 in my owned NTM swarm session",
+    "should_trigger": true
+  },
+  {
+    "query": "Recover crashed Codex pane %2 mid-round, re-bind its mail_name in lanes.txt, and resume watching the NTM round",
+    "should_trigger": true
+  },
+  {
+    "query": "Dismiss the Codex startup update modal in pane %1 via ntm-swarm answer --choice dismiss",
+    "should_trigger": true
+  },
+  {
+    "query": "Register swarm panes in Agent Mail with 7-day contact links to lead SunnyRabbit and reserve scripts/lib/mcp.sh",
+    "should_trigger": true
+  },
+  {
+    "query": "I am worker OliveMink in pane %0; compose my DONE event packet from my canonical NTM assignment and report JSON",
+    "should_trigger": true
+  },
+  {
+    "query": "Why is ~/.local/state/mcp/agent-mail.log logging Too many open files (os error 24) during our NTM swarm round?",
+    "should_trigger": true
+  },
+  {
+    "query": "Install the Copilot agent template into ~/.config/ntm/agents/copilot.toml without touching other keys",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up NTM for first-time use on this Mac and check which provider CLIs are on my PATH",
+    "should_trigger": false
+  },
+  {
+    "query": "Diagnose why ntm --config ~/.config/ntm/config.toml spawn --help says invalid_toml",
+    "should_trigger": false
+  },
+  {
+    "query": "Run a single review-only ACPX session with scripts/art-acpx.sh",
+    "should_trigger": false
+  },
+  {
+    "query": "Use scripts/art-swarm.sh --output json --dry-run swarm spawn review --backend herdr",
+    "should_trigger": false
+  },
+  {
+    "query": "Launch a Herdr swarm workspace with ./scripts/herdr-swarm.sh --herdr-session swarm",
+    "should_trigger": false
+  },
+  {
+    "query": "Configure tmux.conf so mouse scrolling is enabled and prefix is Ctrl+A",
+    "should_trigger": false
+  },
+  {
+    "query": "Add the context7 MCP server to ~/.codex/config.toml",
+    "should_trigger": false
+  }
+]

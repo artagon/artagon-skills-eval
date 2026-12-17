@@ -1,0 +1,232 @@
+schema_version: "rule-gen/v2"
+project_tokens:
+  - "artagon-skills-eval"
+  - "artagon_eval_*"
+  - "HarnessProfile"
+  - "TrialLayoutConfig"
+  - "EvalError"
+  - "NormativeExitCode"
+  - "codex"
+  - "copilot"
+  - "grok"
+
+rules:
+  - slug: ase_rule_domain_contracts_and_shims
+    scope: project
+    description: "Project-specific artagon-skills-eval domain typestates, HarnessProfile externalization, prior-art pins, ADR-0012 shims, and import-linter boundaries."
+    body:
+      kind: file
+      path: "bodies/ase_rule_domain_contracts_and_shims.md"
+    claude:
+      kind: paths
+      paths:
+        - "packages/*/src/**/*.py"
+        - "src/**/*.py"
+        - "packages/*/tests/**/*.py"
+        - "tests/**/*.py"
+        - "pyproject.toml"
+        - "packages/*/pyproject.toml"
+    antigravity:
+      kind: glob
+      globs:
+        - "packages/*/src/**/*.py"
+        - "src/**/*.py"
+        - "packages/*/tests/**/*.py"
+        - "tests/**/*.py"
+        - "pyproject.toml"
+        - "packages/*/pyproject.toml"
+
+  - slug: ase_rule_security_and_subscription
+    scope: project
+    description: "Mandatory artagon-skills-eval security, subscription-only billing, holdout quarantine, O_NOFOLLOW confinement, and secret non-exposure invariants."
+    body:
+      kind: file
+      path: "bodies/ase_rule_security_and_subscription.md"
+    claude:
+      kind: always
+    antigravity:
+      kind: always_on
+
+  - slug: ase_rule_workspace_openspec_and_docs
+    scope: project
+    description: "Apply when creating or editing OpenSpec changes, repository documentation (README.md, ABOUT.md, docs/, AGENTS.md), or ast-grep rules under sgconfig.yml and rules/."
+    body:
+      kind: file
+      path: "bodies/ase_rule_workspace_openspec_and_docs.md"
+    claude:
+      kind: paths
+      paths:
+        - "openspec/**"
+        - "docs/**/*.md"
+        - "README.md"
+        - "ABOUT.md"
+        - "AGENTS.md"
+        - "sgconfig.yml"
+        - "rules/**"
+        - "rule-tests/**"
+    antigravity:
+      kind: model_decision
+
+  - slug: py_rule_config_and_no_magic_strings
+    scope: generic
+    description: "Generic Python rules banning hardcoded magic strings and mandating frozen Config/Profile abstractions, validated Builder staging, and os.environ boundary confinement."
+    body:
+      kind: file
+      path: "bodies/py_rule_config_and_no_magic_strings.md"
+    claude:
+      kind: paths
+      paths:
+        - "**/*.py"
+    antigravity:
+      kind: glob
+      globs:
+        - "**/*.py"
+        - "*.py"
+
+  - slug: py_rule_fcis_errors_and_cli
+    scope: generic
+    description: "Generic Python rules for FCIS layer isolation, Protocol Effect ports, zero silent failures, Typer+Rich dual-channel CLI shells, and complexity budgets."
+    body:
+      kind: file
+      path: "bodies/py_rule_fcis_errors_and_cli.md"
+    claude:
+      kind: paths
+      paths:
+        - "**/*.py"
+    antigravity:
+      kind: glob
+      globs:
+        - "**/*.py"
+        - "*.py"
+
+  - slug: py_rule_frozen_adts_and_types
+    scope: generic
+    description: "Generic Python 3.12+ rules for strict frozen Pydantic v2 ADTs, immutable collections, PEP 695 typing, zero Any, and exhaustive match dispatch."
+    body:
+      kind: file
+      path: "bodies/py_rule_frozen_adts_and_types.md"
+    claude:
+      kind: paths
+      paths:
+        - "**/*.py"
+    antigravity:
+      kind: glob
+      globs:
+        - "**/*.py"
+        - "*.py"
+
+  - slug: py_rule_testing_and_quality_gates
+    scope: generic
+    description: "Generic Python rules for Hypothesis property-based testing defaults, required property categories, and mandatory static/structural quality gates."
+    body:
+      kind: file
+      path: "bodies/py_rule_testing_and_quality_gates.md"
+    claude:
+      kind: paths
+      paths:
+        - "**/*.py"
+    antigravity:
+      kind: glob
+      globs:
+        - "**/*.py"
+        - "*.py"
+
+  - slug: sh_rule_conventions
+    scope: generic
+    description: "Generic Shell scripting rules for explicit Bash/POSIX dialect declarations, Google Shell Style, defensive error/cleanup contracts, and mandatory shell gates."
+    body:
+      kind: file
+      path: "bodies/sh_rule_conventions.md"
+    claude:
+      kind: paths
+      paths:
+        - "**/*.sh"
+    antigravity:
+      kind: glob
+      globs:
+        - "**/*.sh"
+        - "*.sh"
+
+exec_policies:
+  - slug: ase_rule_exec_policy
+    header: |
+      Project-specific (`artagon-skills-eval`) Codex execution policy guardrails.
+      Validate with:
+        codex execpolicy check --pretty --rules .codex/rules/ase_rule_exec_policy.rules -- git reset --hard
+    rules:
+      - pattern:
+          - "rm"
+          - ["-rf", "-fr"]
+        decision: forbidden
+        justification: "Destructive recursive forced deletion is forbidden outside explicit user-approved cleanup."
+        match:
+          - ["rm", "-rf", "packages/"]
+          - ["rm", "-fr", ".agents/skills"]
+        not_match:
+          - ["rm", "tmp.txt"]
+      - pattern:
+          - "git"
+          - "reset"
+          - "--hard"
+        decision: forbidden
+        justification: "Hard git resets can discard uncommitted workspace changes; inspect `git status` and ask before resetting."
+        match:
+          - ["git", "reset", "--hard"]
+          - ["git", "reset", "--hard", "HEAD~1"]
+        not_match:
+          - ["git", "status", "--short", "--branch"]
+          - ["git", "diff", "--stat"]
+      - pattern:
+          - "git"
+          - "push"
+          - ["--force", "-f", "--force-with-lease"]
+        decision: forbidden
+        justification: "Force-pushing shared refs is forbidden without explicit user approval."
+        match:
+          - ["git", "push", "--force", "origin", "main"]
+          - ["git", "push", "-f"]
+          - ["git", "push", "--force-with-lease", "origin", "feature"]
+        not_match:
+          - ["git", "status"]
+      - pattern:
+          - "git"
+          - ["commit", "push"]
+        decision: prompt
+        justification: "Require explicit user approval before committing or pushing repository changes."
+        match:
+          - ["git", "commit", "-m", "test"]
+          - ["git", "push", "origin", "main"]
+        not_match:
+          - ["git", "diff"]
+          - ["git", "log", "-n", "5"]
+
+  - slug: py_rule_uv_packaging
+    header: |
+      Generic Python Codex execution policy: enforce locked uv packaging over bare pip.
+      Validate with:
+        codex execpolicy check --pretty --rules .codex/rules/py_rule_uv_packaging.rules -- pip install ruff
+    rules:
+      - pattern:
+          - ["pip", "pip3"]
+          - "install"
+        decision: forbidden
+        justification: "Use `uv add`, `uv sync --frozen`, or `uv run --frozen` instead of bare `pip install` to keep lockfiles reproducible."
+        match:
+          - ["pip", "install", "ruff"]
+          - ["pip3", "install", "pydantic>=2.0"]
+        not_match:
+          - ["pip", "--version"]
+          - ["uv", "sync", "--frozen"]
+      - pattern:
+          - ["python", "python3"]
+          - "-m"
+          - "pip"
+          - "install"
+        decision: forbidden
+        justification: "Use `uv add` or `uv sync --frozen` instead of `python -m pip install` to keep lockfiles reproducible."
+        match:
+          - ["python", "-m", "pip", "install", "pytest"]
+          - ["python3", "-m", "pip", "install", "-e", "."]
+        not_match:
+          - ["python", "-m", "pytest"]
+          - ["uv", "run", "--frozen", "pytest", "-q"]

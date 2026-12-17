@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "artagon-ntm-protocol-validate-request/v1",
+  "title": "NTM protocol validate request",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "artagon-ntm-protocol-validate-request/v1"
+    },
+    "operation_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "artifact": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*\\\\)[^\\u0000-\\u001f]+$"
+    },
+    "dimensions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "schema",
+          "identity",
+          "source",
+          "dispatch"
+        ]
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schema",
+    "operation_id",
+    "artifact",
+    "dimensions"
+  ]
+}

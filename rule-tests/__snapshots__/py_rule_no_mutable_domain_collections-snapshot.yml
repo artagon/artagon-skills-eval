@@ -1,0 +1,98 @@
+id: py_rule_no_mutable_domain_collections
+snapshots:
+  "class BadMap(FrozenBase):\n    meta: dict[str, str] = {}\n":
+    labels:
+    - source: "meta: dict[str, str] = {}"
+      style: primary
+      start: 30
+      end: 55
+    - source: |-
+        class BadMap(FrozenBase):
+            meta: dict[str, str] = {}
+      style: secondary
+      start: 0
+      end: 55
+    - source: "meta: dict[str, str] = {}"
+      style: secondary
+      start: 30
+      end: 55
+    - source: "meta: dict[str, str] = {}"
+      style: secondary
+      start: 30
+      end: 55
+    - source: dict
+      style: secondary
+      start: 36
+      end: 40
+    - source: dict[str, str]
+      style: secondary
+      start: 36
+      end: 50
+    - source: dict[str, str]
+      style: secondary
+      start: 36
+      end: 50
+  "class BadModel(FrozenBase):\n    items: list[str] = []\n":
+    labels:
+    - source: "items: list[str] = []"
+      style: primary
+      start: 32
+      end: 53
+    - source: |-
+        class BadModel(FrozenBase):
+            items: list[str] = []
+      style: secondary
+      start: 0
+      end: 53
+    - source: "items: list[str] = []"
+      style: secondary
+      start: 32
+      end: 53
+    - source: "items: list[str] = []"
+      style: secondary
+      start: 32
+      end: 53
+    - source: list
+      style: secondary
+      start: 39
+      end: 43
+    - source: list[str]
+      style: secondary
+      start: 39
+      end: 48
+    - source: list[str]
+      style: secondary
+      start: 39
+      end: 48
+  "class BadSet(FrozenBase):\n    tags: set[str] = set()\n":
+    labels:
+    - source: "tags: set[str] = set()"
+      style: primary
+      start: 30
+      end: 52
+    - source: |-
+        class BadSet(FrozenBase):
+            tags: set[str] = set()
+      style: secondary
+      start: 0
+      end: 52
+    - source: "tags: set[str] = set()"
+      style: secondary
+      start: 30
+      end: 52
+    - source: "tags: set[str] = set()"
+      style: secondary
+      start: 30
+      end: 52
+    - source: set
+      style: secondary
+      start: 36
+      end: 39
+    - source: set[str]
+      style: secondary
+      start: 36
+      end: 44
+    - source: set[str]
+      style: secondary
+      start: 36
+      end: 44

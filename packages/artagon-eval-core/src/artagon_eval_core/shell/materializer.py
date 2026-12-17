@@ -37,6 +37,11 @@ from artagon_eval_core.shell.materializer_config import (
     stage_mcp_config,
     stage_system_prompt,
 )
+from artagon_eval_core.shell.materializer_shim import (
+    ShimContext,
+    cleanup_secret_files,
+    stage_shim,
+)
 from artagon_eval_core.shell.workspace import TrialLayout
 
 __all__ = [
@@ -87,12 +92,13 @@ class MaterializerDeps:
 
 @dataclass(frozen=True, slots=True)
 class TrialStaging:
-    """Optional files to stage: system prompt text, cassette proxy argv, and hooks."""
+    """Optional files to stage: system prompt text, cassette proxy argv, hooks, and shim."""
 
     system_prompt_text: str | None = None
     cassette_command: CassetteCommand = no_cassette_command
     hook_routing: HookTargetRouting | None = None
     hook_contributions: tuple[HookContribution, ...] = ()
+    shim: ShimContext | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +109,10 @@ class MaterializedTrial:
     secret_env: Mapping[str, str] = field(repr=False)
     credential: SubscriptionSource | None
     staged_paths: tuple[str, ...]
+    registered_secrets: tuple[str, ...] = field(default=(), repr=False)
+    hook_hmac_key_hex: str | None = field(default=None, repr=False)
+    secret_files: tuple[Path, ...] = ()
+    shim_staged: bool = False
 
 
 def billing_canary(plan: TrialPlan, auth: _Auth) -> EvalResult[None]:
@@ -205,7 +215,8 @@ def _project_auth(
                 lambda source: _project_subscription(deps, layout, source)
             )
         case ApiKeyAuth():
-            env_var = auth.api_key_env_var.default_value(auth.api_key_ref)
+            fallback = plan.secret_env_keys[0] if plan.secret_env_keys else auth.api_key_ref
+            env_var = auth.api_key_env_var.default_value(fallback)
             return deps.resolve_api_key(auth.api_key_ref).map(
                 lambda secret: ({env_var: secret}, None, ())
             )
@@ -248,13 +259,27 @@ def materialize_trial(
         staged = _stage_files(deps, plan, layout, files)
         if isinstance(staged, Error):
             return Error(staged.error)
-        paths = (*copied, *staged.ok)
-        return operator_skill_canary(layout).map(
-            lambda _: MaterializedTrial(
-                env=MappingProxyType(dict(plan.env.items())),
-                secret_env=MappingProxyType(dict(secret_env)),
-                credential=credential,
-                staged_paths=paths,
+        shim = stage_shim(deps.fs, plan, auth, layout, secret_env, files.shim)
+        if isinstance(shim, Error):
+            return Error(shim.error)
+        paths = (*copied, *staged.ok, *shim.ok.staged_paths)
+        canary = operator_skill_canary(layout)
+        if isinstance(canary, Error):
+            scrubber = files.shim.scrubber if files.shim is not None else None
+            cleaned = cleanup_secret_files(
+                layout.root, shim.ok.secret_files, prior_error=canary.error, scrubber=scrubber
+            )
+            return Error(cleaned.error) if isinstance(cleaned, Error) else Error(canary.error)
+        return Ok(
+            MaterializedTrial(
+                MappingProxyType(dict(plan.env.items())),
+                shim.ok.child_secret_env,
+                credential,
+                paths,
+                shim.ok.registered_secrets,
+                shim.ok.hook_hmac_key_hex,
+                shim.ok.secret_files,
+                shim.ok.shim_staged,
             )
         )
 

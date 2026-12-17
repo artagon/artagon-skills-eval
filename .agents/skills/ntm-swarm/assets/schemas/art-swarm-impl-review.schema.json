@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "art-swarm implementation review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "lane", "round", "nonce", "verdict", "scope", "findings", "notes"],
+  "properties": {
+    "schema": {"const": "art-swarm-impl-review/v1"},
+    "lane": {"type": "string"},
+    "round": {"type": "integer"},
+    "nonce": {"type": "string", "pattern": "^[0-9a-f]{16,64}$"},
+    "verdict": {"enum": ["APPROVE", "APPROVE_WITH_NITS", "NEEDS_FIX"]},
+    "scope": {"type": "array", "items": {"type": "string"}, "maxItems": 30},
+    "findings": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "file", "line", "requirement", "problem", "failure_scenario", "fix"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Z]+-[0-9]+$"},
+          "severity": {"enum": ["critical", "high", "medium", "low"]},
+          "file": {"type": "string"},
+          "line": {"type": "integer"},
+          "requirement": {"type": "string", "maxLength": 300},
+          "problem": {"type": "string", "maxLength": 800},
+          "failure_scenario": {"type": "string", "maxLength": 800},
+          "fix": {"type": "string", "maxLength": 800}
+        }
+      }
+    },
+    "provenance": {"$ref": "ntm-source-provenance.schema.json"},
+    "notes": {"type": "string", "maxLength": 3000}
+  }
+}

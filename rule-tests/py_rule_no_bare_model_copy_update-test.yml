@@ -1,0 +1,9 @@
+id: py_rule_no_bare_model_copy_update
+valid:
+  - |
+    updated = record.evolve(name="next")
+  - |
+    copied = record.model_copy()
+invalid:
+  - |
+    updated = record.model_copy(update={"name": "next"})

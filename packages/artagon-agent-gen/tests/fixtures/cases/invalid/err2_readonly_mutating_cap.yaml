@@ -1,0 +1,15 @@
+schema_version: agent-gen/v2
+name: inv-ro-write
+agents:
+- slug: bad-reader
+  description: Read-only agent attempting file_write capability.
+  policy:
+    kind: read_only
+  capabilities:
+  - kind: file_read
+  - kind: file_write
+  targets:
+  - claude
+  body:
+    kind: markdown
+    markdown: Read only.

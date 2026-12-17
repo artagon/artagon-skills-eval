@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import os
+import stat
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from expression import Error, Ok
+from expression import Error, Ok, Some
 from rpds import HashTrieMap
 
 from artagon_eval_core.cli.cmd_trace import AnalysisSamples, persist_model, verify_manifest
@@ -83,14 +84,17 @@ def _trace_to_sample(
 def _pin_binary(deps: CampaignDeps, cap: HarnessCapability) -> EvalResult[PinnedBinaryIdentity]:
     def measure(path: Path) -> EvalResult[PinnedBinaryIdentity]:
         try:
-            info = os.stat(path)
+            real_path = path.resolve(strict=True)
+            info = os.stat(real_path)
         except OSError:
             return Error(tamper("binary_stat_failed"))
-        mode = "nix" if str(path).startswith("/nix/store/") else "host"
-        return deps.fs.sha256_regular_file(path).map(
-            lambda digest: PinnedBinaryIdentity(
-                real_binary=str(path),
-                sha256=digest,
+        if not stat.S_ISREG(info.st_mode):
+            return Error(tamper("binary_not_regular_file"))
+        mode = "nix" if str(real_path).startswith("/nix/store/") else "host"
+        return deps.fs.sha256_regular_file(real_path).map(
+            lambda d: PinnedBinaryIdentity(
+                real_binary=str(real_path),
+                sha256=d,
                 size=info.st_size,
                 mtime_ns=info.st_mtime_ns,
                 effective_pin_mode=mode,
@@ -104,6 +108,7 @@ def _plan_slot(
     deps: CampaignDeps,
     session: TrialSession,
     request: RunRequest,
+    slot: ScheduleSlot,
     arm: ResolvedArm,
     task: ProtocolTaskSpec,
 ) -> EvalResult[TrialSpec]:
@@ -115,6 +120,10 @@ def _plan_slot(
         ArmId(arm.spec.arm_id),
         TaskId(task.task_id),
         arm.spec.harness,
+        model=Some(arm.model),
+        effort=arm.effort,
+        block_id=Some(BlockId(slot.block_id)),
+        split=task.split,
     )
     return load_capability(arm.spec.harness).bind(
         lambda cap: _pin_binary(deps, cap).bind(
@@ -185,14 +194,15 @@ class LiveCampaignService:
         opened = open_trial(trial_deps, base_dir, slot.trial_id, fixture_src=fixture)
         if isinstance(opened, Error):
             return Error(opened.error)
-        outcome = execute_trial(
-            trial_deps,
-            opened.ok,
-            lambda session: _plan_slot(self._deps, session, request, arm, task),
-        )
-        if not request.keep_workspaces:
-            _ = remove_trial_layout(self._deps.fs, opened.ok.layout, base_dir)
-        return outcome
+        try:
+            return execute_trial(
+                trial_deps,
+                opened.ok,
+                lambda session: _plan_slot(self._deps, session, request, slot, arm, task),
+            )
+        finally:
+            if not request.keep_workspaces:
+                _ = remove_trial_layout(self._deps.fs, opened.ok.layout, base_dir)
 
     def _run_scheduled_slots(
         self,
@@ -227,11 +237,7 @@ class LiveCampaignService:
         )
 
     def run(self, request: RunRequest) -> EvalResult[CampaignStatus]:
-        """Execute all scheduled headless trials, write traces, and compact tables.
-
-        `SIGINT` or `SIGTERM` trips the campaign latch: the latch hook stops every live
-        harness process group, and the campaign ends with `signal_interrupted` (exit 8).
-        """
+        """Execute scheduled headless trials; SIGINT/SIGTERM trips the latch (exit 8)."""
         preferred = request.target.work_dir or (request.campaign_dir / "work")
         latch = CampaignAbortLatch()
         latch.register_termination_hook(self._deps.runner.terminate_active_groups)

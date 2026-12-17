@@ -1,0 +1,63 @@
+{
+  "schema": "artagon/ntm-native-assets/v1",
+  "status": "templates-only-native-execution-not-run",
+  "skill": "skills/ntm-swarm/SKILL.md",
+  "companion_schema": "assets/schemas/ntm-child-assignment.schema.json",
+  "selection_schema": "assets/schemas/ntm-child-selection.schema.json",
+  "result_schema": "assets/schemas/ntm-child-result.schema.json",
+  "types": "assets/native-agents/model-types.json",
+  "assignment_template": "assets/native-agents/child-assignment.json.template",
+  "result_template": "assets/native-agents/child-result.json.template",
+  "templates": [
+    {
+      "cli": "claude-code",
+      "file": "assets/native-agents/claude-leaf.md.template",
+      "format": "markdown-yaml",
+      "route": "ordinary-custom",
+      "compatibility": "documented-not-runtime-tested",
+      "required_checks": [
+        "ordinary route in fresh session",
+        "resolved Haiku model",
+        "skill/resource retrieval",
+        "inherited tools and session permission controls",
+        "depth and child lifecycle"
+      ]
+    },
+    {
+      "cli": "codex-cli",
+      "file": "assets/native-agents/codex-leaf.toml.template",
+      "format": "standalone-toml",
+      "route": "standalone",
+      "compatibility": "0.166.0-standalone-versus-legacy-unverified",
+      "required_checks": [
+        "select one supported backend; never install both",
+        "render catalog model and compatible effort",
+        "native discovery and unknown-key behavior",
+        "inherited skills/MCP/permissions",
+        "child lifecycle"
+      ]
+    },
+    {
+      "cli": "antigravity",
+      "file": "assets/native-agents/agy-leaf.md.template",
+      "format": "markdown-yaml",
+      "route": "custom",
+      "compatibility": "1.5.1-documented-not-runtime-tested",
+      "required_checks": [
+        "flash alias resolves to selected catalog ID",
+        "skill/resource retrieval",
+        "native fff MCP inherited dispatch",
+        "session permission controls",
+        "child lifecycle"
+      ]
+    }
+  ],
+  "controller_contract": {
+    "resolve": "native-resolve CLI TYPE MODEL VERSION RECEIPT",
+    "receipt_trust": "Caller authenticates controller storage and current attempt/context/workspace generation. Booleans are consumed assertions, not proof.",
+    "render": "Resolve paths relative to physical plugin root; load complete skill bundles. Render Claude NATIVE_SELECTOR and Codex CATALOG_MODEL only from resolved selection; Codex VERIFIED_EFFORT needs separate runtime evidence. Agy uses flash. Render every companion placeholder and correct its provider route before dispatch. Supply all companion task and skill references in native invocation. Unresolved placeholders block dispatch.",
+    "dispatch": "Gate actual discovery, model, resource and tool probes before readiness; shape validation alone cannot authorize dispatch.",
+    "scope": "Companions are controller metadata. No added keys in closed assignment/event/report or provider-native schemas.",
+    "recovery": "Bind native handles and evidence to attempt/generations, reject stale results, reconcile potential writers before release or reuse."
+  }
+}
