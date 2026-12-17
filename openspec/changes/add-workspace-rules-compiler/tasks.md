@@ -8,9 +8,9 @@
   - Proof: `pytest packages/artagon-agent-gen/tests/test_codex_execpolicy.py packages/artagon-agent-gen/tests/test_v21_templates_domain.py packages/artagon-agent-gen/tests/test_module_budgets.py --fail-on-skip` (`74 passed`), `-m property` (`1 passed`), `make check REQUIRE_CODEX=1` (`exit 0`, including `lint-imports` 13/13, `mypy`, `basedpyright`, `radon`, `ast-grep`).
   - Status: passed
 
-- [ ] 2.2 Implement pure `packages/artagon-agent-gen/src/artagon_agent_gen/domain/templates/workspace_rules.py` (`WorkspaceRuleBundle`, `WorkspaceRulePolicy`, discriminated `ClaudeActivation`/`AgyActivation`, `FileBody`, renderers, and pre-write validators) with unit, property, and schema tests.
-  - Proof: pending
-  - Status: pending
+- [x] 2.2 Implement pure `packages/artagon-agent-gen/src/artagon_agent_gen/domain/templates/workspace_rules.py` (`WorkspaceRuleBundle`, `WorkspaceRulePolicy`, discriminated `ClaudeActivation`/`AgyActivation`, `FileBody`, renderers, and pre-write validators) with unit, property, and schema tests.
+  - Proof: `pytest packages/artagon-agent-gen/tests/test_workspace_rules_domain.py packages/artagon-agent-gen/tests/test_codex_execpolicy.py packages/artagon-agent-gen/tests/test_v21_templates_domain.py packages/artagon-agent-gen/tests/test_module_budgets.py --fail-on-skip` (`83 passed`), `-m property` (`2 passed`), `make security` (`0 Medium/High`), `make check REQUIRE_CODEX=1` (`exit 0`).
+  - Status: passed
 
 ## Phase 2: Confined Transactional Shell, Codex Engine & CLI (Checkpoint E)
 

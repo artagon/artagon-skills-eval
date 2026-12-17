@@ -3,7 +3,7 @@
 | Gate | Command | Observed Result | Status |
 | --- | --- | --- | --- |
 | Task `2.1` OpenSpec validation | `make openspec-check` (`openspec validate --all --strict --json`) | `2.4.0` (`9 passed, 0 failed, 0 warnings`, zero archive refusals) | passed |
-| Task `2.3` + `2.2` Pure domain & property tests | `uv run --frozen pytest packages/artagon-agent-gen/tests/test_codex_execpolicy.py packages/artagon-agent-gen/tests/test_workspace_rules_domain.py --fail-on-skip` | pending | not run |
+| Task `2.3` + `2.2` Pure domain & property tests | `uv run --frozen pytest packages/artagon-agent-gen/tests/test_codex_execpolicy.py packages/artagon-agent-gen/tests/test_workspace_rules_domain.py --fail-on-skip` | `16 passed` (`2 passed` `-m property`), `make check REQUIRE_CODEX=1` exit `0` | passed |
 | Task `2.4` Checkpoint E shell/WAL/CLI & Nix offline | `make agent-gen-test`, `make test-rust-e2e`, `nix build .#checks.<system>.offline --no-link` | pending | not run |
 | Task `2.5` Shadow-run & negative parity matrix | `uv run --frozen pytest tests/test_repo_rule_invariants.py --fail-on-skip`, `make check REQUIRE_CODEX=1` | pending | not run |
 | Task `2.6` Checkpoint F `2.2.0` cutover & release gate | `make gate REQUIRE_CODEX=1`, `nix build .#packages.<system>.agent-gen`, `nix build .#checks.<system>.offline --no-link` | pending | not run |
