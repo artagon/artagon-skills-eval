@@ -793,7 +793,10 @@
                 --fail-on-skip \
                 tests/test_fail_on_skip_plugin.py \
                 tests/packaging \
-                tests/integration
+                tests/integration/test_external_repo_targeting.py \
+                tests/integration/test_hook_policy_schema_parity.py \
+                tests/integration/test_harness_registry_parity.py \
+                tests/integration/test_skill_verdict_parity.py
 
               touch "$out"
             '';

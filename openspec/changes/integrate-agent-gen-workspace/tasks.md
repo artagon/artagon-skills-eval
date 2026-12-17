@@ -28,9 +28,9 @@
   - Proof: `pytest tests/test_check_branch_coverage.py tests/test_makefile.py tests/packaging/test_release_versions.py --fail-on-skip` (`24 passed`); `make gate REQUIRE_CODEX=1` passed end-to-end (`agent-gen` fresh-JSON pure branch ratio `85.91% >= 85%`, online 4-graph `run_cargo_deny.py`, Rust feature tests, prebuilt `rust_e2e`, `typing`, `bandit`, `hotpath`, `3594 passed` at `90.63%` coverage).
   - Status: passed
 
-- [ ] 1.7 Add `tests/integration/test_harness_registry_parity.py`, `tests/integration/test_skill_verdict_parity.py`, `tests/test_root_marketplace_manifests.py`, and admit the two parity tests into `flake.nix` `workspaceTestEnv`.
-  - Proof: `pytest tests/integration tests/test_root_marketplace_manifests.py --fail-on-skip`; `nix build .#checks.<system>.offline`.
-  - Status: not run
+- [x] 1.7 Add `tests/integration/test_harness_registry_parity.py`, `tests/integration/test_skill_verdict_parity.py`, `tests/test_root_marketplace_manifests.py`, and admit the two parity tests into `flake.nix` `workspaceTestEnv`.
+  - Proof: `make check REQUIRE_CODEX=1` (`0 issues`); `pytest tests/integration tests/test_root_marketplace_manifests.py --fail-on-skip` (`55 passed`); `nix build .#checks.aarch64-darwin.offline --no-link` (`exit 0`, exercising both parity suites inside `workspaceTestEnv` while keeping `test_root_marketplace_manifests.py` checkout-only).
+  - Status: passed
 
 - [ ] 1.8 Update root docs (`README.md`, `ABOUT.md`, `CONTRIBUTING.md`, `AGENTS.md`), promote `agent-gen-cli` and `hook-policy-rust-runtime` specs into `openspec/specs/`, import and semantically reconcile `openspec/changes/rust-agent-gen-v3/**` (`0/32` unchecked), seal final `docs/IMPORT_MANIFEST.json`, and complete change evidence/review/verification artifacts.
   - Proof: `openspec validate --all --strict --json` (zero errors, zero warnings, zero `"Archive would refuse"`); sealed `IMPORT_MANIFEST.json` verification; `make gate REQUIRE_CODEX=1`; `nix build .#checks.<system>.offline`.
